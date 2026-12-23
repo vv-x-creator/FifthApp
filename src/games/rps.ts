@@ -8,6 +8,8 @@ const BUTTONS: Button[] = ['A', 'B', 'C']; // rock, paper, scissors: each beats 
 const GOAL = 3;
 const REVEAL_MS = 1500;
 const IDLE_MS = 10_000;
+/** Rounds in a row that count as a win in the endless version. */
+const GOOD_STREAK = 3;
 
 export class RpsSession implements GameSession {
   result: GameResult | null = null;
@@ -17,7 +19,7 @@ export class RpsSession implements GameSession {
   shown: { you: number | null; pet: number } | null = null;
   private timer = 0;
 
-  constructor(private readonly ctx: GameContext) {}
+  constructor(private readonly ctx: GameContext, private readonly streak = false) {}
 
   press(button: Button): void {
     if (!this.shown && !this.result) this.reveal(BUTTONS.indexOf(button));
@@ -29,8 +31,10 @@ export class RpsSession implements GameSession {
     if (!this.shown) {
       if (this.timer >= IDLE_MS) this.reveal(null);
     } else if (this.timer >= REVEAL_MS) {
-      if (this.mine >= GOAL || this.theirs >= GOAL) {
-        this.result = { score: this.mine, won: this.mine >= GOAL };
+      const goal = this.streak ? GOOD_STREAK : GOAL;
+      // A tie never ends a streak.
+      if (this.streak ? this.theirs > 0 : this.mine >= goal || this.theirs >= goal) {
+        this.result = { score: this.mine, won: this.mine >= goal };
         return;
       }
       this.shown = null;
@@ -56,8 +60,9 @@ export class RpsSession implements GameSession {
   draw(s: Screen): void {
     const words = t().play;
     const right = `${this.ctx.pet.name || words.pet} ${this.theirs}`;
-    s.text(`${words.you} ${this.mine}`, 2, 4);
-    s.text(right, WIDTH - 1 - right.length * 4, 4);
+    if (this.streak) s.centered(`${words.streak} ${this.mine}`, 4);
+    else s.text(`${words.you} ${this.mine}`, 2, 4);
+    if (!this.streak) s.text(right, WIDTH - 1 - right.length * 4, 4);
     if (!this.shown) {
       drawPet(s, this.ctx.pet, 48, 42, { mood: 'neutral', look: Math.floor(this.timer / 400) % 2 ? 1 : -1, scale: 2 });
       BUTTONS.forEach((button, i) => {
@@ -79,4 +84,9 @@ export class RpsSession implements GameSession {
   }
 }
 
-export const rps: MiniGame = { id: 'rps', unlocksAt: 'baby', start: (ctx) => new RpsSession(ctx) };
+export const rps: MiniGame = {
+  id: 'rps',
+  unlocksAt: 'baby',
+  start: (ctx) => new RpsSession(ctx),
+  streak: { id: 'rps-streak', start: (ctx) => new RpsSession(ctx, true) },
+};

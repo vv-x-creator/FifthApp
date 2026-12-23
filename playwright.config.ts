@@ -12,5 +12,8 @@ export default defineConfig({
     timezoneId: 'UTC',
     launchOptions: executablePath ? { executablePath } : {},
   },
-  webServer: { command: 'npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: false },
+  webServer: [
+    { command: 'npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: false },
+    { command: 'node server/local.ts', url: 'http://localhost:4174', reuseExistingServer: false },
+  ],
 });

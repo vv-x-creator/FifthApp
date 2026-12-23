@@ -1,0 +1,87 @@
+import type { AdultForm, Stage, TeenForm } from '../sim/pet';
+
+/**
+ * What the game and the family server say to each other. Both sides import this file, and the server
+ * runs without a bundler in tests, so it may only import types.
+ */
+
+/** Every score list. A streak counts how many rounds in a row were won. */
+export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory'] as const;
+export type BoardId = (typeof BOARDS)[number];
+
+export const GIFTS = ['flower', 'cake', 'ball'] as const;
+export type Gift = (typeof GIFTS)[number];
+export type VisitKind = 'play' | Gift;
+
+const STAGES: readonly string[] = ['egg', 'baby', 'child', 'teen', 'adult', 'dead'] satisfies Stage[];
+const TEENS: readonly unknown[] = [null, 'tidy', 'wild', 'gloomy'] satisfies (TeenForm | null)[];
+const ADULTS: readonly unknown[] = [null, 'good', 'ok', 'bad', 'sporty', 'round', 'rebel'] satisfies (AdultForm | null)[];
+
+/** All that relatives get to know about a pet. */
+export interface PetCard {
+  name: string;
+  stage: Stage;
+  teenForm: TeenForm | null;
+  form: AdultForm | null;
+}
+
+/** `at` is when it was played, or null for a best score from before joining. */
+export interface ScoreReport { board: BoardId; score: number; at: number | null }
+export interface VisitReport { id: string; to: string; kind: VisitKind }
+
+export interface Member { id: string; nick: string; card: PetCard }
+export interface BoardEntry { member: string; board: BoardId; best: number; week: number | null }
+export interface Mail { id: string; from: string; kind: VisitKind }
+
+/** What a family looks like to one of its members. */
+export interface FamilyView {
+  code: string;
+  me: string;
+  week: number;
+  members: Member[];
+  scores: BoardEntry[];
+  inbox: Mail[];
+}
+
+export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string }
+export interface JoinReply { token: string; view: FamilyView }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[] }
+export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
+
+export const MAX_NICK = 10;
+const DAY = 86_400_000;
+
+/** Weeks start on Monday at midnight, Finnish winter time, for everyone in the family alike. */
+export const weekOf = (ms: number) => Math.floor((ms + 2 * 3_600_000 + 3 * DAY) / (7 * DAY));
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{8,40}$/.test(value);
+/** Names are drawn with the pixel font, so letters, digits and simple marks are all there is. */
+const isName = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= MAX_NICK && /^[\p{L}\d .,:!?'/+<>-]*$/u.test(value);
+export const isNick = (value: unknown): value is string => isName(value) && value.trim() !== '';
+
+export function isCard(value: unknown): value is PetCard {
+  return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
+    && TEENS.includes(value.teenForm) && ADULTS.includes(value.form);
+}
+
+export const isScore = (value: unknown): value is ScoreReport =>
+  isObject(value) && BOARDS.includes(value.board as BoardId)
+  && Number.isInteger(value.score) && (value.score as number) > 0 && (value.score as number) < 10_000
+  && (value.at === null || Number.isFinite(value.at));
+
+export const isVisit = (value: unknown): value is VisitReport =>
+  isObject(value) && isId(value.id) && isId(value.to) && (value.kind === 'play' || GIFTS.includes(value.kind as Gift));
+
+export const isTaken = isId;
+
+export function isView(value: unknown): value is FamilyView {
+  if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
+  const { members, scores, inbox } = value;
+  return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))
+    && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
+      && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))
+    && Array.isArray(inbox) && inbox.every((m) => isObject(m) && isId(m.id) && isId(m.from)
+      && (m.kind === 'play' || GIFTS.includes(m.kind as Gift)));
+}

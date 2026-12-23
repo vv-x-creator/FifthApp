@@ -9,6 +9,8 @@ import { showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
 import { Stage } from './display/stage';
+import { FamilyClient } from './family/client';
+import { setUpFamily } from './family/dialog';
 import type { Button } from './games/types';
 import { getLanguage, setLanguage, translatePage } from './i18n';
 
@@ -55,10 +57,18 @@ const app = new App({
   beep: beeper.play,
   bigMoments: () => !calm.matches,
   openBackup: () => backup.open(),
+  openFamily: () => familyWindow?.open(),
   openName: () => name.open(),
   openShare: () => share.open(),
 });
 const backup = setUpBackup(app);
+// Without an address the game simply has no family menu. Test pets stay out of it.
+const familyUrl: string = import.meta.env.VITE_FAMILY_URL ?? '';
+if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
+const familyWindow = app.family && setUpFamily(app, app.family);
+void app.family?.sync();
+setInterval(() => { if (!document.hidden) void app.family?.sync(); }, 5 * 60_000);
+addEventListener('online', () => { void app.family?.sync(); });
 const name = setUpName(app);
 const share = setUpShare(app);
 
@@ -117,6 +127,7 @@ for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListen
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) beeper.release();
+  else void app.family?.sync();
 });
 
 addEventListener('keydown', (event) => {

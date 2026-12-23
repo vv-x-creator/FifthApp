@@ -1,0 +1,218 @@
+import {
+  isCard, isNick, isScore, isTaken, isVisit, weekOf,
+  type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport,
+} from '../src/family/protocol.ts';
+
+/** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
+export interface Statement {
+  bind(...values: (string | number | null)[]): Statement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
+}
+export interface Database {
+  prepare(sql: string): Statement;
+  /** Runs all of them, or none. */
+  batch(statements: Statement[]): Promise<unknown>;
+}
+export interface Env { DB: Database }
+
+const DAY = 86_400_000;
+const MAX_MEMBERS = 30;
+const MAX_BODY = 20_000;
+const MAX_ITEMS = 60;
+const TRIES_PER_DAY = 40;
+/** Visits from one member to another per day. The game itself allows two. */
+const VISITS_PER_DAY = 6;
+const MAX_INBOX = 20;
+/** No letters or digits that look alike. 8 of these can't be guessed. */
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+class Refusal extends Error {
+  readonly code: FamilyError;
+  readonly status: number;
+  constructor(code: FamilyError, status = 400) {
+    super(code);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const HEADERS = {
+  // Anyone may ask: there are no cookies, and only a member's secret token opens anything.
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
+  'Cache-Control': 'no-store',
+};
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
+
+async function sha256(text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function newCode(): string {
+  let code = '';
+  while (code.length < 8) {
+    const [byte] = crypto.getRandomValues(new Uint8Array(1));
+    // Skip the uneven end of the range, so that every letter is equally likely.
+    if (byte! < 256 - (256 % ALPHABET.length)) code += ALPHABET[byte! % ALPHABET.length];
+  }
+  return code;
+}
+const tidyCode = (code: unknown) => String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+export async function handle(request: Request, env: Env, now = Date.now()): Promise<Response> {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
+  if (request.method !== 'POST') return json({ ok: true });
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BODY) throw new Refusal('bad-request', 413);
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new Refusal('bad-request');
+    }
+    if (typeof body !== 'object' || body === null) throw new Refusal('bad-request');
+    switch (new URL(request.url).pathname) {
+      case '/create': return json(await join(request, env.DB, body, now, true));
+      case '/join': return json(await join(request, env.DB, body, now, false));
+      case '/sync': return json(await sync(request, env.DB, body, now));
+      case '/leave': return json(await leave(request, env.DB));
+      default: return json({ error: 'bad-request' }, 404);
+    }
+  } catch (error) {
+    if (error instanceof Refusal) return json({ error: error.code }, error.status);
+    console.error(error);
+    return json({ error: 'server' }, 500);
+  }
+}
+
+export default { fetch: (request: Request, env: Env) => handle(request, env) };
+
+/** A list from the request, keeping only entries that make sense. */
+const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
+  Array.isArray(value) ? value.slice(0, MAX_ITEMS).filter(check) : [];
+
+/** Rebuilt field by field, so nothing else a request holds is ever stored. */
+const cardText = ({ name, stage, teenForm, form }: PetCard) => JSON.stringify({ name, stage, teenForm, form });
+
+async function limitTries(request: Request, db: Database, now: number): Promise<void> {
+  const address = request.headers.get('CF-Connecting-IP');
+  if (!address) return; // not on Cloudflare
+  const day = Math.floor(now / DAY);
+  // Changes daily, and yesterday's are deleted: the address itself is never stored.
+  const who = await sha256(`${day}:${address}`);
+  await db.batch([
+    db.prepare('DELETE FROM tries WHERE day < ?').bind(day),
+    db.prepare('INSERT INTO tries (who, day, count) VALUES (?, ?, 1) ON CONFLICT (who) DO UPDATE SET count = count + 1').bind(who, day),
+  ]);
+  const row = await db.prepare('SELECT count FROM tries WHERE who = ?').bind(who).first<{ count: number }>();
+  if (row && row.count > TRIES_PER_DAY) throw new Refusal('slow-down', 429);
+}
+
+async function join(request: Request, db: Database, body: Record<string, unknown>, now: number, create: boolean): Promise<JoinReply> {
+  const { nick, card } = body;
+  if (!isNick(nick)) throw new Refusal('bad-nick');
+  if (!isCard(card)) throw new Refusal('bad-request');
+  await limitTries(request, db, now);
+
+  const statements: Statement[] = [];
+  let family: { id: string; code: string };
+  if (create) {
+    family = { id: crypto.randomUUID(), code: newCode() };
+    statements.push(db.prepare('INSERT INTO families (id, code, created) VALUES (?, ?, ?)').bind(family.id, family.code, now));
+  } else {
+    const found = await db.prepare('SELECT id, code FROM families WHERE code = ?').bind(tidyCode(body.code)).first<{ id: string; code: string }>();
+    if (!found) throw new Refusal('bad-code', 404);
+    family = found;
+    const { results } = await db.prepare('SELECT nick FROM members WHERE family = ?').bind(family.id).all<{ nick: string }>();
+    if (results.length >= MAX_MEMBERS) throw new Refusal('full', 409);
+    if (results.some((m) => m.nick === nick.trim())) throw new Refusal('nick-taken', 409);
+  }
+
+  const id = crypto.randomUUID();
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  statements.push(
+    db.prepare('INSERT INTO members (id, family, nick, token_hash, card, seen) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, family.id, nick.trim(), await sha256(token), cardText(card), now),
+    ...saveScores(db, id, list(body.scores, isScore), now),
+  );
+  await db.batch(statements);
+  return { token, view: await look(db, { id, family: family.id, code: family.code }, now) };
+}
+
+interface Me { id: string; family: string; code: string }
+
+async function whoIs(request: Request, db: Database): Promise<Me> {
+  const token = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+  const me = token && await db.prepare(
+    'SELECT members.id, family, code FROM members JOIN families ON families.id = family WHERE token_hash = ?',
+  ).bind(await sha256(token)).first<Me>();
+  if (!me) throw new Refusal('gone', 401);
+  return me;
+}
+
+function saveScores(db: Database, member: string, scores: ScoreReport[], now: number): Statement[] {
+  return scores.map(({ board, score, at }) => {
+    // A score played offline counts for the week it was played in, within reason.
+    const week = at !== null && at > now - 21 * DAY ? weekOf(Math.min(at, now)) : 0;
+    return db.prepare(
+      'INSERT INTO scores (member, board, week, score) VALUES (?, ?, ?, ?) ON CONFLICT (member, board, week) DO UPDATE SET score = MAX(score, excluded.score)',
+    ).bind(member, board, week, score);
+  });
+}
+
+/** Takes in what a member did since last time, and tells them how the family is doing. */
+async function sync(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView }> {
+  const me = await whoIs(request, db);
+  if (!isCard(body.card)) throw new Refusal('bad-request');
+  await db.batch([
+    db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
+    ...saveScores(db, me.id, list(body.scores, isScore), now),
+    // Only within the family, not to oneself, and not without end. Sending the same visit twice changes nothing.
+    ...list(body.visits, isVisit).map(({ id, to, kind }) => db.prepare(
+      `INSERT OR IGNORE INTO visits (id, sender, receiver, kind, at)
+       SELECT ?1, ?2, ?3, ?4, ?5
+       WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?6)
+         AND (SELECT COUNT(*) FROM visits WHERE sender = ?2 AND receiver = ?3 AND at > ?7) < ?8`,
+    ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
+    ...list(body.taken, isTaken).map((id) => db.prepare('UPDATE visits SET taken = 1 WHERE id = ? AND receiver = ?').bind(id, me.id)),
+    db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
+  ]);
+  return { view: await look(db, me, now) };
+}
+
+async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
+  const week = weekOf(now);
+  const members = await db.prepare('SELECT id, nick, card FROM members WHERE family = ? ORDER BY nick').bind(me.family)
+    .all<{ id: string; nick: string; card: string }>();
+  const scores = await db.prepare(
+    `SELECT member, board, MAX(score) AS best, MAX(CASE WHEN week = ? THEN score END) AS week
+     FROM scores WHERE member IN (SELECT id FROM members WHERE family = ?) GROUP BY member, board`,
+  ).bind(week, me.family).all<BoardEntry>();
+  const inbox = await db.prepare(
+    `SELECT id, sender AS "from", kind FROM visits WHERE receiver = ? AND taken = 0
+     AND sender IN (SELECT id FROM members) ORDER BY at LIMIT ?`,
+  ).bind(me.id, MAX_INBOX).all<Mail>();
+  return {
+    code: me.code, me: me.id, week,
+    members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
+    scores: scores.results.map((s) => ({ ...s })),
+    inbox: inbox.results.map((m) => ({ ...m })),
+  };
+}
+
+/** Forgets a member completely, and the family with its last member. */
+async function leave(request: Request, db: Database): Promise<{ ok: true }> {
+  const me = await whoIs(request, db);
+  await db.batch([
+    db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
+    db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
+    db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
+    db.prepare('DELETE FROM families WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
+  ]);
+  return { ok: true };
+}

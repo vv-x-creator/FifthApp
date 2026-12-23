@@ -4,7 +4,7 @@ import type { Pet } from '../sim/pet';
 export type Moment =
   | { kind: 'hatch' | 'grow'; time: number; before: Pet; after: Pet }
   | { kind: 'farewell'; time: number; pet: Pet }
-  | { kind: 'record'; time: number; pet: Pet; previous: number; score: number; title: string };
+  | { kind: 'record'; time: number; pet: Pet; previous: number; score: number; title: string; words: string };
 
 /** Milliseconds from the start. The pixel screen and the page share these to stay in step. */
 export const HATCH = { cracks: [500, 1200, 1900], burst: 2500 } as const;

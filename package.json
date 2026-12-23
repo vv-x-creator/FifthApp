@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "npm run build && playwright test",
+    "e2e": "VITE_FAMILY_URL=http://localhost:4174 npm run build && playwright test",
+    "family": "node server/local.ts",
     "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {

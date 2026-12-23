@@ -1,0 +1,215 @@
+import type { App } from '../app/app';
+import { formName } from '../app/forms';
+import { ListScene, type Scene } from '../app/scenes';
+import { drawPet } from '../display/pet-view';
+import { WIDTH, type Screen } from '../display/screen';
+import { GIFT_SPRITES, HEART } from '../display/sprites';
+import { boardTitle } from '../games';
+import type { Button } from '../games/types';
+import { t } from '../i18n';
+import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
+import { cheer, isAlive, newEgg, type Pet } from '../sim/pet';
+import type { FamilyClient } from './client';
+import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
+
+const FLOOR = 79;
+const HOST_X = 24;
+const GUEST_X = 71;
+const WALK_MS = 1300;
+const PLAY_MS = 2600;
+
+/** A relative's pet, cheerful whatever its day has been like. */
+const guestPet = ({ card }: Member): Pet => ({ ...newEgg(0, 0), ...card, happy: 80 });
+const petTitle = (member: Member) => member.card.name || formName(member.card);
+
+export function openFamily(app: App, family: FamilyClient, back: () => void, index = 0): void {
+  if (!app.save.family) return app.openFamily();
+  void family.sync();
+  const words = t().family;
+  const again = (at: number) => () => openFamily(app, family, back, at);
+  app.go(new ListScene(app, words.title, back, [
+    { label: words.scores, run: () => { app.beep('confirm'); app.go(new RankingScene(app, family, again(0))); } },
+    { label: words.visit, run: () => openRelatives(app, family, again(1)) },
+    { label: words.invite, run: () => app.openFamily() },
+  ], index));
+}
+
+function openRelatives(app: App, family: FamilyClient, back: () => void): void {
+  const { relatives } = family;
+  const words = t().family;
+  const refuse = (text: string) => {
+    app.say(text);
+    app.beep('refuse');
+  };
+  if (!relatives.length) return refuse(family.offline ? words.offline : words.alone);
+  app.beep('confirm');
+  app.go(new ListScene(app, words.visit, back, relatives.map((member) => ({
+    label: member.nick,
+    run: () => {
+      if (!isAlive(app.pet)) return refuse(t().refusals['STILL AN EGG']);
+      if (app.pet.sleep !== 'awake') return refuse(t().refusals.ASLEEP);
+      if (member.card.stage === 'egg') return refuse(t().refusals['STILL AN EGG']);
+      if (member.card.stage === 'dead') return refuse(t().refusals.GONE);
+      app.beep('confirm');
+      app.go(new VisitScene(app, family, member, () => openRelatives(app, family, back)));
+    },
+  }))));
+}
+
+/** One page per game, with this week's best or everyone's best ever. */
+class RankingScene implements Scene {
+  private page = 0;
+  private weekly = true;
+
+  constructor(private readonly app: App, private readonly family: FamilyClient, private readonly back: () => void) {}
+
+  press(button: Button): void {
+    this.app.beep('click');
+    if (button === 'C') return this.back();
+    if (button === 'A') this.page = (this.page + 1) % BOARDS.length;
+    else this.weekly = !this.weekly;
+  }
+
+  tick(): void {}
+
+  /** The best five, always with one's own row among them. */
+  private rows() {
+    const all = this.family.ranking(BOARDS[this.page]!, this.weekly)
+      .map((row, _i, rows) => ({ ...row, place: 1 + rows.filter((r) => r.score > row.score).length }));
+    const mine = all.findIndex((row) => row.mine);
+    return mine >= 5 ? [...all.slice(0, 4), all[mine]!] : all.slice(0, 5);
+  }
+
+  draw(s: Screen): void {
+    const words = t().family;
+    s.centered(boardTitle(BOARDS[this.page]!), 5);
+    s.centered(this.weekly ? words.week : words.ever, 15);
+    s.rect(4, 22, WIDTH - 8, 1);
+    const rows = this.rows();
+    rows.forEach(({ nick, score, mine, place }, i) => {
+      const y = 28 + i * 11;
+      const points = String(score);
+      s.text(`${place}.`, 8, y);
+      s.text(nick, 22, y);
+      s.text(points, 88 - points.length * 4, y);
+      if (mine) s.invert(5, y - 3, WIDTH - 10, 10);
+    });
+    if (!rows.length) s.centered(this.family.offline ? words.offline : words.empty, 46);
+    s.centered(words.keys, 87);
+  }
+
+  describe(): string {
+    const rows = this.rows().map((r) => `${r.place}. ${r.nick} ${r.score}`);
+    const words = t().family;
+    return `${boardTitle(BOARDS[this.page]!)}, ${this.weekly ? words.week : words.ever}: ${rows.join(', ') || words.empty}`;
+  }
+}
+
+/** Two pets side by side, the guest having walked in from the right. */
+function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, playing: boolean): void {
+  s.rect(0, FLOOR, WIDTH, 1);
+  const arrived = Math.min(1, time / WALK_MS);
+  const x = WIDTH + 18 - (WIDTH + 18 - GUEST_X) * arrived;
+  const step = Math.floor(time / 180) % 2;
+  const hop = (beat: number) => (playing ? Math.abs(Math.sin(time / 170 + beat)) * 9 : 0);
+  drawPet(s, host, HOST_X, FLOOR - hop(0), { mood: 'happy', look: 1, scale: 2 });
+  drawPet(s, guest, x, FLOOR - (arrived < 1 ? step * 2 : hop(1.5)), { mood: 'happy', look: -1, scale: 2 });
+  if (playing) {
+    for (let i = 0; i < 3; i++) s.sprite(HEART, 40 + i * 6 + Math.sin(time / 200 + i) * 3, 44 - ((time / 40 + i * 9) % 26));
+  }
+}
+
+class VisitScene implements Scene {
+  private time = 0;
+  private playedFor = -1;
+
+  constructor(
+    private readonly app: App,
+    private readonly family: FamilyClient,
+    private readonly member: Member,
+    private readonly back: () => void,
+  ) {}
+
+  press(button: Button): void {
+    const { app, family, member } = this;
+    if (this.playedFor >= 0) return;
+    if (button === 'C') {
+      app.beep('click');
+      return this.back();
+    }
+    if (!family.canVisit(member, button === 'A' ? 'play' : 'flower')) {
+      app.say(t().family.tomorrow);
+      return app.beep('refuse');
+    }
+    if (button === 'A') {
+      family.visit(member, 'play');
+      app.setPet(cheer(app.pet, VISIT_HAPPY));
+      app.beep('good');
+      this.playedFor = 0;
+      return;
+    }
+    app.beep('confirm');
+    app.go(new ListScene(app, t().family.gift, () => app.go(this), GIFTS.map((gift) => ({
+      label: t().family.gifts[gift],
+      run: () => {
+        family.visit(member, gift);
+        app.go(this);
+        app.say(t().family.sent);
+        app.beep('good');
+      },
+    }))));
+  }
+
+  tick(ms: number): void {
+    this.time += ms;
+    if (this.playedFor >= 0 && (this.playedFor += ms) > PLAY_MS) this.playedFor = -1;
+  }
+
+  draw(s: Screen): void {
+    s.centered(petTitle(this.member), 5);
+    s.centered(this.member.nick, 15);
+    drawTogether(s, this.app.pet, guestPet(this.member), this.time, this.playedFor >= 0);
+    if (this.playedFor < 0) s.centered(t().family.visitKeys, 87);
+  }
+
+  describe(): string {
+    return t().say.visit(petTitle(this.member), this.member.nick);
+  }
+}
+
+/** Shows who came by while the player was away, and lets the pet enjoy it. */
+export class MailScene implements Scene {
+  private time = 0;
+
+  constructor(private readonly app: App, family: FamilyClient, private readonly mail: Mail, private readonly from: Member) {
+    // Taken at once, so that closing the app can't deliver it twice.
+    family.take(mail);
+    app.setPet(cheer(app.pet, GIFT_HAPPY));
+    app.beep('good');
+  }
+
+  press(): void {
+    if (this.time > 800) this.app.home();
+  }
+
+  tick(ms: number): void {
+    this.time += ms;
+  }
+
+  draw(s: Screen): void {
+    const { kind } = this.mail;
+    s.centered(this.from.nick, 5);
+    s.centered(t().family.mail[kind], 15);
+    drawTogether(s, this.app.pet, guestPet(this.from), this.time, kind === 'play' && this.time > WALK_MS);
+    if (kind !== 'play') {
+      const drop = Math.min(1, Math.max(0, (this.time - WALK_MS) / 300));
+      const x = WIDTH + 1 - (WIDTH + 1 - 43) * Math.min(1, this.time / WALK_MS);
+      s.sprite(GIFT_SPRITES[kind as Gift], x, FLOOR - 24 + drop * 15);
+    }
+    if (this.time > 800) s.centered(t().keys.any, 87);
+  }
+
+  describe(): string {
+    return `${this.from.nick}: ${t().family.mail[this.mail.kind]}`;
+  }
+}

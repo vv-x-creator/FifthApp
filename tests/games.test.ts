@@ -132,3 +132,20 @@ it.each([1, 2, 3])('stop the bar rewards good timing and punishes mashing (seed 
   const masher = new StopBarSession(ctx(seed));
   expect(run(masher, 60, () => masher.press())).toEqual({ score: 0, won: false });
 });
+
+describe.each(GAMES.filter((g) => g.streak))('endless $id', ({ streak }) => {
+  it('ends by itself if left alone', () => {
+    expect(run(streak!.start(ctx(1)), 60)).toEqual({ score: 0, won: false });
+  });
+
+  it('goes on until the first loss, about one more round for every win', () => {
+    const scores = Array.from({ length: 300 }, (_, seed) => {
+      const game = streak!.start(ctx(seed));
+      return run(game, 600, () => game.press('A'))!.score;
+    });
+    const average = scores.reduce((sum, n) => sum + n, 0) / scores.length;
+    expect(average).toBeGreaterThan(0.7);
+    expect(average).toBeLessThan(1.3);
+    expect(Math.max(...scores)).toBeGreaterThan(5);
+  });
+});

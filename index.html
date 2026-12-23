@@ -103,6 +103,28 @@
         <button type="button" id="name-later" class="plain" data-t="nameLater"></button>
       </form>
     </dialog>
+    <dialog id="family" aria-labelledby="family-title">
+      <h1 id="family-title" data-t="familyTitle"></h1>
+      <div id="family-out">
+        <p data-t="familyWhy"></p>
+        <label for="family-nick" data-t="familyNick"></label>
+        <input id="family-nick" maxlength="10" autocomplete="off" autocapitalize="words" spellcheck="false" />
+        <button type="button" id="family-create" data-t="familyCreate"></button>
+        <label for="family-code" data-t="familyCode"></label>
+        <input id="family-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <button type="button" id="family-join" data-t="familyJoin"></button>
+        <p class="small" data-t="familyPrivacy"></p>
+      </div>
+      <div id="family-in" hidden>
+        <p data-t="familyInviteWhy"></p>
+        <p id="family-invite"></p>
+        <button type="button" id="family-share" data-t="familyShare"></button>
+        <p><span data-t="familyMembers"></span> <strong id="family-members"></strong></p>
+        <button type="button" id="family-leave" class="plain" data-t="familyLeave"></button>
+      </div>
+      <p id="family-message" role="alert"></p>
+      <button type="button" id="family-close" class="plain" data-t="close"></button>
+    </dialog>
     <dialog id="backup" aria-labelledby="backup-title">
       <h1 id="backup-title" data-t="backupTitle"></h1>
       <label for="backup-code" data-t="backupLabel"></label>
