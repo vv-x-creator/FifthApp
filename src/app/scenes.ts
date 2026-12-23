@@ -1,19 +1,23 @@
 import { LANGUAGE_NAMES, t } from '../i18n';
-import { drawPet } from '../display/pet-view';
+import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, RECORD, STAND, type Moment } from '../display/moments';
+import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
-import { HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
+import { CROWN, HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
 import { GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
 import type { AwayReport } from './away';
 import { formName } from './forms';
 import { ALBUM, SHELLS } from './save';
+import type { SoundName } from './sound';
 
 export interface Scene {
   /** True while interrupting would spoil something, such as a game. */
   readonly busy?: boolean;
+  /** Set while the page around the toy should join in. */
+  readonly moment?: Moment;
   press(button: Button): void;
   tick(ms: number): void;
   draw(s: Screen): void;
@@ -316,17 +320,156 @@ class CleanScene extends Interlude {
   }
 }
 
-export class GrowScene extends Interlude {
-  constructor(private readonly before: Pet, private readonly after: Pet, done: () => void) {
-    super(3600, done);
+/** A big event, which the page around the toy joins in on. */
+abstract class BigMoment extends Interlude {
+  private cue = 0;
+  constructor(protected readonly app: App, length: number, private readonly cues: [ms: number, sound: SoundName][], done: () => void) {
+    super(length, done);
   }
+
+  /** What the page should show, on top of the pixel screen. */
+  abstract readonly moment: Moment;
+
+  override press(): void {
+    // Leftover taps shouldn't skip something this rare.
+    if (this.time > 800) super.press();
+  }
+
+  override tick(ms: number): void {
+    while (this.cue < this.cues.length && this.time + ms >= this.cues[this.cue]![0]) this.app.beep(this.cues[this.cue++]![1]);
+    super.tick(ms);
+  }
+}
+
+/** The empty screen while the pet is out over the page. */
+function drawAbsence(s: Screen, time: number): void {
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + 0.2;
+    const from = 8 + ((time / 40 + i * 5) % 34);
+    for (let d = 0; d < 6; d++) s.set(48 + Math.cos(angle) * (from + d), 48 + Math.sin(angle) * (from + d));
+  }
+}
+
+/** Hatching or growing up: the pet leaps out of the screen and comes back changed. */
+export class GrowScene extends BigMoment {
+  private readonly kind: 'hatch' | 'grow';
+  private readonly burst: number;
+
+  constructor(app: App, private readonly before: Pet, private readonly after: Pet, done: () => void) {
+    const kind = before.stage === 'egg' ? 'hatch' : 'grow';
+    const burst = burstAt(kind);
+    super(app, burst + LEAP.end, [
+      ...(kind === 'hatch' ? HATCH.cracks.map((at): [number, SoundName] => [at, 'crack']) : [[0, 'charge'] as [number, SoundName]]),
+      [burst, 'burst'],
+      [burst + LEAP.up, 'grow'],
+      [burst + LEAP.landed, 'land'],
+    ], done);
+    this.kind = kind;
+    this.burst = burst;
+  }
+
+  get moment(): Moment {
+    return { kind: this.kind, time: this.time, before: this.before, after: this.after };
+  }
+
   draw(s: Screen): void {
-    const changed = this.time > 1800 || Math.floor(this.time / 150) % 2 === 0;
-    drawPet(s, changed ? this.after : this.before, 48, 60, { mood: 'happy', scale: 2 });
-    if (this.time > 1800) s.centered(this.describe().toUpperCase(), 72);
+    const { time, before, after, app } = this;
+    const { x, floor, scale } = STAND;
+    const since = time - this.burst;
+    if (since < 0) {
+      if (this.kind === 'hatch') {
+        const cracks = HATCH.cracks.filter((at) => time >= at).length;
+        drawPet(s, before, x + (Math.floor(time / 180) % 2 ? cracks : -cracks) / 2, floor, { scale });
+        // A zigzag that gets longer with every crack.
+        for (let i = 0; i < cracks * 9; i++) s.rect(x - 13 + i, floor - 16 + Math.abs((i % 6) - 3), 1, 2);
+      } else {
+        // Only a shadow of what's coming, to keep it a surprise.
+        if (Math.floor(time / 200) % 3 === 2) for (const p of petPixels(after)) s.rect(x + p.x * scale, floor + p.y * scale, scale, scale);
+        else drawPet(s, before, x, floor, { mood: 'neutral', scale });
+      }
+      return;
+    }
+    if (app.bigMoments && since < LEAP.landed) {
+      return drawAbsence(s, since);
+    }
+    const landed = since - LEAP.landed;
+    const hop = landed > 300 && Math.floor(landed / 200) % 2 ? 2 : 0;
+    drawPet(s, after, x, floor - hop, { mood: 'happy', scale });
+    s.centered(this.describe().toUpperCase(), 72);
+    if (after.stage !== 'baby') s.centered(formName(after), 82);
   }
+
   describe(): string {
-    return this.before.stage === 'egg' ? t().say.hatched : t().say.grew;
+    return this.kind === 'hatch' ? t().say.hatched : t().say.grew;
+  }
+}
+
+/** Celebrates beating a high score, before the usual result. */
+export class RecordScene extends BigMoment {
+  readonly busy = true;
+
+  constructor(app: App, private readonly game: MiniGame, private readonly previous: number, private readonly score: number, done: () => void) {
+    // One tick per point, but never so many that they blur together.
+    const ticks = Math.min(10, score - previous);
+    const counting = RECORD.counted - RECORD.count;
+    super(app, RECORD.end, [
+      [0, 'burst'],
+      ...Array.from({ length: ticks }, (_, i): [number, SoundName] => [RECORD.count + (counting * i) / ticks, 'click']),
+      [RECORD.counted, 'fanfare'],
+      [RECORD.landed, 'land'],
+    ], done);
+  }
+
+  get moment(): Moment {
+    const { time, previous, score, game } = this;
+    return { kind: 'record', time, pet: this.app.pet, previous, score, title: t().games[game.id].title };
+  }
+
+  draw(s: Screen): void {
+    if (this.app.bigMoments && this.time < RECORD.landed) return drawAbsence(s, this.time);
+    s.centered(t().result.best, 8);
+    s.centered(String(countedScore(this.time, this.previous, this.score)), 18, 3);
+    const hop = Math.floor(this.time / 200) % 2 ? 3 : 0;
+    drawPet(s, this.app.pet, 48, 86 - hop, { mood: 'happy', scale: 2 });
+    const top = Math.min(...petPixels(this.app.pet).map((p) => p.y));
+    if (this.time > RECORD.crowned) s.sprite(CROWN, 39, 86 - hop + top * 2 - CROWN.length * 2, 2);
+  }
+
+  describe(): string {
+    return t().say.record(t().games[this.game.id].title, this.score);
+  }
+}
+
+/** The pet's last sleep, after which it drifts away. */
+export class FarewellScene extends BigMoment {
+  private readonly pet: Pet;
+
+  constructor(app: App, dead: Pet, done: () => void) {
+    super(app, FAREWELL.end, [[FAREWELL.leaves, 'farewell']], done);
+    this.pet = { ...dead, stage: stageAtAge(dead) };
+  }
+
+  get moment(): Moment {
+    return { kind: 'farewell', time: this.time, pet: this.pet };
+  }
+
+  draw(s: Screen): void {
+    const { x, floor, scale } = STAND;
+    drawPet(s, this.pet, x, floor, { mood: 'asleep', scale });
+    if (this.time > FAREWELL.leaves) {
+      for (let py = 0; py < floor; py++) {
+        for (let px = 0; px < WIDTH; px++) if (this.time > departsAt(px, py)) s.set(px, py, false);
+      }
+    }
+    s.rect(24, floor, 48, 1);
+    if (this.time > FAREWELL.words) {
+      s.centered(t().farewell, 36);
+      s.centered(this.pet.name, 46);
+    }
+  }
+
+  describe(): string {
+    return t().say.dead;
   }
 }
 
@@ -529,10 +672,17 @@ class GameScene implements Scene {
     if (!result) return this.session.tick(ms);
     // Hold the final frame briefly so you can see what happened.
     if ((this.overFor += ms) < 700) return;
+    const previous = this.app.save.highScores[this.game.id] ?? 0;
     const record = this.app.recordScore(this.game.id, result.score);
     this.app.setPet(rewardPlay(this.app.pet, result.won));
-    this.app.beep(result.won ? 'good' : 'bad');
-    this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back));
+    const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back));
+    // A first try is always a record, so it has to be a win to count as one worth celebrating.
+    if (record && (previous > 0 || result.won)) {
+      this.app.go(new RecordScene(this.app, this.game, previous, result.score, showResult));
+    } else {
+      this.app.beep(result.won ? 'good' : 'bad');
+      showResult();
+    }
   }
 
   draw(s: Screen): void {

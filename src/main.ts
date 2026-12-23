@@ -8,6 +8,7 @@ import { Beeper } from './app/sound';
 import { showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
+import { Stage } from './display/stage';
 import type { Button } from './games/types';
 import { getLanguage, setLanguage, translatePage } from './i18n';
 
@@ -44,12 +45,15 @@ const startedAt = Date.now();
 const base = speed > 1 ? save.pet.lastTick : startedAt;
 const now = () => base + (Date.now() - startedAt) * speed;
 
+/** People who ask their phone for less motion get the big moments on the pixel screen only. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const beeper = new Beeper();
 const app = new App({
   save,
   now,
   persist: (s) => writeSave(store, saveKey, s),
   beep: beeper.play,
+  bigMoments: () => !calm.matches,
   openBackup: () => backup.open(),
   openName: () => name.open(),
   openShare: () => share.open(),
@@ -64,10 +68,12 @@ canvas.width = WIDTH * PIXEL;
 canvas.height = HEIGHT * PIXEL;
 const g = canvas.getContext('2d')!;
 const screen = new Screen();
+const stage = new Stage(document.querySelector('#stage')!, document.querySelector('.shell')!, canvas);
 
 function paint(): void {
   app.draw(screen);
   paintLcd(g, screen, 0, 0, PIXEL);
+  stage.draw(calm.matches ? null : app.scene.moment ?? null);
   const { shell } = app.save;
   if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
   translatePage();

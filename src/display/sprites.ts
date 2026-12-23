@@ -306,6 +306,7 @@ export const SKULL: Sprite = [
 
 export const ZED: Sprite = ['#####', '...#.', '..#..', '.#...', '#####'];
 export const HEART: Sprite = ['.#.#.', '#####', '#####', '.###.', '..#..'];
+export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];
 export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'];
 
 export const ICONS = {

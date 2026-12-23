@@ -48,6 +48,7 @@ const EN = {
     line: (age: number, generation: number) => `AGE ${age}  GEN ${generation}`,
   },
   swish: 'SWISH',
+  farewell: 'GOODBYE',
   away: {
     title: 'WHILE YOU WERE AWAY',
     duration: (d: number, h: number, m: number) => (d ? `${d}D ${h}H` : h ? `${h}H ${m}M` : `${m}M`),
@@ -100,6 +101,7 @@ const EN = {
     poops: (n: number) => `${n} poop to clean`,
     menu: (title: string, item: string) => `${title} menu: ${item}`,
     eating: 'Eating.', cleaning: 'Cleaning up.', hatched: 'It hatched!', grew: 'It grew up!',
+    record: (game: string, score: number) => `New high score in ${game}: ${score}!`,
     away: (duration: string, lines: string) => `While you were away, ${duration}: ${lines}. Press a button.`,
     about: (name: string, stage: string, age: string, grows: string) => `${name && `${name}. `}Stage ${stage}, age ${age}, grows: ${grows}.`,
     help: (title: string, help: string) => `${title}. ${help}. Press B to start.`,
@@ -212,6 +214,7 @@ const FI: Messages = {
     line: (age, generation) => `IKÄ ${age} PV  NRO ${generation}`,
   },
   swish: 'SUIH',
+  farewell: 'HYVÄSTI',
   away: {
     title: 'POISSA OLLESSASI',
     duration: (d, h, m) => (d ? `${d} PV ${h} H` : h ? `${h} H ${m} MIN` : `${m} MIN`),
@@ -263,6 +266,7 @@ const FI: Messages = {
     poops: (n) => (n > 1 ? `${n} kakkaa siivottavana` : '1 kakka siivottavana'),
     menu: (title, item) => `Valikko ${title}: ${item}`,
     eating: 'Syö.', cleaning: 'Siivotaan.', hatched: 'Se kuoriutui!', grew: 'Se kasvoi!',
+    record: (game, score) => `Uusi ennätys pelissä ${game}: ${score}!`,
     away: (duration, lines) => `Poissa ollessasi, ${duration}: ${lines}. Paina nappia.`,
     about: (name, stage, age, grows) => `${name && `${name}. `}Vaihe ${stage}, ikä ${age}, kasvaa: ${grows}.`,
     help: (title, help) => `${title}. ${help}. Aloita painamalla B.`,

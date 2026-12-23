@@ -26,7 +26,9 @@ test('an egg hatches, eats, and is remembered after a reload', async ({ page }) 
   await page.clock.fastForward('05:30');
   await page.clock.runFor(100);
   await expect(status(page)).toHaveText('It hatched!');
-  await page.clock.runFor(4000);
+  await expect(page.locator('#stage')).toBeVisible(); // the whole page joins in
+  await page.clock.runFor(8000);
+  await expect(page.locator('#stage')).toBeHidden();
   await page.locator('#name-input').fill('Möykky');
   await page.getByRole('button', { name: 'Save name' }).tap();
   await page.clock.runFor(100);
@@ -41,7 +43,7 @@ test('an egg hatches, eats, and is remembered after a reload', async ({ page }) 
   await page.goto('about:blank'); // really closed, not just in the background
   await page.clock.fastForward('03:00:00');
   await page.goto('/');
-  await page.clock.runFor(4000);
+  await page.clock.runFor(8000);
   await expect(status(page)).toContainText('While you were away');
   await button(page, 'A').tap();
   await page.clock.runFor(100);
@@ -234,4 +236,15 @@ test('a computer is told to use a phone', async ({ browser }) => {
   const page = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
   await page.goto('/');
   await expect(page.locator('#install-desktop')).toContainText('localhost:4173');
+});
+
+test('keeps big moments on the pixel screen for people who want less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-01-05T10:00:00Z') });
+  await begin(page);
+  await page.clock.fastForward('05:30');
+  await page.clock.runFor(3000);
+  await expect(status(page)).toHaveText('It hatched!');
+  await expect(page.locator('#stage')).toBeHidden();
+  await expect(page.locator('.shell')).not.toHaveAttribute('style', /transform/);
 });

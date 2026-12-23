@@ -3,9 +3,11 @@ import { App } from '../src/app/app';
 import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
 import { drawShareCard, shareText } from '../src/app/share-card';
 import { GLYPHS, hasGlyph } from '../src/display/font';
+import { countedScore } from '../src/display/moments';
 import { Screen } from '../src/display/screen';
 import { GAMES } from '../src/games';
 import { MESSAGES, setLanguage, type Language } from '../src/i18n';
+import type { StopBarSession } from '../src/games/stop-bar';
 import type { Button } from '../src/games/types';
 import type { Pet } from '../src/sim/pet';
 
@@ -51,7 +53,7 @@ it('shows growth first and the absence after', () => {
   clock.now = 180 * MIN;
   wait(16);
   expect(app.describe()).toBe('It grew up!');
-  wait(4000);
+  wait(8000);
   expect(app.describe()).toContain('While you were away');
 });
 
@@ -63,6 +65,7 @@ it('remembers forms and past pets in the album', () => {
   clock.now = 7 * 1440 * MIN;
   wait(16);
   expect(app.save.past).toMatchObject([{ generation: 1, stage: 'adult', form: 'good' }]);
+  wait(8000);
   press('B');
   press('AAAAAAAABB');
   expect(app.describe()).toContain('ALBUM 1/9: ???');
@@ -185,6 +188,9 @@ it('keeps scores and mute when a new egg follows a death', () => {
   clock.now = 6 * 1440 * MIN;
   wait(16);
   expect(app.pet.stage).toBe('dead');
+  press('B'); // too early to skip the farewell
+  expect(app.pet.stage).toBe('dead');
+  wait(8000);
   press('B');
   expect(app.pet.stage).toBe('egg');
   expect(app.save).toMatchObject({ generation: 2, highScores: { jump: 12 }, muted: true });
@@ -232,11 +238,11 @@ it('asks for a name right after hatching, once', () => {
   clock.now = 6 * MIN;
   wait(2000);
   expect(naming()).toBe(0);
-  wait(3000);
+  wait(6000);
   expect(naming()).toBe(1);
   app.setPet({ ...app.pet, name: 'ÖTÖKKÄ' });
   clock.now = 150 * MIN;
-  wait(5000);
+  wait(8000);
   expect(naming()).toBe(1);
   expect(app.pet).toMatchObject({ stage: 'child', name: 'ÖTÖKKÄ' });
 });
@@ -249,7 +255,7 @@ it('shows the name in stats, the album and shared text', () => {
   expect(shareText(app.save)).toContain('My pixel pet Möykky is 3 days old!');
   drawShareCard(new Screen(), app.save);
   clock.now = 7 * 1440 * MIN;
-  wait(16);
+  wait(8000);
   press('B');
   expect(app.pet.name).toBe('');
   press('AAAAAAAABB' + 'A'.repeat(9));
@@ -287,7 +293,7 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(refusals), ...Object.values(notices)]) fits(text, 21);
   for (const text of [...Object.values(m.keys), ...Object.values(m.play), ...Object.values(list), ...Object.values(shells)]) fits(text, 23);
   for (const name of Object.values(shells)) fits(`${list.shell} ${name}`, 18);
-  for (const text of [away.title, m.dead.age, m.dead.neglect, m.dead.newEgg, m.dead.line(10, 99), m.result.best, m.result.score(999), m.card.hatching]) fits(text, 23);
+  for (const text of [m.farewell, away.title, m.dead.age, m.dead.neglect, m.dead.newEgg, m.dead.line(10, 99), m.result.best, m.result.score(999), m.card.hatching]) fits(text, 23);
   for (const text of [m.result.win, m.result.lose]) fits(text, 11); // double size
   for (const text of [away.slept(24), away.sick, away.hungry, away.missed, away.fine, away.poops(4)]) fits(text, 14);
   for (const text of [m.album.end(10, 'age'), m.album.end(10, 'neglect'), m.album.past(999), m.album.named('ÄÄÄÄÄÄÄÄÄÄ', 999)]) fits(text, 23);
@@ -296,4 +302,85 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [stats.grown, stats.notSoon, stats.inAWhile, stats.soon, stats.anyMoment, m.days(10), ...Object.values(stages)]) fits(text, 12);
   for (const stage of ['baby', 'child'] as const) fits(`${stages[stage]}, ${m.card.today}`, 23);
   for (const { name } of Object.values(forms)) fits(`${name}, ${m.card.old(10)}`, 23);
+});
+
+it('shows growing up after the game it happened in, and only once', () => {
+  const { app, clock, press, wait } = setup({ stage: 'baby', ageMinutes: 119, happy: 80, hunger: 80 });
+  press('AABB');
+  press('B');
+  expect(app.scene.busy).toBe(true);
+  clock.now = MIN;
+  wait(16);
+  expect(app.pet.stage).toBe('child');
+  expect(app.scene.busy).toBe(true); // the game goes on
+  for (let i = 0; i < 100 && app.scene.busy; i++) wait(1000);
+  expect(app.describe()).toMatch(/You (win|lose)/);
+  wait(600);
+  press('B');
+  wait(16);
+  expect(app.describe()).toBe('It grew up!');
+  expect(app.scene.moment).toMatchObject({ kind: 'grow', before: { stage: 'baby' }, after: { stage: 'child' } });
+  wait(8000);
+  expect(app.describe()).toContain('Your child');
+  wait(1000);
+  expect(app.describe()).toContain('Your child');
+});
+
+it('ignores stray taps at the start of a big moment, then lets you skip it', () => {
+  const { app, clock, press, wait } = setup({ stage: 'baby', ageMinutes: 119 });
+  clock.now = MIN;
+  wait(500);
+  press('B');
+  expect(app.describe()).toBe('It grew up!');
+  wait(500);
+  press('B');
+  expect(app.describe()).toContain('Your child');
+  expect(app.scene.moment).toBeUndefined();
+});
+
+it('says farewell to the pet as it was, not to a grave', () => {
+  const { app, clock, wait } = setup({ name: 'PULLA' });
+  clock.now = 7 * 1440 * MIN;
+  wait(16);
+  expect(app.pet.stage).toBe('dead');
+  expect(app.scene.moment).toMatchObject({ kind: 'farewell', pet: { stage: 'adult', name: 'PULLA' } });
+});
+
+/** Plays Stop It, stopping on target until the score is reached and then missing on purpose. */
+function playStopBar(best: number | undefined, target: number) {
+  const s = setup({ happy: 60, hunger: 80, energy: 90 });
+  if (best !== undefined) s.app.update({ highScores: { 'stop-bar': best } });
+  s.press('AABAABB');
+  const session = (s.app.scene as unknown as { session: StopBarSession }).session;
+  for (let ms = 0; ms < 60_000 && !session.result; ms += 16) {
+    const { start, width } = session.zone;
+    const onTarget = Math.abs(session.marker - start - width / 2) < 3;
+    if (session.score < target ? onTarget : session.marker < 10) s.press('B');
+    s.app.tick(16);
+  }
+  s.wait(750);
+  return s;
+}
+
+it('celebrates a beaten high score, then shows the result', () => {
+  const { app, press, wait } = playStopBar(2, 4);
+  expect(app.describe()).toBe('New high score in STOP IT: 4!');
+  expect(app.scene.moment).toMatchObject({ kind: 'record', previous: 2, score: 4 });
+  press('B'); // leftover tap from the game
+  expect(app.scene.moment).toBeDefined();
+  wait(6000);
+  expect(app.describe()).toBe('You lose. Score 4. New best!');
+  expect(app.save.highScores['stop-bar']).toBe(4);
+  press('B');
+  expect(app.describe()).toContain('Selected: play');
+});
+
+it('does not celebrate a poor first try or an unbeaten score', () => {
+  expect(playStopBar(undefined, 1).app.describe()).toBe('You lose. Score 1. New best!');
+  expect(playStopBar(6, 6).app.describe()).toBe('You win. Score 6.');
+  expect(playStopBar(undefined, 5).app.scene.moment).toMatchObject({ kind: 'record', previous: 0, score: 5 });
+});
+
+it('counts the score up from the old best', () => {
+  expect([0, 800, 1800, 5000].map((time) => countedScore(time, 7, 20))).toEqual([7, 7, 20, 20]);
 });

@@ -4,7 +4,7 @@ import type { Button } from '../games/types';
 import { act, advance, isAlive, needsAttention, type Action, type HourOf, type Pet } from '../sim/pet';
 import { awayReport } from './away';
 import { nextGeneration, remember, type Save } from './save';
-import { AwayScene, GrowScene, HomeScene, type Scene } from './scenes';
+import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
 
 export interface AppDeps {
@@ -13,6 +13,8 @@ export interface AppDeps {
   persist: (save: Save) => void;
   beep: (name: SoundName) => void;
   hourOf?: HourOf;
+  /** Whether big moments may leave the pixel screen and use the whole page. */
+  bigMoments?: () => boolean;
   /** Opens the backup window, which needs real text fields. */
   openBackup?: () => void;
   /** Opens the window for naming the pet. */
@@ -27,6 +29,8 @@ export class App {
   scene: Scene;
   private notice: { text: string; ms: number } | null = null;
   private wasCalling = false;
+  /** The pet as it was before growing up during a game, until that has been shown. */
+  private grewFrom: Pet | null = null;
 
   constructor(private readonly deps: AppDeps) {
     this.save = deps.save;
@@ -46,6 +50,10 @@ export class App {
 
   get pet(): Pet {
     return this.save.pet;
+  }
+
+  get bigMoments(): boolean {
+    return this.deps.bigMoments?.() ?? false;
   }
 
   now(): number {
@@ -69,6 +77,7 @@ export class App {
     this.catchUp();
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
     this.scene.tick(ms);
+    if (this.grewFrom && this.scene instanceof HomeScene) this.showGrowth(this.grewFrom, () => this.home());
   }
 
   draw(screen: Screen): void {
@@ -120,12 +129,14 @@ export class App {
 
   /** Replaces everything with a backup. The pet then catches up on the time since. */
   restore(save: Save): void {
+    this.grewFrom = null;
     this.update({ ...save, language: this.save.language });
     this.home();
   }
 
   /** Takes over a save written by another tab. */
   adopt(save: Save): void {
+    this.grewFrom = null;
     this.save = save;
     this.home();
   }
@@ -155,6 +166,11 @@ export class App {
     this.home();
   }
 
+  private showGrowth(before: Pet, done: () => void): void {
+    this.grewFrom = null;
+    this.go(new GrowScene(this, before, this.pet, done));
+  }
+
   private catchUp(): void {
     const before = this.pet;
     const after = advance(before, this.now(), this.deps.hourOf);
@@ -170,14 +186,15 @@ export class App {
       if (before.stage === 'egg' && isAlive(this.pet) && !this.pet.name) this.openName();
     };
     if (after.stage !== before.stage) {
-      // A game in progress finishes first, unless the pet has died.
+      // A game and its result finish first, unless the pet has died.
       if (after.stage === 'dead') {
         this.update(remember(this.save));
-        this.beep('death');
-        this.home();
-      } else if (!this.scene.busy) {
-        this.beep('grow');
-        this.go(new GrowScene(before, after, greet));
+        this.grewFrom = null;
+        this.go(new FarewellScene(this, after, () => this.home()));
+      } else if (this.scene.busy) {
+        this.grewFrom ??= before;
+      } else {
+        this.showGrowth(this.grewFrom ?? before, greet);
       }
     } else if (report && !this.scene.busy) {
       greet();
