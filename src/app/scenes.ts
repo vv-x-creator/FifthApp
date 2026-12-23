@@ -3,10 +3,10 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
 import { GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, needsAttention, newEgg, rewardPlay, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
-import type { AwayReport } from './away';
+import { formatDuration, type AwayReport } from './away';
 import { ALBUM, SHELLS } from './save';
 
 export interface Scene {
@@ -403,6 +403,11 @@ class StatsScene implements Scene {
     return [['FOOD', hunger], ['HAPPY', happy], ['ENERGY', energy], ['CLEAN', hygiene], ['HEALTH', health], ['BEHAVE', discipline]];
   }
 
+  private nextStage(): string {
+    const minutes = minutesToNextStage(this.app.pet);
+    return minutes === null ? 'FULLY GROWN' : `IN ${formatDuration(Math.max(1, minutes))}`;
+  }
+
   draw(s: Screen): void {
     const { pet, save } = this.app;
     if (this.page === 0) {
@@ -415,7 +420,12 @@ class StatsScene implements Scene {
       });
     } else {
       s.centered('ABOUT', 5);
-      const rows = [['STAGE', pet.stage], ['AGE', `${ageInDays(pet)} DAYS`], ['PET NO.', `${save.generation}`]];
+      const rows = [
+        ['STAGE', pet.stage],
+        ['AGE', formatDuration(pet.ageMinutes)],
+        ['GROWS', this.nextStage()],
+        ['PET NO.', `${save.generation}`],
+      ];
       rows.forEach(([label, value], i) => {
         s.text(label!, 8, 24 + i * 12);
         s.text(value!, 48, 24 + i * 12);
@@ -425,7 +435,10 @@ class StatsScene implements Scene {
   }
 
   describe(): string {
-    if (this.page === 1) return `Stage ${this.app.pet.stage}, age ${ageInDays(this.app.pet)} days.`;
+    if (this.page === 1) {
+      const { stage, ageMinutes } = this.app.pet;
+      return `Stage ${stage}, age ${formatDuration(ageMinutes)}, grows: ${this.nextStage()}.`;
+    }
     return this.bars().map(([label, value]) => `${label} ${Math.round(value)}`).join(', ');
   }
 }

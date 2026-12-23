@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as C from '../src/sim/config';
-import { act, advance, isAlive, newEgg, rewardPlay, type Pet } from '../src/sim/pet';
+import { act, advance, isAlive, minutesToNextStage, newEgg, rewardPlay, type Pet } from '../src/sim/pet';
 
 const H = 60 * C.MINUTE;
 const D = 24 * H;
@@ -66,6 +66,15 @@ describe('life cycle', () => {
     expect(['good', 'sporty', 'round']).toContain(end.form);
     expect(end.ageMinutes).toBeGreaterThan(9 * C.DAY);
     expect(end.ageMinutes).toBeLessThanOrEqual(10 * C.DAY);
+  });
+
+  it.each(['egg', 'baby', 'child', 'teen'] as const)('predicts exactly when a %s grows', (stage) => {
+    const ages = { egg: 0, baby: 7, child: C.CHILD_AT + 7, teen: C.TEEN_AT + 7 };
+    const p: Pet = { ...newEgg(START, 1), stage, ageMinutes: ages[stage] };
+    const left = minutesToNextStage(p)!;
+    expect(adv(p, (left - 1) * C.MINUTE).stage).toBe(stage);
+    expect(adv(p, left * C.MINUTE).stage).not.toBe(stage);
+    expect(minutesToNextStage({ ...p, stage: 'adult' })).toBeNull();
   });
 
   it('every adult form is reachable', () => {

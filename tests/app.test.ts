@@ -98,6 +98,16 @@ it('gives pets from before manners a fair start', () => {
   expect(load('teen').discipline).toBe(50);
 });
 
+it('shows when the pet grows next', () => {
+  const about = (changes: Partial<Pet>) => {
+    const { app, press } = setup(changes);
+    press('AAAAAAABA');
+    return app.describe();
+  };
+  expect(about({ stage: 'child', ageMinutes: 1440 + 90 })).toBe('Stage child, age 1D 1H, grows: IN 22H 30M.');
+  expect(about({ stage: 'adult', form: 'ok', ageMinutes: 5 * 1440 })).toContain('FULLY GROWN');
+});
+
 it('scolds from the menu, fairly or not', () => {
   const { app, press } = setup({ tantrum: 60 });
   expect(app.describe()).toContain('throwing a tantrum');
