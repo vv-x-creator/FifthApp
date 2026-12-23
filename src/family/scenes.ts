@@ -15,6 +15,7 @@ import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
 import type { FamilyClient } from './client';
 import { guestPet } from './guest';
+import { openSitters } from './stay';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
 
 const FLOOR = 79;
@@ -46,6 +47,7 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
         app.go(new ChallengeScene(app, family, again(2)));
       },
     },
+    { label: t().stay.menu, run: () => openSitters(app, family, again(3)) },
     { label: words.invite, run: () => app.openFamily() },
   ], index));
 }
@@ -125,7 +127,7 @@ class RankingScene implements Scene {
 }
 
 /** Two pets side by side, the guest having walked in from the right. */
-function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, playing: boolean): void {
+export function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, playing: boolean): void {
   s.rect(0, FLOOR, WIDTH, 1);
   const arrived = Math.min(1, time / WALK_MS);
   const x = WIDTH + 18 - (WIDTH + 18 - GUEST_X) * arrived;

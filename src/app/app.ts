@@ -1,12 +1,13 @@
 import { setLanguage, t } from '../i18n';
 import type { FamilyClient } from '../family/client';
 import type { Notifier } from '../notify/client';
-import { BOARDS, type BoardId } from '../family/protocol';
+import { BOARDS, type BoardId, type Stay } from '../family/protocol';
 import { TriumphScene } from '../family/challenge';
+import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { MailScene } from '../family/scenes';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
-import { act, advance, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
+import { act, advance, advanceInCare, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
 import { awayReport } from './away';
 import { HolidayScene } from './holiday';
 import { NewOutfitScene, nextOutfit } from './wardrobe';
@@ -121,7 +122,7 @@ export class App {
   }
 
   home(): void {
-    this.go(this.onHoliday ? new HolidayScene(this) : new HomeScene(this));
+    this.go(this.save.stay ? new StayScene(this) : this.onHoliday ? new HolidayScene(this) : new HomeScene(this));
   }
 
   get onHoliday(): boolean {
@@ -133,9 +134,16 @@ export class App {
     this.tellServer();
   }
 
-  endHoliday(): void {
+  /** After a stay with a relative the pet's needs are as they left them. Everything else is as it was. */
+  endHoliday(stay: Stay | null = null): void {
     if (!this.onHoliday) return;
-    this.update({ pet: resume(this.pet, this.now()), holiday: null });
+    const now = this.now();
+    let { pet } = this;
+    if (stay?.status === 'returned' || stay?.status === 'ended') {
+      pet = { ...pet, ...stay.needs };
+      if (stay.status === 'ended') pet = { ...advanceInCare(pet, Math.min(now, stay.at), this.deps.hourOf), tantrum: this.pet.tantrum };
+    }
+    this.update({ pet: resume(pet, now), holiday: null, stay: null });
     this.home();
     this.tellServer();
   }
@@ -236,6 +244,10 @@ export class App {
     if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
     const next = relaxing ? null : this.family?.nextMail();
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
+    const asking = relaxing ? undefined : this.family?.asking[0];
+    if (asking) return this.go(new AskScene(this, this.family!, asking));
+    const leaving = relaxing ? undefined : this.family?.leaving[0];
+    if (leaving) return this.go(new ThanksScene(this, this.family!, leaving));
     const week = relaxing ? null : this.family?.nextTriumph() ?? null;
     if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
     const item = nextOutfit(this.save, this.now());

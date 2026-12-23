@@ -222,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -301,6 +301,10 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   const { keys: wardrobeKeys, names, how, title, ...wardrobe } = m.wardrobe;
   for (const text of [...Object.values(wardrobe), ...Object.values(wardrobeKeys), ...Object.values(how), title]) fits(text, 23);
   for (const text of Object.values(names)) fits(`${text} 10/10`, 23);
+  const { keys: stayKeys, help: stayHelp, rows: stayRows, say: _y, sayGuest: _z, caring, asks, guest, report, sentBack, ...stay } = m.stay;
+  for (const text of [...Object.values(stayKeys), ...stayHelp, ...Object.values(stay), caring(0), caring(1), caring(99), asks('ÄÄÄÄÄÄÄÄÄÄ'), guest('ÄÄÄÄÄÄÄÄÄÄ'), report('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 23);
+  for (const text of Object.values(stayRows)) fits(text, 9);
+  fits(sentBack, 21);
   const { keys: challengeKeys, goal, left, progress, ...challenge } = m.challenge;
   for (const text of [...Object.values(challengeKeys), ...Object.values(challenge), ...Object.values(m.triumph), goal(200), left(1), left(7), progress(999, 200)]) fits(text, 23);
   fits(`${challenge.menu} 999/200`, 19);

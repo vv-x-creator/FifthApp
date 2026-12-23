@@ -1,10 +1,10 @@
 /** Things to wear, one per place. They belong to the player, so the next pet can wear them too. */
-export const OUTFITS = ['santa', 'bow', 'tophat', 'crown', 'shades', 'scarf', 'balloon', 'cap', 'viking', 'halo'] as const;
+export const OUTFITS = ['santa', 'bow', 'tophat', 'crown', 'shades', 'scarf', 'balloon', 'cap', 'viking', 'halo', 'chef'] as const;
 export type Outfit = (typeof OUTFITS)[number];
 
 const PLACE: Record<Outfit, 'head' | 'face' | 'neck' | 'hand'> = {
   santa: 'head', bow: 'head', tophat: 'head', crown: 'head', shades: 'face', scarf: 'neck', balloon: 'hand',
-  cap: 'head', viking: 'head', halo: 'head',
+  cap: 'head', viking: 'head', halo: 'head', chef: 'head',
 };
 
 export const isOutfit = (value: unknown): value is Outfit => OUTFITS.includes(value as Outfit);

@@ -78,3 +78,16 @@ CREATE TABLE IF NOT EXISTS challenges (
   done INTEGER,
   PRIMARY KEY (family, week)
 );
+-- Pets in a relative's care. Needs and log are JSON. Cancelled means the owner changed their mind before an answer.
+CREATE TABLE IF NOT EXISTS stays (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  carer TEXT NOT NULL,
+  status TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  needs TEXT NOT NULL,
+  log TEXT NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS stays_by_owner ON stays (owner, at);
+CREATE INDEX IF NOT EXISTS stays_by_carer ON stays (carer, status);

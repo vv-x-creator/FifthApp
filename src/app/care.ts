@@ -3,13 +3,15 @@ import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { BOTTLE, HEART, ICONS, MOON, POOP, SKULL, SUN, ZED } from '../display/sprites';
 import { t } from '../i18n';
-import type { App } from './app';
+import type { Pet } from '../sim/pet';
 import { Interlude } from './interlude';
 
 const FLOOR = 79;
+/** The game itself, or a relative's pet in the player's care. */
+interface HasPet { readonly pet: Pet }
 
 export class EatScene extends Interlude {
-  constructor(private readonly app: App, private readonly food: Sprite, done: () => void) {
+  constructor(private readonly app: HasPet, private readonly food: Sprite, done: () => void) {
     super(2100, done);
   }
   draw(s: Screen): void {
@@ -27,7 +29,7 @@ export class EatScene extends Interlude {
 
 /** A broom sweeps everything off the screen, and the pet is left sparkling. */
 export class CleanScene extends Interlude {
-  constructor(private readonly app: App, private readonly poops: number, done: () => void) {
+  constructor(private readonly app: HasPet, private readonly poops: number, done: () => void) {
     super(2200, done);
   }
   draw(s: Screen): void {
@@ -60,7 +62,7 @@ export class CleanScene extends Interlude {
 
 /** Down it goes, the pet pulls a face, and the sickness flies off. */
 export class MedicineScene extends Interlude {
-  constructor(private readonly app: App, done: () => void) {
+  constructor(private readonly app: HasPet, done: () => void) {
     super(2900, done);
   }
   draw(s: Screen): void {
@@ -93,7 +95,7 @@ export class MedicineScene extends Interlude {
 
 /** The moon comes up as the pet nods off, or the sun as it wakes. */
 export class SleepScene extends Interlude {
-  constructor(private readonly app: App, private readonly waking: boolean, done: () => void) {
+  constructor(private readonly app: HasPet, private readonly waking: boolean, done: () => void) {
     super(2500, done);
   }
   draw(s: Screen): void {
@@ -123,7 +125,7 @@ export class SleepScene extends Interlude {
 
 /** A stern word: a naughty pet learns from it, an innocent one is hurt. */
 export class ScoldScene extends Interlude {
-  constructor(private readonly app: App, private readonly deserved: boolean, done: () => void) {
+  constructor(private readonly app: HasPet, private readonly deserved: boolean, done: () => void) {
     super(2500, done);
   }
   draw(s: Screen): void {

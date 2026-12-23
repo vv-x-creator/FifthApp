@@ -168,6 +168,47 @@ it('keeps challenges inside the family, and a win even if someone leaves', async
   expect((await sync(stranger.token)).challenge!.won).toEqual([]);
 });
 
+const needs = { hunger: 50, happy: 50, energy: 50, hygiene: 50, health: 100, poops: 1, poopIn: 60, sick: false, sleep: 'awake', awakeUntil: 0, lastTick: NOW, seed: 7 };
+const log = { meal: 1, play: 0, clean: 0, medicine: 0 };
+it('moves a pet to a relative and back, step by step', async () => {
+  const a = await create('ÄITI');
+  const b = (await join(a.view.code, 'VILLE')).body;
+  const c = (await join(a.view.code, 'MUMMO')).body;
+  const step = async (who: JoinReply, kind: string, more: object = {}, id = 'stay-0001') => (await sync(who.token, { stays: [{ id, kind, ...more }] })).stays!;
+  expect(await step(a, 'ask', { to: b.view.me, needs })).toMatchObject([{ status: 'asked', owner: a.view.me, carer: b.view.me, needs }]);
+  await step(a, 'ask', { to: c.view.me, needs }); // the same request again, tampered with
+  expect((await sync(b.token)).stays).toHaveLength(1);
+  expect((await sync(c.token)).stays).toEqual([]);
+  // Nobody can act out of turn.
+  for (const [who, kind] of [[a, 'accept'], [c, 'accept'], [b, 'care'], [b, 'return'], [b, 'end'], [c, 'end']] as const) await step(who, kind, { needs, log });
+  expect((await sync(a.token)).stays).toMatchObject([{ status: 'asked' }]);
+  await step(b, 'accept', { needs: { ...needs, hunger: 49 } });
+  await step(b, 'care', { needs: { ...needs, hunger: 80 }, log });
+  expect(await step(a, 'end')).toMatchObject([{ status: 'ended', needs: { hunger: 80 }, log }]);
+  await step(b, 'care', { needs: { ...needs, hunger: 1 }, log }); // too late
+  expect((await sync(a.token)).stays).toMatchObject([{ status: 'ended', needs: { hunger: 80 } }]);
+  expect((await sync(b.token)).stays).toMatchObject([{ status: 'ended' }]);
+  expect(await step(b, 'seen')).toEqual([]);
+});
+
+it('keeps pets in the family, in one place, and refuses nonsense about them', async () => {
+  const a = await create('ÄITI');
+  const b = (await join(a.view.code, 'VILLE')).body;
+  const c = (await join(a.view.code, 'MUMMO')).body;
+  const stranger = await create('OUTO');
+  const ask = (id: string, to: string, more: object = {}) => sync(a.token, { stays: [{ id, kind: 'ask', to, needs, ...more }] });
+  for (const wrong of [{ needs: { ...needs, hunger: 101 } }, { needs: { ...needs, sleep: 'coma' } }, { needs: null }, { needs: { ...needs, poops: 1e9 } }]) await ask('stay-0000', b.view.me, wrong);
+  await ask('stay-0000', stranger.view.me);
+  await ask('stay-0000', a.view.me);
+  expect((await sync(a.token)).stays).toEqual([]);
+  await ask('stay-0001', b.view.me);
+  await ask('stay-0002', c.view.me);
+  expect((await sync(b.token)).stays).toEqual([]); // no longer needed
+  await sync(c.token, { stays: [{ id: 'stay-0002', kind: 'accept', needs }] });
+  await post('/leave', {}, { token: c.token });
+  expect((await sync(a.token)).stays).toMatchObject([{ id: 'stay-0002', status: 'returned' }]);
+});
+
 it('answers browsers asking for permission', async () => {
   const reply = await handle(new Request('https://x.test/sync', { method: 'OPTIONS' }), env);
   expect(reply.status).toBe(204);

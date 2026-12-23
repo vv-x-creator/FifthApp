@@ -1,4 +1,4 @@
-import type { AdultForm, Stage, TeenForm } from '../sim/pet';
+import type { AdultForm, Needs, Stage, TeenForm } from '../sim/pet';
 
 /**
  * What the game and the family server say to each other. Both sides import this file, and the server
@@ -46,6 +46,32 @@ export interface Challenge {
   won: number[];
 }
 
+/** How many times a relative has done each thing for the pet in their care. */
+export interface CareLog { meal: number; play: number; clean: number; medicine: number }
+/**
+ * A pet in a relative's care. The owner's phone keeps the pet itself, with its time standing still;
+ * only its needs travel. Returned means the carer sent it home, ended that the owner fetched it.
+ */
+export interface Stay {
+  id: string;
+  owner: string;
+  carer: string;
+  status: 'asked' | 'caring' | 'declined' | 'returned' | 'ended';
+  /** When the status last changed. */
+  at: number;
+  needs: Needs;
+  log: CareLog;
+}
+/** The owner asks and ends; the carer does the rest. Seen means the carer has been thanked. */
+export interface StayReport {
+  id: string;
+  kind: 'ask' | 'end' | 'accept' | 'decline' | 'care' | 'return' | 'seen';
+  /** Who is asked. */
+  to?: string;
+  needs?: Needs;
+  log?: CareLog;
+}
+
 /** What a family looks like to one of its members. */
 export interface FamilyView {
   code: string;
@@ -56,11 +82,13 @@ export interface FamilyView {
   inbox: Mail[];
   /** Missing from servers older than the challenge. */
   challenge?: Challenge;
+  /** The member's own pet if it's in care, and pets in the member's care. Missing from older servers. */
+  stays?: Stay[];
 }
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[] }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[] }
 export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
@@ -99,6 +127,27 @@ export const isTaken = isId;
 export const isWins = (value: unknown): value is WinReport =>
   isObject(value) && Number.isInteger(value.week) && Number.isInteger(value.count) && (value.count as number) > 0 && (value.count as number) < 1000;
 
+const isPart = (value: unknown) => Number.isFinite(value) && (value as number) >= 0 && (value as number) <= 100;
+export const isNeeds = (value: unknown): value is Needs =>
+  isObject(value) && [value.hunger, value.happy, value.energy, value.hygiene, value.health].every(isPart)
+  && Number.isInteger(value.poops) && (value.poops as number) >= 0 && (value.poops as number) <= 10
+  && [value.poopIn, value.awakeUntil, value.lastTick, value.seed].every(Number.isFinite)
+  && typeof value.sick === 'boolean' && ['awake', 'nap', 'night'].includes(value.sleep as string);
+export const isLog = (value: unknown): value is CareLog =>
+  isObject(value) && [value.meal, value.play, value.clean, value.medicine].every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 10_000);
+export const isStayReport = (value: unknown): value is StayReport => {
+  if (!isObject(value) || !isId(value.id)) return false;
+  switch (value.kind) {
+    case 'ask': return isId(value.to) && isNeeds(value.needs);
+    case 'accept': return isNeeds(value.needs);
+    case 'care': case 'return': return isNeeds(value.needs) && isLog(value.log);
+    default: return ['end', 'decline', 'seen'].includes(value.kind as string);
+  }
+};
+const isStay = (value: unknown): value is Stay =>
+  isObject(value) && isId(value.id) && isId(value.owner) && isId(value.carer) && Number.isFinite(value.at)
+  && ['asked', 'caring', 'declined', 'returned', 'ended'].includes(value.status as string) && isNeeds(value.needs) && isLog(value.log);
+
 const isChallenge = (value: unknown): value is Challenge =>
   isObject(value) && Number.isInteger(value.goal) && (value.goal as number) > 0
   && Array.isArray(value.wins) && value.wins.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
@@ -108,6 +157,7 @@ export function isView(value: unknown): value is FamilyView {
   if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
   const { members, scores, inbox } = value;
   if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
+  if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
   return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))
     && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
       && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))

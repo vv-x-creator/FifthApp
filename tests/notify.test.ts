@@ -274,6 +274,27 @@ describe('from phone to phone', () => {
     expect(shown).toHaveLength(1);
   });
 
+  it('tells about pets in care, on both sides', async () => {
+    const { luna, pulla } = await relatives();
+    const settle = () => new Promise((r) => setTimeout(r, 40));
+    luna.family.askToSit(luna.family.relatives[0]!);
+    await settle();
+    await pass(60_000);
+    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI asks: could you look after my pet?', tag: 'visit-ÄITI' }]);
+    shown = [];
+    await luna.notifier.turnOn();
+    shown = [];
+    await pulla.family.sync();
+    pulla.family.answer(pulla.family.asking[0]!.id, true);
+    await settle();
+    await pulla.notifier.update();
+    await pass(60_000);
+    expect(shown.map((n) => n.body)).toEqual(['VILLE hoitaa minua nyt!']);
+    await pass(24 * HOUR);
+    expect(shown.filter((n) => n.body === 'LUNA is in your care and needs something.')).toHaveLength(1);
+    expect(shown.filter((n) => n.phone === 'luna')).toHaveLength(1); // the owner can relax
+  });
+
   it('lets a visit at night wait until morning', async () => {
     const { visit } = await relatives();
     clock = new Date(2026, 5, 3, 23, 30).getTime();

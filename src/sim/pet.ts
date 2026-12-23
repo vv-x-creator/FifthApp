@@ -308,3 +308,26 @@ export const resume = (pet: Pet, now: number): Pet =>
 
 /** Joy that comes from others, such as a relative's visit. */
 export const cheer = (pet: Pet, joy: number): Pet => (isAlive(pet) ? { ...pet, happy: clamp(pet.happy + joy) } : pet);
+
+// --- In a relative's care ------------------------------------------------
+
+/** What changes from hour to hour. All that goes to a relative who looks after the pet, and all that comes back. */
+export type Needs = Pick<Pet, 'hunger' | 'happy' | 'energy' | 'hygiene' | 'health' | 'poops' | 'poopIn' | 'sick' | 'sleep' | 'awakeUntil' | 'lastTick' | 'seed'>;
+
+export const needsOf = ({ hunger, happy, energy, hygiene, health, poops, poopIn, sick, sleep, awakeUntil, lastTick, seed }: Pet): Needs =>
+  ({ hunger, happy, energy, hygiene, health, poops, poopIn, sick, sleep, awakeUntil, lastTick, seed });
+
+/** Like advance(), but the pet doesn't age, grow, throw tantrums or die. */
+export function advanceInCare(pet: Pet, now: number, hourOf: HourOf = localHour): Pet {
+  if (!isAlive(pet) || now - pet.lastTick < C.MINUTE) return pet;
+  const p = { ...pet, tantrum: 0 };
+  while (now - p.lastTick >= C.MINUTE) {
+    p.lastTick += C.MINUTE;
+    const lowest = Math.min(p.health, C.CARE_MIN_HEALTH);
+    updateSleep(p, hourOf(p.lastTick));
+    if (p.sleep === 'night') p.energy = clamp(p.energy + C.NIGHT_ENERGY / 60);
+    else updateNeeds(p);
+    p.health = Math.max(p.health, lowest);
+  }
+  return { ...p, careTotal: pet.careTotal, careMinutes: pet.careMinutes };
+}
