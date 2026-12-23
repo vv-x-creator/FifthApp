@@ -119,9 +119,10 @@ it('describes the pet for sharing', () => {
     drawShareCard(new Screen(), app.save);
     return shareText(app.save);
   };
-  expect(text({ stage: 'egg', ageMinutes: 0 })).toContain('egg is about to hatch');
-  expect(text({ stage: 'child', ageMinutes: 1500 })).toContain('My Child is 1 day old!');
-  expect(text({ stage: 'adult', teenForm: 'wild', form: 'round', ageMinutes: 9000 })).toContain('My Dumpling is 6 days old!');
+  expect(text({ stage: 'egg', ageMinutes: 0 })).toContain('is about to hatch');
+  expect(text({ stage: 'baby', ageMinutes: 60 })).toContain('My pixel pet hatched today!');
+  expect(text({ stage: 'child', ageMinutes: 1500 })).toContain('My pixel pet is 1 day old!');
+  expect(text({ stage: 'adult', teenForm: 'wild', form: 'round', ageMinutes: 9000 })).toContain('My pixel pet Dumpling is 6 days old!');
 });
 
 it('scolds from the menu, fairly or not', () => {

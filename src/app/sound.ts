@@ -17,25 +17,46 @@ const SOUNDS = {
 export type SoundName = keyof typeof SOUNDS;
 export type Beep = (name: SoundName) => void;
 
-export class Beeper {
-  muted = false;
-  private audio: AudioContext | null = null;
+const VOLUME = 0.25; // square waves are loud for their level, but phone speakers are small
 
-  /** Browsers only allow audio after a tap or key press, so call this from one. */
+export class Beeper {
+  private audio: AudioContext | null = null;
+  /** The latest sound asked for before audio was running. */
+  private waiting: SoundName | null = null;
+
+  /**
+   * Browsers only allow audio after a completed tap or a key press, so call this from those.
+   * Safe to call often: it also revives audio after a phone call or a spell in the background.
+   */
   unlock(): void {
     try {
-      this.audio ??= new AudioContext();
-      if (this.audio.state !== 'running') void this.audio.resume().catch(() => {});
+      if (!this.audio) {
+        // Without this, iPhones in silent mode mute the game. It has its own sound setting instead.
+        const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+        if (audioSession) audioSession.type = 'playback';
+        this.audio = new AudioContext();
+      }
+      if (this.audio.state === 'running') this.playWaiting();
+      else void this.audio.resume().then(this.playWaiting, () => {});
     } catch {
       // No audio available: the game is fully playable without it.
     }
   }
 
+  private playWaiting = (): void => {
+    const name = this.waiting;
+    this.waiting = null;
+    if (name) this.play(name);
+  };
+
   play: Beep = (name) => {
-    if (this.muted || this.audio?.state !== 'running') return;
     const { audio } = this;
+    if (audio?.state !== 'running') {
+      this.waiting = name;
+      return;
+    }
     const gain = audio.createGain();
-    gain.gain.value = 0.05;
+    gain.gain.value = VOLUME;
     gain.connect(audio.destination);
     let at = audio.currentTime;
     for (const [frequency, ms] of SOUNDS[name]) {

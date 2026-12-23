@@ -24,7 +24,7 @@ export function setUpShare(app: App) {
     const color = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim();
     const lcd = WIDTH * PIXEL;
     const left = (SIZE - lcd) / 2;
-    const top = 72;
+    const top = 48;
     g.fillStyle = color('--main');
     g.fillRect(0, 0, SIZE, SIZE);
     g.fillStyle = '#fbe9b7';
@@ -35,9 +35,11 @@ export function setUpShare(app: App) {
     drawShareCard(screen, app.save);
     paintLcd(g, screen, left, top, PIXEL);
     g.fillStyle = '#ffffff';
-    g.font = '600 38px system-ui, sans-serif';
     g.textAlign = 'center';
-    g.fillText((location.host + location.pathname).replace(/\/$/, ''), SIZE / 2, SIZE - 46, SIZE - 80);
+    g.font = '800 46px system-ui, sans-serif';
+    g.fillText(document.title.toUpperCase(), SIZE / 2, SIZE - 62);
+    g.font = '600 32px system-ui, sans-serif';
+    g.fillText((location.host + location.pathname).replace(/\/$/, ''), SIZE / 2, SIZE - 20, SIZE - 80);
     return canvas;
   }
 
