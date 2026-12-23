@@ -64,6 +64,9 @@ it('rewards what has been done, also before outfits existed', () => {
   expect(next({ forms: ['good', 'ok', 'wild'] })).toBeNull();
   expect(next({ forms: ['good', 'ok', 'wild', 'tidy'] })).toBe('crown');
   expect(next({ gotGift: true })).toBe('scarf');
+  expect(next({ wonWeeks: [2900] })).toBe('balloon');
+  expect(next({ wonWeeks: [2900], outfits: ['balloon'] })).toBeNull();
+  expect(next({ wonWeeks: [1, 2, 3, 4], outfits: ['balloon', 'cap'] })).toBe('viking');
 });
 
 it('hands over sunglasses at the beach', () => {
@@ -82,11 +85,11 @@ it('hands over sunglasses at the beach', () => {
 it('puts things on and off in the wardrobe, one per place', () => {
   const game = play({ outfits: ['santa', 'crown', 'scarf'] });
   game.press('AAAAAAAAB' + 'AAAA' + 'B');
-  expect(game.app.describe()).toBe('OUTFITS 1/6: SANTA HAT, IN THE CLOSET');
+  expect(game.app.describe()).toBe('OUTFITS 1/10: SANTA HAT, IN THE CLOSET');
   game.press('B');
-  expect(game.app.describe()).toBe('OUTFITS 1/6: SANTA HAT, WEARING IT');
+  expect(game.app.describe()).toBe('OUTFITS 1/10: SANTA HAT, WEARING IT');
   game.press('A');
-  expect(game.app.describe()).toBe('OUTFITS 2/6: ????, PLAY 3 KINDS OF GAMES');
+  expect(game.app.describe()).toBe('OUTFITS 2/10: ????, PLAY 3 KINDS OF GAMES');
   game.press('B');
   expect(game.app.describe()).toBe('NOT EARNED YET');
   game.press('A' + 'AA' + 'B' + 'AA' + 'B'); // the crown, then the scarf
@@ -125,7 +128,7 @@ describe('drawing', () => {
         const dressed = new Screen();
         drawPet(dressed, { ...base, worn: [item] }, 48, 80, { mood: 'happy' });
         expect([...dressed.pixels], `${item} on ${JSON.stringify(look)}`).not.toEqual([...plain.pixels]);
-        if (item === 'scarf' || item === 'shades') continue;
+        if (item === 'scarf' || item === 'balloon' || item === 'shades') continue;
         const eyes = (80 - sprite.length + eyeY) * 96;
         expect([...dressed.pixels.slice(eyes)]).toEqual([...plain.pixels.slice(eyes)]);
         expect(hatRows({ ...base, worn: [item] })).toBeLessThanOrEqual(8);

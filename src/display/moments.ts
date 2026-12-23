@@ -7,6 +7,7 @@ export type Moment =
   | { kind: 'farewell'; time: number; pet: Pet }
   | { kind: 'record'; time: number; pet: Pet; previous: number; score: number; title: string; words: string }
   | { kind: 'present'; time: number; item: Sprite; to: { x: number; y: number; scale: number }; title: string; words: string }
+  | { kind: 'triumph'; time: number; pet: Pet; guests: Pet[]; title: string; words: string }
   | { kind: 'leave' | 'return'; time: number; pet: Pet; words: string };
 
 /** Milliseconds from the start. The pixel screen and the page share these to stay in step. */
@@ -24,6 +25,8 @@ export const PRESENT = { landed: 500, shakes: [900, 1400], open: 1900, top: 3700
 export const LEAVE = { up: 700, parked: 900, off: 1700, end: 3000 } as const;
 /** Back again: the plane brings the pet, which jumps down into the toy. */
 export const RETURN = { parked: 1000, jump: 1500, landed: 2000, end: 2900 } as const;
+/** The family reached its goal: the pet leaps out, and its relatives come running. */
+export const TRIUMPH = { up: 700, guests: 700, words: 1500, fireworks: [1500, 2100, 2700, 3300, 3900], top: 4700, landed: 5300, end: 6200 } as const;
 export const FAREWELL = { leaves: 1400, words: 3400, end: 7200 } as const;
 
 export const burstAt = (kind: 'hatch' | 'grow') => (kind === 'hatch' ? HATCH : GROW).burst;

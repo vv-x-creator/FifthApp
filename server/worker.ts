@@ -1,8 +1,8 @@
 import {
-  isCard, isNick, isScore, isTaken, isVisit, weekOf,
+  isCard, isNick, isScore, isTaken, isVisit, isWins, weekOf,
   type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport,
 } from '../src/family/protocol.ts';
-import { deliver, dropVisits, forgetPhone, publicKey, savePhone, tellAboutVisits, unlinkPhones } from './notify.ts';
+import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutVisits, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -29,6 +29,13 @@ const TRIES_PER_DAY = 40;
 /** Visits from one member to another per day. The game itself allows two. */
 const VISITS_PER_DAY = 6;
 const MAX_INBOX = 20;
+/** The weekly goal per relative who plays, and its limits. About a dozen wins is a visit with a few games on most days. */
+const WINS_EACH = 12;
+const MIN_GOAL = 20;
+const MAX_GOAL = 200;
+/** Wins from before this many weeks no longer count, so phones have time to deliver what was played offline. */
+const LATE_WEEKS = 2;
+const KEEP_WEEKS = 10;
 /** No letters or digits that look alike. 8 of these can't be guessed. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -160,6 +167,7 @@ async function join(request: Request, db: Database, body: Record<string, unknown
     db.prepare('INSERT INTO members (id, family, nick, token_hash, card, seen) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, family.id, nick.trim(), await sha256(token), cardText(card), now),
     ...saveScores(db, id, list(body.scores, isScore), now),
+    ...judgeChallenge(db, family.id, now),
   );
   await db.batch(statements);
   return { token, view: await look(db, { id, family: family.id, code: family.code }, now) };
@@ -186,13 +194,35 @@ function saveScores(db: Database, member: string, scores: ScoreReport[], now: nu
   });
 }
 
+/** Sets this week's goal if there is none yet, and marks the goals that have been reached. */
+function judgeChallenge(db: Database, family: string, now: number): Statement[] {
+  const week = weekOf(now);
+  return [
+    // The goal stays the same all week, so that a newcomer is only ever a help.
+    db.prepare(
+      `INSERT OR IGNORE INTO challenges (family, week, goal)
+       SELECT ?1, ?2, MIN(${MAX_GOAL}, MAX(${MIN_GOAL}, ${WINS_EACH} * COUNT(*))) FROM members WHERE family = ?1 AND seen > ?3`,
+    ).bind(family, week, now - 14 * DAY),
+    db.prepare(
+      `UPDATE challenges SET done = ?1 WHERE family = ?2 AND done IS NULL AND week >= ?3 AND goal <= (
+         SELECT COALESCE(SUM(count), 0) FROM wins WHERE week = challenges.week AND member IN (SELECT id FROM members WHERE family = ?2))`,
+    ).bind(now, family, week - LATE_WEEKS),
+  ];
+}
+
 /** Takes in what a member did since last time, and tells them how the family is doing. */
 async function sync(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView }> {
   const me = await whoIs(request, db);
+  const week = weekOf(now);
   if (!isCard(body.card)) throw new Refusal('bad-request');
   await db.batch([
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
     ...saveScores(db, me.id, list(body.scores, isScore), now),
+    ...list(body.wins, isWins).filter((w) => w.week <= week && w.week >= week - LATE_WEEKS).map(({ week, count }) => db.prepare(
+      'INSERT INTO wins (member, week, count) VALUES (?, ?, ?) ON CONFLICT (member, week) DO UPDATE SET count = MAX(count, excluded.count)',
+    ).bind(me.id, week, count)),
+    db.prepare('DELETE FROM wins WHERE member = ? AND week < ?').bind(me.id, week - KEEP_WEEKS),
+    ...judgeChallenge(db, me.family, now),
     // Only within the family, not to oneself, and not without end. Sending the same visit twice changes nothing.
     ...list(body.visits, isVisit).map(({ id, to, kind }) => db.prepare(
       `INSERT OR IGNORE INTO visits (id, sender, receiver, kind, at)
@@ -202,8 +232,9 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
     ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
     ...list(body.taken, isTaken).map((id) => db.prepare('UPDATE visits SET taken = 1 WHERE id = ? AND receiver = ?').bind(id, me.id)),
     db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
-    dropVisits(db, me.id),
+    dropNews(db, me.id),
   ]);
+  await tellAboutChallenge(db, me, now);
   if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
   return { view: await look(db, me, now) };
 }
@@ -220,11 +251,17 @@ async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
     `SELECT id, sender AS "from", kind FROM visits WHERE receiver = ? AND taken = 0
      AND sender IN (SELECT id FROM members) ORDER BY at LIMIT ?`,
   ).bind(me.id, MAX_INBOX).all<Mail>();
+  const goal = await db.prepare('SELECT goal FROM challenges WHERE family = ? AND week = ?').bind(me.family, week).first<{ goal: number }>();
+  const wins = await db.prepare('SELECT member, count FROM wins WHERE week = ? AND member IN (SELECT id FROM members WHERE family = ?)').bind(week, me.family)
+    .all<{ member: string; count: number }>();
+  const won = await db.prepare('SELECT week FROM challenges WHERE family = ? AND done IS NOT NULL AND week > ? ORDER BY week').bind(me.family, week - KEEP_WEEKS)
+    .all<{ week: number }>();
   return {
     code: me.code, me: me.id, week,
     members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
     scores: scores.results.map((s) => ({ ...s })),
     inbox: inbox.results.map((m) => ({ ...m })),
+    ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
   };
 }
 
@@ -232,12 +269,14 @@ async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
 async function leave(request: Request, db: Database): Promise<{ ok: true }> {
   const me = await whoIs(request, db);
   await db.batch([
-    dropVisits(db, me.id),
+    dropNews(db, me.id),
     unlinkPhones(db, me.id),
     db.prepare('DELETE FROM notes WHERE key = ?').bind(`visit:${me.id}`),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
+    db.prepare('DELETE FROM wins WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
+    db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM families WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
   ]);
   return { ok: true };

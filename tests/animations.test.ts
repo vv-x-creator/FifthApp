@@ -88,7 +88,7 @@ it.each(['cake', 'play'] as const)('unwraps a gift once the guest is there, but 
     code: 'ABCDEFGH', me: 'member-0001', week: 1, scores: [], inbox: [{ id: 'visit-0001', from: 'member-0002', kind }],
     members: [{ id: 'member-0001', nick: 'ÄITI', card }, { id: 'member-0002', nick: 'VILLE', card }],
   };
-  const family = { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {} };
+  const family = { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0 };
   // Has the scarf already, which would otherwise come next.
   const game = play({}, { changes: { family, outfits: ['scarf'] } });
   const store = { getItem: () => JSON.stringify(view), setItem: () => {} };

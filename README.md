@@ -44,7 +44,7 @@ All balance numbers are in `src/sim/config.ts`.
 ## Code
 
 - `src/sim`: the pet's rules, with no browser code. Works out what happened while the app was closed.
-- `src/display`: the 96x96 one-bit screen, font and sprites. `stage.ts` draws hatching, growing up, new high scores, presents, holiday flights and dying over the whole page, timed by `moments.ts`.
+- `src/display`: the 96x96 one-bit screen, font and sprites. `stage.ts` draws hatching, growing up, new high scores, the family's celebration, presents, holiday flights and dying over the whole page, timed by `moments.ts`.
 - `src/games`: one module per minigame, all using the interface in `types.ts`. Add new ones to `index.ts`, and their texts to `i18n.ts`.
 - `src/app`: menus, saving, sound, and the pages before the game (`start.ts`).
 - `src/family`: the family menu, visits, and talking to the server. `protocol.ts` is what both sides agree on.
@@ -64,6 +64,13 @@ home. There's no limit to how long or how often, but nobody can play with a pet 
 old deeds count, and a new outfit only needs a line in each, a drawing and its words. The Santa hat is given to everyone who
 plays between 1 December and 6 January. Outfits belong to the player and pass on to the next pet.
 
+## Family challenge
+
+Each week the family has a goal: 12 won games for each relative who has played in the last two weeks, between 20 and 200 in all.
+The server sets it when the week starts (Monday, Finnish winter time) and keeps it all week. Phones report how many games they
+have won that week in total, never single wins, so repeating a report does no harm. When the goal is reached, everyone in the
+family gets a celebration, and winning 1, 2, 4 and 8 weeks earns outfits.
+
 ## Family server
 
 The game works fully without it, and hides the family menu unless `VITE_FAMILY_URL` is set when building. To try it here:
@@ -73,7 +80,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, visits, and each pet's name and looks, until the player leaves the family. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won, visits, and each pet's name and looks, until the player leaves the family. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Nothing a relative does
 can harm a pet or change what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

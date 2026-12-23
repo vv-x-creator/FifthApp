@@ -28,6 +28,10 @@ const EARNED: Record<Outfit, (save: Save, now: number) => boolean> = {
   crown: ({ forms }) => forms.length >= FORMS_FOR_CROWN,
   shades: ({ holiday }) => holiday !== null,
   scarf: ({ gotGift }) => gotGift,
+  balloon: ({ wonWeeks }) => wonWeeks.length >= 1,
+  cap: ({ wonWeeks }) => wonWeeks.length >= 2,
+  viking: ({ wonWeeks }) => wonWeeks.length >= 4,
+  halo: ({ wonWeeks }) => wonWeeks.length >= 8,
 };
 
 /** Something the player has earned but not been given yet. Looks at the save alone, so old deeds count too. */

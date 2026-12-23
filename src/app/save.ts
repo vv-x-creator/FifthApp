@@ -1,5 +1,5 @@
 import { hasGlyph } from '../display/font';
-import { isScore, isTaken, isVisit, weekOf, type ScoreReport, type VisitReport } from '../family/protocol';
+import { isScore, isTaken, isVisit, isWins, weekOf, type ScoreReport, type VisitReport, type WinReport } from '../family/protocol';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type Language } from '../i18n';
 import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
@@ -41,6 +41,10 @@ export interface Membership {
   taken: string[];
   /** The day each relative was last played with or given something. */
   visited: Record<string, number>;
+  /** Games won per week, for the family's challenge. */
+  wins: WinReport[];
+  /** The first week whose challenge counts for this player. */
+  since: number;
 }
 
 export interface Save {
@@ -63,6 +67,8 @@ export interface Save {
   outfits: Outfit[];
   /** Whether a relative has ever brought something. */
   gotGift: boolean;
+  /** Weeks in which the player's family won its challenge. */
+  wonWeeks: number[];
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -71,7 +77,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [] };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -132,6 +138,7 @@ function parseFamily(value: unknown): Membership | null {
     id: family.id!, token: family.token!, nick: family.nick!,
     scores: list(family.scores, isScore), visits: list(family.visits, isVisit), taken: list(family.taken, isTaken),
     visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
+    wins: list(family.wins, isWins), since: Number.isInteger(family.since) ? family.since! : 0,
   };
 }
 
@@ -180,6 +187,7 @@ export function parseSave(text: string | null): Save | null {
       holiday: Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null,
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
+      wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],
     };
   } catch {
     return null;

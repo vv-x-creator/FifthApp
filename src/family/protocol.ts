@@ -31,11 +31,20 @@ export interface PetCard {
 
 /** `at` is when it was played, or null for a best score from before joining. */
 export interface ScoreReport { board: BoardId; score: number; at: number | null }
+/** All games won in a week so far, not just the new ones, so sending it twice does no harm. */
+export interface WinReport { week: number; count: number }
 export interface VisitReport { id: string; to: string; kind: VisitKind }
 
 export interface Member { id: string; nick: string; card: PetCard }
 export interface BoardEntry { member: string; board: BoardId; best: number; week: number | null }
 export interface Mail { id: string; from: string; kind: VisitKind }
+/** This week's shared goal, and who has won how many games towards it. */
+export interface Challenge {
+  goal: number;
+  wins: { member: string; count: number }[];
+  /** Weeks in which the family reached its goal, lately. */
+  won: number[];
+}
 
 /** What a family looks like to one of its members. */
 export interface FamilyView {
@@ -45,11 +54,13 @@ export interface FamilyView {
   members: Member[];
   scores: BoardEntry[];
   inbox: Mail[];
+  /** Missing from servers older than the challenge. */
+  challenge?: Challenge;
 }
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[] }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[] }
 export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
@@ -57,6 +68,9 @@ const DAY = 86_400_000;
 
 /** Weeks start on Monday at midnight, Finnish winter time, for everyone in the family alike. */
 export const weekOf = (ms: number) => Math.floor((ms + 2 * 3_600_000 + 3 * DAY) / (7 * DAY));
+
+/** When a week ends and the next one begins. */
+export const weekEnd = (week: number) => (week + 1) * 7 * DAY - 2 * 3_600_000 - 3 * DAY;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{8,40}$/.test(value);
@@ -82,9 +96,18 @@ export const isVisit = (value: unknown): value is VisitReport =>
 
 export const isTaken = isId;
 
+export const isWins = (value: unknown): value is WinReport =>
+  isObject(value) && Number.isInteger(value.week) && Number.isInteger(value.count) && (value.count as number) > 0 && (value.count as number) < 1000;
+
+const isChallenge = (value: unknown): value is Challenge =>
+  isObject(value) && Number.isInteger(value.goal) && (value.goal as number) > 0
+  && Array.isArray(value.wins) && value.wins.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
+  && Array.isArray(value.won) && value.won.every(Number.isInteger);
+
 export function isView(value: unknown): value is FamilyView {
   if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
   const { members, scores, inbox } = value;
+  if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
   return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))
     && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
       && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))

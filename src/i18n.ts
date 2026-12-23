@@ -59,6 +59,15 @@ const EN = {
     visitKeys: 'A PLAY  B GIFT  C BYE', gift: 'GIFT', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!',
     mail: { play: 'CAME TO PLAY', flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
   },
+  /** The family's shared goal for the week. */
+  challenge: {
+    menu: 'CHALLENGE', title: 'CHALLENGE OF THE WEEK', done: 'GOAL REACHED!', prize: 'PRIZE: A NEW OUTFIT',
+    goal: (n: number) => `${n} WINS TOGETHER`,
+    left: (days: number) => (days === 1 ? 'LAST DAY' : `${days} DAYS LEFT`),
+    progress: (total: number, goal: number) => `FAMILY ${total}/${goal}`,
+    keys: { track: 'A WHO  C BACK', list: 'A GOAL  C BACK' },
+  },
+  triumph: { title: 'CHALLENGE WON!', together: 'WELL DONE, FAMILY!' },
   familyTrouble: {
     offline: "Couldn't reach the family server. Check your connection and try again.",
     'bad-code': "That code doesn't match any family. Check it and try again.",
@@ -77,10 +86,11 @@ const EN = {
   wardrobe: {
     title: 'OUTFITS', fresh: 'SOMETHING TO WEAR!', freshKeys: 'B PUT ON  C NOT NOW', on: 'WEARING IT', off: 'IN THE CLOSET', locked: 'NOT EARNED YET',
     keys: { putOn: 'A NEXT B PUT ON C BACK', takeOff: 'A NEXT B OFF  C BACK', locked: 'A NEXT  C BACK' },
-    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF' } as Record<Outfit, string>,
+    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF', balloon: 'BALLOON', cap: 'CAP', viking: 'VIKING HELMET', halo: 'HALO' } as Record<Outfit, string>,
     how: {
       santa: 'PLAY AT CHRISTMAS', bow: 'PLAY 3 KINDS OF GAMES', tophat: 'GET A STREAK OF 5', crown: 'RAISE 4 ALBUM FORMS',
       shades: 'SEND PET ON HOLIDAY', scarf: 'GET A GIFT FROM FAMILY',
+      balloon: 'WIN A FAMILY CHALLENGE', cap: 'WIN 2 FAMILY CHALLENGES', viking: 'WIN 4 FAMILY CHALLENGES', halo: 'WIN 8 FAMILY CHALLENGES',
     } as Record<Outfit, string>,
   },
   /** Notifications. The title is the pet's name. */
@@ -93,6 +103,7 @@ const EN = {
     dirty: "It's getting messy here. Time to clean up?",
     sick: "I don't feel well. I need medicine.",
     danger: "I'm feeling very weak. Please come soon!",
+    challenge: 'Our family reached the goal of the week! Come and celebrate.',
     visit: {
       play: (nick: string) => `${nick} came to play.`,
       flower: (nick: string) => `${nick} brought me a flower!`,
@@ -314,6 +325,14 @@ const FI: Messages = {
     visitKeys: 'A LEIKI  B LAHJA  C HEI', gift: 'LAHJA', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!',
     mail: { play: 'KÄVI LEIKKIMÄSSÄ', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
   },
+  challenge: {
+    menu: 'HAASTE', title: 'VIIKON HAASTE', done: 'TAVOITE SAAVUTETTU!', prize: 'PALKINTO: UUSI ASU',
+    goal: (n) => `${n} VOITTOA YHDESSÄ`,
+    left: (days) => (days === 1 ? 'VIIMEINEN PÄIVÄ' : `${days} PÄIVÄÄ AIKAA`),
+    progress: (total, goal) => `PERHE ${total}/${goal}`,
+    keys: { track: 'A KUKA  C POIS', list: 'A TAVOITE  C POIS' },
+  },
+  triumph: { title: 'HAASTE VOITETTU!', together: 'HIENOA, PERHE!' },
   familyTrouble: {
     offline: 'Perhepalvelimeen ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.',
     'bad-code': 'Koodilla ei löydy perhettä. Tarkista koodi ja yritä uudelleen.',
@@ -332,10 +351,11 @@ const FI: Messages = {
   wardrobe: {
     title: 'ASUT', fresh: 'UUTTA PÄÄLLE!', freshKeys: 'B PUE  C EI NYT', on: 'PÄÄLLÄ', off: 'KAAPISSA', locked: 'EI VIELÄ ANSAITTU',
     keys: { putOn: 'A SELAA  B PUE  C POIS', takeOff: 'A SELAA B RIISU C POIS', locked: 'A SELAA  C POIS' },
-    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI' },
+    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI', balloon: 'ILMAPALLO', cap: 'LIPPIS', viking: 'VIIKINKIKYPÄRÄ', halo: 'SÄDEKEHÄ' },
     how: {
       santa: 'PELAA JOULUN AIKAAN', bow: 'PELAA 3 ERI PELIÄ', tophat: 'TEE 5 VOITON PUTKI', crown: 'KERÄÄ 4 ALBUMIKUVAA',
       shades: 'VIE LEMMIKKI LOMALLE', scarf: 'SAA LAHJA PERHEELTÄ',
+      balloon: 'VOITA PERHEHAASTE', cap: 'VOITA 2 PERHEHAASTETTA', viking: 'VOITA 4 PERHEHAASTETTA', halo: 'VOITA 8 PERHEHAASTETTA',
     },
   },
   push: {
@@ -347,6 +367,7 @@ const FI: Messages = {
     dirty: 'Täällä alkaa olla sotkuista. Siivotaanko?',
     sick: 'En voi hyvin. Tarvitsen lääkettä.',
     danger: 'Olen todella heikkona. Tule pian!',
+    challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
     visit: {
       play: (nick) => `${nick} kävi leikkimässä.`,
       flower: (nick) => `${nick} toi minulle kukan!`,

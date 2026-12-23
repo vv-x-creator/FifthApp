@@ -297,7 +297,9 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await button(ville, 'B').tap(); // the menu is still on the family row
   for (const key of 'BBAAAA') await button(ville, key).tap(); // all-time scores, fifth game
   await expect(status(ville)).toContainText('HYPPY, KAIKKI AJAT: 1. VILLE 5, 2. ÄITI 4');
-  for (const key of 'CABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
+  for (const key of 'CAAB') await button(ville, key).tap();
+  await expect(status(ville)).toContainText('VIIKON HAASTE: 20 VOITTOA YHDESSÄ, 0/20');
+  for (const key of 'CAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
 
   await äiti.reload();

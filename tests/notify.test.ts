@@ -262,6 +262,18 @@ describe('from phone to phone', () => {
     expect(shown).toEqual([]);
   });
 
+  it('tells the others when the family reaches its goal', async () => {
+    const { luna, pulla } = await relatives();
+    for (let i = 0; i < 20; i++) luna.app.recordScore('left-right', 3, true);
+    await new Promise((r) => setTimeout(r, 40));
+    await pass(5 * 60_000);
+    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'Our family reached the goal of the week! Come and celebrate.', tag: 'challenge' }]);
+    await pulla.family.sync();
+    await luna.family.sync();
+    await pass(5 * 60_000);
+    expect(shown).toHaveLength(1);
+  });
+
   it('lets a visit at night wait until morning', async () => {
     const { visit } = await relatives();
     clock = new Date(2026, 5, 3, 23, 30).getTime();

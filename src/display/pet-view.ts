@@ -1,5 +1,5 @@
 import type { Pet } from '../sim/pet';
-import { BODIES, EGG, GRAVE, HATS, type Body } from './sprites';
+import { BALLOON, BODIES, EGG, GRAVE, HATS, type Body } from './sprites';
 import { HEIGHT, Screen, WIDTH, type Sprite } from './screen';
 
 export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
@@ -45,6 +45,8 @@ export function drawPet(s: Screen, pet: Pet, x: number, floor: number, pose: Pet
   for (const item of pet.worn) {
     if (item === 'shades') drawShades(body.eyeX + turn, body.eyeY, gap, dot);
     else if (item === 'scarf') drawScarf(body, dot);
+    // Held at its side, with the string ending at its hand.
+    else if (item === 'balloon') s.sprite(BALLOON, left + sprite[0]!.length * scale, top + (body.eyeY + 6 - BALLOON.length) * scale, scale);
     else {
       const hat: Sprite = HATS[item];
       s.sprite(hat, left + ((sprite[0]!.length - hat[0]!.length) / 2) * scale, top + (body.hatY + 1 - hat.length) * scale, scale);

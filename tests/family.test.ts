@@ -210,3 +210,94 @@ it.each(['left-right', 'rps'] as const)('plays %s until the first loss from the 
   expect(a.app.describe()).toMatch(/You (win|lose)/);
   expect(a.app.save.highScores[id]).toBeUndefined();
 });
+
+/** A week goes by, in which the pet has been well looked after. */
+function nextWeek(...phones: Phone[]) {
+  clock += 7 * DAY;
+  for (const { app } of phones) app.setPet({ ...app.pet, lastTick: clock });
+}
+const wins = (p: Phone, n: number) => { for (let i = 0; i < n; i++) p.app.recordScore('left-right', 3, true); };
+
+it('gathers wins from every phone towards the goal of the week', async () => {
+  const [a, b] = await twoPhones();
+  a.net.up = false;
+  wins(a, 5);
+  a.app.recordScore('jump', 4); // lost
+  await settle();
+  expect(a.family.challenge).toMatchObject({ goal: 20, total: 5, done: false }); // visible at once
+  a.net.up = true;
+  await a.family.sync();
+  await a.family.sync();
+  wins(b, 2);
+  await settle();
+  expect(b.family.challenge).toMatchObject({ total: 7, rows: [{ nick: 'ÄITI', count: 5, mine: false }, { nick: 'VILLE', count: 2, mine: true }] });
+  b.press('AAAAAAAAB' + 'AAAAB' + 'AAB');
+  b.wait(1500);
+  expect(b.app.describe()).toBe('CHALLENGE OF THE WEEK: 20 WINS TOGETHER, 7/20. 5 DAYS LEFT');
+  b.press('A');
+  b.wait(32);
+  expect(b.app.describe()).toBe('CHALLENGE OF THE WEEK: ÄITI 5, VILLE 2');
+});
+
+it('celebrates once on every phone, and gives everyone a balloon', async () => {
+  const [a, b] = await twoPhones();
+  wins(a, 20);
+  await settle();
+  a.wait(32);
+  expect(a.app.describe()).toBe('CHALLENGE WON! WELL DONE, FAMILY!');
+  a.wait(7500);
+  expect(a.app.describe()).toContain('Something new to wear: BALLOON');
+  a.press('B');
+  expect(a.app.pet.worn).toEqual(['balloon']);
+  await a.family.sync();
+  a.wait(1000);
+  expect(a.app.describe()).toContain('Your adult LUNA');
+
+  await b.family.sync(); // didn't win a single game, but belongs to the family
+  b.wait(32);
+  expect(b.app.describe()).toContain('CHALLENGE WON!');
+  expect(parseSave(JSON.stringify(b.app.save))!.wonWeeks).toHaveLength(1);
+});
+
+it('starts a newcomer from the next week if this one is already won', async () => {
+  const [a] = await twoPhones();
+  wins(a, 20);
+  await settle();
+  const c = phone('X');
+  await c.family.join('Mummo', a.family.code);
+  c.wait(100);
+  expect(c.app.describe()).toContain('Your adult');
+  nextWeek(c);
+  await c.family.sync();
+  expect(c.family.challenge).toMatchObject({ goal: 36, total: 0, done: false });
+  wins(c, 36);
+  await settle();
+  c.wait(32);
+  expect(c.app.describe()).toContain('CHALLENGE WON!');
+});
+
+it('delivers last week\'s wins late, and only then lets go of them', async () => {
+  const [a] = await twoPhones();
+  a.net.up = false;
+  wins(a, 20);
+  await settle();
+  nextWeek(a);
+  expect(a.family.challenge).toBeNull(); // nothing known about the new week yet
+  expect(a.app.save.family!.wins).toHaveLength(1);
+  a.net.up = true;
+  await a.family.sync();
+  expect(a.app.save.family!.wins).toEqual([]);
+  a.wait(32);
+  expect(a.app.describe()).toContain('CHALLENGE WON!');
+});
+
+it('gets along with a server and a save from before the challenge', async () => {
+  const [a] = await twoPhones();
+  const { challenge: _c, ...old } = a.family.view!;
+  a.family.view = old;
+  expect(a.family.challenge).toBeNull();
+  expect(a.family.nextTriumph()).toBeNull();
+  const save = JSON.parse(JSON.stringify(a.app.save));
+  delete save.wonWeeks; delete save.family.wins; delete save.family.since;
+  expect(parseSave(JSON.stringify(save))).toMatchObject({ wonWeeks: [], family: { nick: 'ÄITI', wins: [], since: 0 } });
+});

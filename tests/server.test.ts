@@ -119,6 +119,55 @@ it('stops code guessing, per address and day', async () => {
   expect((await join(view.code, 'VILLE')).status).toBe(200);
 });
 
+const win = (token: string, count: number, now = NOW, week = weekOf(now)) => sync(token, { wins: [{ week, count }] }, now);
+
+it('adds up everyone\'s wins, and counts none twice', async () => {
+  const a = await create('ÄITI');
+  expect(a.view.challenge).toEqual({ goal: 20, wins: [], won: [] });
+  const b = (await join(a.view.code, 'VILLE')).body;
+  await win(a.token, 7);
+  await win(a.token, 7); // sent again after a lost reply
+  await win(a.token, 5); // an old backup
+  const { challenge } = await win(b.token, 12);
+  expect(challenge!.wins).toEqual(expect.arrayContaining([{ member: a.view.me, count: 7 }, { member: b.view.me, count: 12 }]));
+  expect(challenge!.won).toEqual([]);
+  expect((await win(a.token, 8)).challenge!.won).toEqual([weekOf(NOW)]);
+  expect((await sync(b.token)).challenge!.won).toEqual([weekOf(NOW)]);
+});
+
+it('sets the goal by how many play, once a week', async () => {
+  const a = await create('ÄITI');
+  const others = [];
+  for (const nick of ['VILLE', 'MUMMO', 'KAISA', 'PEKKA']) others.push((await join(a.view.code, nick)).body);
+  expect((await sync(a.token)).challenge!.goal).toBe(20); // set when Äiti was alone
+  const next = NOW + 7 * DAY;
+  expect((await sync(a.token, {}, next)).challenge).toEqual({ goal: 60, wins: [], won: [] });
+  await sync(others[0]!.token, {}, next);
+  expect((await sync(a.token, {}, next + 14 * DAY)).challenge!.goal).toBe(20); // three stopped playing, and Ville is just as long gone
+});
+
+it('accepts wins played offline last week, but none from the future or long ago', async () => {
+  const a = await create('ÄITI');
+  const week = weekOf(NOW);
+  const later = NOW + 7 * DAY;
+  const { challenge } = await win(a.token, 25, later, week);
+  expect(challenge).toEqual({ goal: 20, wins: [], won: [week] });
+  for (const wrong of [week + 2, week - 5]) await win(a.token, 50, later, wrong);
+  expect((await sync(a.token, { wins: [{ week: week + 1, count: 1e6 }, { week: week + 1, count: -3 }, { week: week + 1, count: 1.5 }, 'x'] }, later)).challenge!.wins).toEqual([]);
+  expect((await sync(a.token, {}, NOW + 14 * DAY)).challenge!.won).toEqual([week]);
+});
+
+it('keeps challenges inside the family, and a win even if someone leaves', async () => {
+  const a = await create('ÄITI');
+  const b = (await join(a.view.code, 'VILLE')).body;
+  const stranger = await create('OUTO');
+  await win(stranger.token, 19);
+  await win(b.token, 20);
+  await post('/leave', {}, { token: b.token });
+  expect((await sync(a.token)).challenge).toEqual({ goal: 20, wins: [], won: [weekOf(NOW)] });
+  expect((await sync(stranger.token)).challenge!.won).toEqual([]);
+});
+
 it('answers browsers asking for permission', async () => {
   const reply = await handle(new Request('https://x.test/sync', { method: 'OPTIONS' }), env);
   expect(reply.status).toBe(204);

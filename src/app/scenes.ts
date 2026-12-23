@@ -12,7 +12,7 @@ import { makeRng } from '../sim/rng';
 import { drawAntic, drawWinter, pickAntic, rhythm } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { HolidayHelpScene } from './holiday';
-import { Cues, Interlude, type Cue } from './interlude';
+import { BigMoment } from './interlude';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
@@ -313,30 +313,8 @@ export class ListScene implements Scene {
   }
 }
 
-/** A big event, which the page around the toy joins in on. */
-abstract class BigMoment extends Interlude {
-  private readonly cues: Cues;
-  constructor(protected readonly app: App, length: number, cues: Cue[], done: () => void) {
-    super(length, done);
-    this.cues = new Cues(cues);
-  }
-
-  /** What the page should show, on top of the pixel screen. */
-  abstract readonly moment: Moment;
-
-  override press(): void {
-    // Leftover taps shouldn't skip something this rare.
-    if (this.time > 800) super.press();
-  }
-
-  override tick(ms: number): void {
-    this.cues.reach(this.time + ms, this.app.beep);
-    super.tick(ms);
-  }
-}
-
 /** The empty screen while the pet is out over the page. */
-function drawAbsence(s: Screen, time: number): void {
+export function drawAbsence(s: Screen, time: number): void {
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2 + 0.2;
     const from = 8 + ((time / 40 + i * 5) % 34);
@@ -687,7 +665,7 @@ class GameScene implements Scene {
     if ((this.overFor += ms) < 700) return;
     const previous = this.app.save.highScores[this.mode.id] ?? 0;
     const first = this.app.isFamilyBest(this.mode.id, result.score);
-    const record = this.app.recordScore(this.mode.id, result.score);
+    const record = this.app.recordScore(this.mode.id, result.score, result.won);
     this.app.setPet(rewardPlay(this.app.pet, result.won));
     const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back));
     // A first try is always a record, so it has to be a win to count as one worth celebrating.
@@ -731,12 +709,19 @@ class ResultScene implements Scene {
     s.centered(this.won ? t().result.win : t().result.lose, 10, 2);
     s.centered(t().result.score(this.score), 27);
     if (this.record && Math.floor(this.time / 300) % 2 === 0) s.centered(t().result.best, 36);
+    else if (this.progress) s.centered(this.progress, 36);
     const bounce = this.won && Math.floor(this.time / 250) % 2 ? 4 : 0;
     drawPet(s, this.app.pet, 48, 78 - bounce, { mood: this.won ? 'happy' : 'sad', scale: 2 });
     if (this.time > 500) s.centered(t().keys.any, 86);
   }
 
+  /** Every win takes the family closer to its goal. */
+  private get progress(): string {
+    const challenge = this.won ? this.app.family?.challenge : null;
+    return challenge ? t().challenge.progress(challenge.total, challenge.goal) : '';
+  }
+
   describe(): string {
-    return t().say.result(this.won, this.score, this.record);
+    return t().say.result(this.won, this.score, this.record) + (this.progress && ` ${this.progress}`);
   }
 }
