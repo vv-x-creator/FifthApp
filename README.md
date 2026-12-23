@@ -28,7 +28,7 @@ Add `?speed=60` to the address to raise a separate test pet at 60 times normal s
 - Children and teens sometimes throw a tantrum: they call for you with nothing wrong. Scold them then to teach manners. A snack also stops it, but spoils them.
 - It sleeps from 22:00 to 08:00, and its needs pause.
 - It can die of neglect, but not from a single day away.
-- The MORE menu has an album of forms and past pets, sound, shell colors, and a backup code for moving the pet.
+- The MORE menu has an album of forms and past pets, a picture of your pet to share, sound, shell colors, and a backup code for moving the pet.
 - Minigames: Left/Right (from baby), Catch (from child), Jump and Memory (from teen).
 
 All balance numbers are in `src/sim/config.ts`.

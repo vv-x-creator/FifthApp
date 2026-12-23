@@ -51,7 +51,6 @@ export function setUpBackup(app: App) {
   find('backup-close').addEventListener('click', () => dialog.close());
 
   return {
-    isOpen: () => dialog.open,
     open() {
       reset();
       code.value = toCode(app.save);

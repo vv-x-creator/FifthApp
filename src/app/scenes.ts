@@ -7,6 +7,7 @@ import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, TEEN
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
 import type { AwayReport } from './away';
+import { FORM_INFO, petName } from './forms';
 import { ALBUM, SHELLS } from './save';
 
 export interface Scene {
@@ -111,6 +112,7 @@ export class HomeScene implements Scene {
         app.beep('confirm');
         const menu = new ListScene(app, 'MORE', back, [
           { label: 'ALBUM', run: () => app.go(new AlbumScene(app, () => app.go(menu))) },
+          { label: 'SHARE', run: () => app.openShare() },
           {
             label: 'SOUND',
             note: () => (app.save.muted ? 'OFF' : 'ON'),
@@ -317,18 +319,6 @@ export class AwayScene implements Scene {
   }
 }
 
-const FORM_INFO: Record<TeenForm | AdultForm, { name: string; hint: string }> = {
-  tidy: { name: 'SPROUT', hint: 'TEEN, GOOD MANNERS' },
-  wild: { name: 'SPIKE', hint: 'TEEN, NO MANNERS' },
-  gloomy: { name: 'MOPE', hint: 'TEEN, NEGLECTED' },
-  good: { name: 'HOPPER', hint: 'CARE AND MANNERS' },
-  ok: { name: 'PIP', hint: 'RAISED SO-SO' },
-  bad: { name: 'GRUMP', hint: 'LEFT ALONE A LOT' },
-  sporty: { name: 'DASH', hint: 'GOOD CARE, MANY WINS' },
-  round: { name: 'DUMPLING', hint: 'SO MANY SNACKS' },
-  rebel: { name: 'ROCKO', hint: 'GOOD CARE, NO MANNERS' },
-};
-
 const isTeen = (form: TeenForm | AdultForm): form is TeenForm => TEEN_FORMS.includes(form as TeenForm);
 const stageOf = (form: TeenForm | AdultForm): Pick<Pet, 'stage' | 'teenForm' | 'form'> =>
   isTeen(form) ? { stage: 'teen', teenForm: form, form: null } : { stage: 'adult', teenForm: null, form };
@@ -359,12 +349,11 @@ class AlbumScene implements Scene {
       };
     }
     const pet = past[this.page - ALBUM.length]!;
-    const name = pet.form ?? pet.teenForm;
     return {
       title: `PAST PET NO.${pet.generation}`,
       model: { ...model, stage: pet.stage, teenForm: pet.teenForm, form: pet.form },
       lines: [
-        name ? FORM_INFO[name].name : pet.stage.toUpperCase(),
+        petName(pet),
         `${pet.days} DAY${pet.days === 1 ? '' : 'S'}, ${pet.cause === 'age' ? 'OLD AGE' : 'NEGLECT'}`,
       ],
     };
