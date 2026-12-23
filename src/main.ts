@@ -66,7 +66,6 @@ requestAnimationFrame(frame);
 
 let askedToPersist = false;
 function press(button: Button): void {
-  beeper.unlock();
   if (!askedToPersist) {
     askedToPersist = true;
     // Asks the browser not to clear the pet when space runs low.
@@ -87,7 +86,7 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
 }
 
 // Touch screens only allow audio from the end of a tap, not its start.
-for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => beeper.unlock());
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => beeper.unlock());
 
 addEventListener('keydown', (event) => {
   if (document.querySelector('dialog[open]')) return;

@@ -93,7 +93,7 @@ test('shares a picture through the phone, or saves it where sharing is missing',
   await page.getByRole('button', { name: 'Share', exact: true }).tap();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([
-    { text: 'My egg is about to hatch! Raise your own pet: http://localhost:4173/', type: 'image/png', active: true },
+    { text: 'My pixel pet is about to hatch! Raise your own: http://localhost:4173/', type: 'image/png', active: true },
   ]);
 
   await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
@@ -103,6 +103,23 @@ test('shares a picture through the phone, or saves it where sharing is missing',
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Save picture' }).tap();
   expect((await download).suggestedFilename()).toBe('my-pet.png');
+});
+
+test('makes sound from the very first tap, even in silent mode', async ({ page }) => {
+  await page.addInitScript(() => {
+    const log = { tones: 0, session: { type: 'auto' } };
+    Object.assign(window, { log });
+    Object.defineProperty(navigator, 'audioSession', { value: log.session });
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      if (this.context.state === 'running') log.tones++;
+      start.call(this, when);
+    };
+  });
+  await page.goto('/');
+  await button(page, 'A').tap();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { log: object }).log))
+    .toEqual({ tones: 1, session: { type: 'playback' } });
 });
 
 test('works offline after one visit', async ({ page, context }) => {
