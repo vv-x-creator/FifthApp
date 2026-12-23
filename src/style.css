@@ -68,6 +68,44 @@ body[data-shell='smoke'] { --light: #8a8f98; --main: #50555e; --dark: #33373e; -
 .buttons button:active, .buttons button.down { box-shadow: 0 0.1rem 0 #b99a55; translate: 0 0.2rem; }
 .buttons button:focus-visible { outline: 3px solid #3b1610; outline-offset: 2px; }
 
+/* Full pages in front of the game. They must win over .page's own display when hidden. */
+[hidden] { display: none !important; }
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: max(1rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--page);
+  color: #33231f;
+  font: 1.0625rem/1.4 system-ui, sans-serif;
+}
+.page > * { width: 100%; max-width: 24rem; margin: 0; flex-shrink: 0; }
+.page > img { width: 5.5rem; height: 5.5rem; border-radius: 1.25rem; }
+.page h1 { font-size: 1.6rem; line-height: 1.2; text-align: center; text-wrap: balance; }
+.page h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.page > p { text-align: center; }
+.page p:empty { display: none; }
+.card { padding: 1rem; border-radius: 1rem; background: #fffaf0; }
+.card p { margin: 0 0 0.75rem; }
+.card button { margin: 0; }
+.card button + p { margin-top: 0.75rem; }
+.card textarea { margin-bottom: 0.6rem; }
+.card p:last-child { margin-bottom: 0; }
+ol.card { padding-left: 2.5rem; }
+ol.card li { padding-left: 0.25rem; }
+ol.card li + li { margin-top: 0.7rem; }
+ol.card li::marker { font-weight: 700; color: #7a3024; }
+ol.card svg { width: 1.6em; height: 1.6em; vertical-align: -0.45em; fill: none; stroke: #2f6fd0; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.page .small { font-size: 0.9375rem; }
+.page button.language { width: auto; min-height: 44px; margin: 0; align-self: flex-end; padding: 0 0.5rem; }
+.page button.link, .page button.language { background: none; color: #7a3024; font-weight: 500; text-decoration: underline; }
+.page > button { margin: 0; }
+
 dialog {
   width: min(92vw, 24rem);
   max-height: 92vh;
@@ -79,8 +117,8 @@ dialog {
 }
 dialog::backdrop { background: #00000080; }
 dialog h1 { margin: 0 0 0.75rem; font-size: 1.25rem; }
-dialog label { display: block; margin-bottom: 0.4rem; }
-dialog textarea {
+dialog label, .page label { display: block; margin-bottom: 0.4rem; }
+dialog textarea, dialog input, .page textarea {
   width: 100%;
   padding: 0.5rem;
   border: 1px solid #a58e7e;
@@ -93,8 +131,7 @@ dialog textarea {
   -webkit-user-select: text;
 }
 dialog img { display: block; width: 100%; height: auto; max-height: 50vh; object-fit: contain; border-radius: 0.5rem; }
-dialog [hidden] { display: none; }
-dialog button, dialog .button {
+dialog button, dialog .button, .page button {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -106,8 +143,10 @@ dialog button, dialog .button {
   font: 600 1rem system-ui, sans-serif;
 }
 dialog .button { padding: 0.75rem; line-height: 1.25; text-align: center; text-decoration: none; }
-dialog .plain { margin: 0; background: #eadfce; color: inherit; }
-dialog button:focus-visible, dialog .button:focus-visible, dialog textarea:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+dialog .plain, .page .plain { margin: 0; background: #eadfce; color: inherit; }
+dialog input:focus-visible, .page button:focus-visible, .page textarea:focus-visible, dialog button:focus-visible, dialog .button:focus-visible, dialog textarea:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+#name-input { font: 600 1.25rem/1.3 system-ui, sans-serif; text-transform: uppercase; }
+#name-message { min-height: 1.4em; margin: 0.3rem 0; }
 #share-save { margin-bottom: 0.75rem; }
 #share-message:empty { margin: 0; }
 #share-message { margin: 0.75rem 0; }

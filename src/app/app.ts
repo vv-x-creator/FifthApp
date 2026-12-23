@@ -1,3 +1,4 @@
+import { setLanguage, t } from '../i18n';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
 import { act, advance, isAlive, needsAttention, type Action, type HourOf, type Pet } from '../sim/pet';
@@ -14,13 +15,15 @@ export interface AppDeps {
   hourOf?: HourOf;
   /** Opens the backup window, which needs real text fields. */
   openBackup?: () => void;
+  /** Opens the window for naming the pet. */
+  openName?: () => void;
   /** Opens the window for sharing a picture of the pet. */
   openShare?: () => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
 export class App {
-  save: Save;
+  private current!: Save;
   scene: Scene;
   private notice: { text: string; ms: number } | null = null;
   private wasCalling = false;
@@ -29,6 +32,16 @@ export class App {
     this.save = deps.save;
     this.scene = new HomeScene(this);
     this.catchUp();
+  }
+
+  get save(): Save {
+    return this.current;
+  }
+
+  /** The screen always speaks the save's language. */
+  private set save(save: Save) {
+    this.current = save;
+    setLanguage(save.language);
   }
 
   get pet(): Pet {
@@ -97,13 +110,17 @@ export class App {
     this.deps.openShare?.();
   }
 
+  openName(): void {
+    this.deps.openName?.();
+  }
+
   openBackup(): void {
     this.deps.openBackup?.();
   }
 
   /** Replaces everything with a backup. The pet then catches up on the time since. */
   restore(save: Save): void {
-    this.update(save);
+    this.update({ ...save, language: this.save.language });
     this.home();
   }
 
@@ -117,7 +134,7 @@ export class App {
   do(action: Action): boolean {
     const { pet, refused } = act(this.pet, action);
     if (refused) {
-      this.say(refused);
+      this.say(t().refusals[refused]);
       this.beep('refuse');
       return false;
     }
@@ -147,7 +164,11 @@ export class App {
     this.update({ pet: after, forms: found.length ? [...forms, ...found] : forms });
 
     const report = isAlive(before) && isAlive(after) ? awayReport(before, after) : null;
-    const greet = () => (report ? this.go(new AwayScene(this, report)) : this.home());
+    const greet = () => {
+      if (report) this.go(new AwayScene(this, report));
+      else this.home();
+      if (before.stage === 'egg' && isAlive(this.pet) && !this.pet.name) this.openName();
+    };
     if (after.stage !== before.stage) {
       // A game in progress finishes first, unless the pet has died.
       if (after.stage === 'dead') {

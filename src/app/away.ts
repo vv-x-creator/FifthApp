@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { MINUTE } from '../sim/config';
 import type { Pet } from '../sim/pet';
 
@@ -12,8 +13,7 @@ export interface AwayReport {
 function formatDuration(minutes: number): string {
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
-  if (days) return `${days}D ${hours}H`;
-  return hours ? `${hours}H ${minutes % 60}M` : `${minutes}M`;
+  return t().away.duration(days, hours, minutes % 60);
 }
 
 /** Sums up what happened between two moments, or null if you were barely gone. */
@@ -24,12 +24,13 @@ export function awayReport(before: Pet, after: Pet): AwayReport | null {
   const poops = after.poops - before.poops;
   // Care is only counted while needs are running, so the rest was a night's sleep.
   const asleep = after.ageMinutes - before.ageMinutes - (after.careMinutes - before.careMinutes);
+  const words = t().away;
   const lines = [
-    asleep >= 60 && `SLEPT ${Math.round(asleep / 60)} HOURS`,
-    after.sick && !before.sick && 'GOT SICK!',
-    after.hunger < 25 && 'IS HUNGRY',
-    poops > 0 && `MADE ${poops} POOP${poops > 1 ? 'S' : ''}`,
-    after.happy < 25 && 'MISSED YOU',
+    asleep >= 60 && words.slept(Math.round(asleep / 60)),
+    after.sick && !before.sick && words.sick,
+    after.hunger < 25 && words.hungry,
+    poops > 0 && words.poops(poops),
+    after.happy < 25 && words.missed,
   ].filter((line): line is string => typeof line === 'string');
-  return { duration: formatDuration(minutes), lines: lines.length ? lines.slice(0, 4) : ['ALL IS WELL'] };
+  return { duration: formatDuration(minutes), lines: lines.length ? lines.slice(0, 4) : [words.fine] };
 }

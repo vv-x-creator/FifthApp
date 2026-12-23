@@ -1,3 +1,4 @@
+import { LANGUAGE_NAMES, t } from '../i18n';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
@@ -7,7 +8,7 @@ import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, TEEN
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
 import type { AwayReport } from './away';
-import { FORM_INFO, petName } from './forms';
+import { formName } from './forms';
 import { ALBUM, SHELLS } from './save';
 
 export interface Scene {
@@ -67,28 +68,28 @@ export class HomeScene implements Scene {
     switch (item) {
       case 'feed':
         app.beep('confirm');
-        return app.go(new ListScene(app, 'FEED', back, [
-          { label: 'MEAL', run: () => app.do('meal') && app.go(new EatScene(app, MEAL, back)) },
+        return app.go(new ListScene(app, t().list.feed, back, [
+          { label: t().list.meal, run: () => app.do('meal') && app.go(new EatScene(app, MEAL, back)) },
           {
-            label: 'SNACK',
+            label: t().list.snack,
             run: () => {
               const fussing = app.pet.tantrum > 0;
               if (!app.do('snack')) return;
               app.go(new EatScene(app, SNACK, back));
-              if (fussing) app.say('SPOILED IT!');
+              if (fussing) app.say(t().notices.spoiled);
             },
           },
         ]));
       case 'play': {
         app.beep('confirm');
-        return app.go(new ListScene(app, 'PLAY', back, GAMES.map((game) =>
+        return app.go(new ListScene(app, t().list.play, back, GAMES.map((game) =>
           isUnlocked(game, app.pet.stage)
             ? {
-                label: game.title,
+                label: t().games[game.id].title,
                 note: () => String(app.save.highScores[game.id] ?? 0),
                 run: () => app.go(new HelpScene(app, game, back)),
               }
-            : { label: '????', run: () => { app.say('WHEN OLDER'); app.beep('refuse'); } },
+            : { label: '????', run: () => { app.say(t().notices.whenOlder); app.beep('refuse'); } },
         )));
       }
       case 'clean':
@@ -97,40 +98,20 @@ export class HomeScene implements Scene {
       case 'sleep':
       case 'medicine': {
         const wasAsleep = app.pet.sleep !== 'awake';
-        if (app.do(item)) app.say(item === 'medicine' ? 'ALL BETTER!' : wasAsleep ? 'WAKEY WAKEY' : 'NIGHT NIGHT');
+        if (app.do(item)) app.say(item === 'medicine' ? t().notices.better : wasAsleep ? t().notices.wake : t().notices.night);
         return;
       }
       case 'scold': {
         const deserved = app.pet.tantrum > 0;
-        if (app.do('scold')) app.say(deserved ? 'LESSON LEARNED' : 'WHAT DID I DO?');
+        if (app.do('scold')) app.say(deserved ? t().notices.lesson : t().notices.unfair);
         return;
       }
       case 'stats':
         app.beep('confirm');
         return app.go(new StatsScene(app, back));
-      case 'more': {
+      case 'more':
         app.beep('confirm');
-        const menu = new ListScene(app, 'MORE', back, [
-          { label: 'ALBUM', run: () => app.go(new AlbumScene(app, () => app.go(menu))) },
-          { label: 'SHARE', run: () => app.openShare() },
-          {
-            label: 'SOUND',
-            note: () => (app.save.muted ? 'OFF' : 'ON'),
-            run: () => { app.update({ muted: !app.save.muted }); app.beep('confirm'); },
-          },
-          {
-            label: 'SHELL',
-            note: () => app.save.shell.toUpperCase(),
-            run: () => {
-              const next = (SHELLS.indexOf(app.save.shell) + 1) % SHELLS.length;
-              app.update({ shell: SHELLS[next]! });
-              app.beep('confirm');
-            },
-          },
-          { label: 'BACKUP', run: () => app.openBackup() },
-        ]);
-        return app.go(menu);
-      }
+        return openMore(app, back);
     }
   }
 
@@ -143,9 +124,11 @@ export class HomeScene implements Scene {
     const beat = Math.floor(this.time / 500);
     if (pet.stage === 'dead') {
       drawPet(s, pet, 48, 46, { scale: 2 });
-      s.centered(pet.causeOfDeath === 'age' ? 'A LONG, FULL LIFE' : 'IT NEEDED YOU', 54);
-      s.centered(`AGE ${ageInDays(pet)}  GEN ${this.app.save.generation}`, 63);
-      if (beat % 2 === 0) s.centered('B: NEW EGG', 76);
+      const words = t().dead;
+      s.centered(pet.name, 52);
+      s.centered(words[pet.causeOfDeath ?? 'age'], 61);
+      s.centered(words.line(ageInDays(pet), this.app.save.generation), 70);
+      if (beat % 2 === 0) s.centered(words.newEgg, 83);
       return;
     }
 
@@ -177,32 +160,82 @@ export class HomeScene implements Scene {
 
   describe(): string {
     const { pet } = this.app;
-    if (pet.stage === 'dead') return 'Your pet has died. Press B for a new egg.';
-    const selected = this.selected >= 0 ? ` Selected: ${MENU[this.selected]}.` : '';
-    if (pet.stage === 'egg') return `An egg is about to hatch.${selected}`;
+    const words = t().say;
+    if (pet.stage === 'dead') return words.dead;
+    const selected = this.selected >= 0 ? words.selected(t().menu[MENU[this.selected]!]) : '';
+    if (pet.stage === 'egg') return words.egg + selected;
     const facts = [
-      pet.sleep !== 'awake' && 'asleep',
-      pet.sick && 'sick',
-      pet.tantrum > 0 && 'throwing a tantrum',
-      pet.hunger < 25 && 'hungry',
-      pet.happy < 25 && 'unhappy',
-      pet.energy < 15 && 'tired',
-      pet.poops > 0 && `${pet.poops} poop to clean`,
+      pet.sleep !== 'awake' && words.asleep,
+      pet.sick && words.sick,
+      pet.tantrum > 0 && words.tantrum,
+      pet.hunger < 25 && words.hungry,
+      pet.happy < 25 && words.unhappy,
+      pet.energy < 15 && words.tired,
+      pet.poops > 0 && words.poops(pet.poops),
     ].filter(Boolean);
-    return `Your ${pet.stage} is ${facts.join(', ') || 'fine'}.${selected}`;
+    return words.pet(t().stages[pet.stage], pet.name, facts.join(', ')) + selected;
   }
+}
+
+function openMore(app: App, back: () => void, index = 0): void {
+  const words = t().list;
+  app.go(new ListScene(app, words.more, back, [
+    { label: words.album, run: () => app.go(new AlbumScene(app, () => openMore(app, back, 0))) },
+    {
+      label: words.name,
+      run: () => {
+        if (app.pet.stage !== 'egg') return app.openName();
+        app.say(t().refusals['STILL AN EGG']);
+        app.beep('refuse');
+      },
+    },
+    { label: words.share, run: () => app.openShare() },
+    { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, () => openMore(app, back, 3)); } },
+  ], index));
+}
+
+function openSettings(app: App, back: () => void, index = 0): void {
+  const words = t().list;
+  app.go(new ListScene(app, words.settings, back, [
+    {
+      label: words.sound,
+      note: () => (app.save.muted ? words.off : words.on),
+      run: () => { app.update({ muted: !app.save.muted }); app.beep('confirm'); },
+    },
+    {
+      label: words.shell,
+      note: () => t().shells[app.save.shell],
+      run: () => {
+        const next = (SHELLS.indexOf(app.save.shell) + 1) % SHELLS.length;
+        app.update({ shell: SHELLS[next]! });
+        app.beep('confirm');
+      },
+    },
+    {
+      label: words.language,
+      note: () => LANGUAGE_NAMES[app.save.language],
+      run: () => {
+        app.update({ language: app.save.language === 'fi' ? 'en' : 'fi' });
+        app.beep('confirm');
+        openSettings(app, back, 2); // again, in the new language
+      },
+    },
+    { label: words.backup, run: () => app.openBackup() },
+  ], index));
 }
 
 interface ListItem { label: string; note?: () => string; run: () => void }
 
-class ListScene implements Scene {
-  private index = 0;
+/** How many items fit; longer lists scroll. */
+const LIST_ROWS = 5;
 
+class ListScene implements Scene {
   constructor(
     private readonly app: App,
     private readonly title: string,
     private readonly back: () => void,
     private readonly items: ListItem[],
+    private index = 0,
   ) {}
 
   press(button: Button): void {
@@ -215,21 +248,23 @@ class ListScene implements Scene {
   tick(): void {}
 
   draw(s: Screen): void {
-    s.centered(this.title, 6);
+    const scrolls = this.items.length > LIST_ROWS;
+    s.centered(scrolls ? `${this.title} ${this.index + 1}/${this.items.length}` : this.title, 6);
     s.rect(4, 14, WIDTH - 8, 1);
-    this.items.forEach((item, i) => {
-      const y = 24 + i * 13;
+    const first = Math.max(0, this.index - LIST_ROWS + 1);
+    this.items.slice(first, first + LIST_ROWS).forEach((item, i) => {
+      const y = 22 + i * 13;
       s.text(item.label, 14, y);
       const note = item.note?.() ?? '';
       s.text(note, 90 - note.length * 4, y);
-      if (i === this.index) s.invert(6, y - 3, WIDTH - 12, 11);
+      if (first + i === this.index) s.invert(6, y - 3, WIDTH - 12, 11);
     });
-    s.centered('A NEXT  B OK  C BACK', 86);
+    s.centered(t().keys.list, 87);
   }
 
   describe(): string {
     const { label, note } = this.items[this.index]!;
-    return `${this.title} menu: ${label}${note ? ` ${note()}` : ''}`;
+    return t().say.menu(this.title, `${label}${note ? ` ${note()}` : ''}`);
   }
 }
 
@@ -261,7 +296,7 @@ class EatScene extends Interlude {
     s.sprite(this.food.slice(bites * 2), 30, FLOOR - 18 + bites * 4, 2);
   }
   describe(): string {
-    return 'Eating.';
+    return t().say.eating;
   }
 }
 
@@ -274,10 +309,10 @@ class CleanScene extends Interlude {
     const x = WIDTH - (this.time / 900) * (WIDTH + 12);
     s.sprite(ICONS.clean, x, FLOOR - 10);
     for (let i = 1; i < 4; i++) s.rect(x + 10 + i * 5, FLOOR - 2 - ((i * 3) % 7), 2, 1);
-    s.centered('SWISH', 40);
+    s.centered(t().swish, 40);
   }
   describe(): string {
-    return 'Cleaning up.';
+    return t().say.cleaning;
   }
 }
 
@@ -291,7 +326,7 @@ export class GrowScene extends Interlude {
     if (this.time > 1800) s.centered(this.describe().toUpperCase(), 72);
   }
   describe(): string {
-    return this.before.stage === 'egg' ? 'It hatched!' : 'It grew up!';
+    return this.before.stage === 'egg' ? t().say.hatched : t().say.grew;
   }
 }
 
@@ -306,16 +341,16 @@ export class AwayScene implements Scene {
   tick(): void {}
 
   draw(s: Screen): void {
-    s.centered('WHILE YOU WERE AWAY', 6);
+    s.centered(t().away.title, 6);
     s.centered(this.report.duration, 15);
     s.rect(4, 23, WIDTH - 8, 1);
     this.report.lines.forEach((line, i) => s.text(line, 40, 32 + i * 10));
     drawPet(s, this.app.pet, 19, 76, { scale: 2 });
-    s.centered('PRESS A BUTTON', 86);
+    s.centered(t().keys.any, 86);
   }
 
   describe(): string {
-    return `While you were away, ${this.report.duration}: ${this.report.lines.join(', ')}. Press a button.`;
+    return t().say.away(this.report.duration, this.report.lines.join(', '));
   }
 }
 
@@ -338,23 +373,24 @@ class AlbumScene implements Scene {
 
   private content(): { title: string; model: Pet | null; lines: string[] } {
     const { forms, past } = this.app.save;
+    const words = t().album;
     const model = { ...newEgg(0, 0), happy: 80 };
     const form = ALBUM[this.page];
     if (form) {
       const known = forms.includes(form);
       return {
-        title: `ALBUM ${this.page + 1}/${ALBUM.length}`,
+        title: `${words.title} ${this.page + 1}/${ALBUM.length}`,
         model: known ? { ...model, ...stageOf(form) } : null,
-        lines: [known ? FORM_INFO[form].name : '???', FORM_INFO[form].hint],
+        lines: [known ? t().forms[form].name : '???', t().forms[form].hint],
       };
     }
     const pet = past[this.page - ALBUM.length]!;
     return {
-      title: `PAST PET NO.${pet.generation}`,
+      title: pet.name ? words.named(pet.name, pet.generation) : words.past(pet.generation),
       model: { ...model, stage: pet.stage, teenForm: pet.teenForm, form: pet.form },
       lines: [
-        petName(pet),
-        `${pet.days} DAY${pet.days === 1 ? '' : 'S'}, ${pet.cause === 'age' ? 'OLD AGE' : 'NEGLECT'}`,
+        formName(pet),
+        words.end(pet.days, pet.cause),
       ],
     };
   }
@@ -366,7 +402,7 @@ class AlbumScene implements Scene {
     if (model) drawPet(s, model, 48, 54, { scale: 2 });
     else s.centered('?', 26, 4);
     lines.forEach((line, i) => s.centered(line, 61 + i * 9));
-    s.centered('A NEXT  C BACK', 86);
+    s.centered(t().keys.album, 86);
   }
 
   describe(): string {
@@ -388,29 +424,29 @@ class StatsScene implements Scene {
   tick(): void {}
 
   private bars(): [string, number][] {
-    const { hunger, happy, energy, hygiene, health, discipline } = this.app.pet;
-    return [['FOOD', hunger], ['HAPPY', happy], ['ENERGY', energy], ['CLEAN', hygiene], ['HEALTH', health], ['BEHAVE', discipline]];
+    const keys = ['hunger', 'happy', 'energy', 'hygiene', 'health', 'discipline'] as const;
+    return keys.map((key) => [t().stats.bars[key], this.app.pet[key]]);
   }
 
   /** Whole days only: an exact age would give away when it grows. */
   private age(): string {
-    const days = ageInDays(this.app.pet);
-    return `${days} DAY${days === 1 ? '' : 'S'}`;
+    return t().days(ageInDays(this.app.pet));
   }
 
   /** Deliberately vague, so growing up stays a surprise. */
   private nextStage(): string {
+    const words = t().stats;
     const minutes = minutesToNextStage(this.app.pet);
-    if (minutes === null) return 'FULLY GROWN';
-    if (minutes > 24 * 60) return 'NOT SOON';
-    if (minutes > 6 * 60) return 'IN A WHILE';
-    return minutes > 60 ? 'SOON' : 'ANY MOMENT';
+    if (minutes === null) return words.grown;
+    if (minutes > 24 * 60) return words.notSoon;
+    if (minutes > 6 * 60) return words.inAWhile;
+    return minutes > 60 ? words.soon : words.anyMoment;
   }
 
   draw(s: Screen): void {
     const { pet, save } = this.app;
     if (this.page === 0) {
-      s.centered('STATS', 5);
+      s.centered(t().stats.title, 5);
       this.bars().forEach(([label, value], i) => {
         const y = 16 + i * 11;
         s.text(label, 5, y + 1);
@@ -418,24 +454,27 @@ class StatsScene implements Scene {
         s.rect(35, y + 2, Math.round((value / 100) * 54), 3);
       });
     } else {
-      s.centered('ABOUT', 5);
+      s.centered(t().stats.about, 5);
+      const { rows: words } = t().stats;
       const rows = [
-        ['STAGE', pet.stage],
-        ['AGE', this.age()],
-        ['GROWS', this.nextStage()],
-        ['PET NO.', `${save.generation}`],
+        [words.name, pet.name || '-'],
+        [words.stage, t().stages[pet.stage]],
+        [words.age, this.age()],
+        [words.grows, this.nextStage()],
+        [words.number, `${save.generation}`],
       ];
       rows.forEach(([label, value], i) => {
-        s.text(label!, 8, 24 + i * 12);
-        s.text(value!, 48, 24 + i * 12);
+        s.text(label!, 8, 20 + i * 12);
+        s.text(value!, 48, 20 + i * 12);
       });
     }
-    s.centered('A MORE  C BACK', 86);
+    s.centered(t().keys.stats, 86);
   }
 
   describe(): string {
     if (this.page === 1) {
-      return `Stage ${this.app.pet.stage}, age ${this.age()}, grows: ${this.nextStage()}.`;
+      const { name, stage } = this.app.pet;
+      return t().say.about(name, t().stages[stage], this.age(), this.nextStage());
     }
     return this.bars().map(([label, value]) => `${label} ${Math.round(value)}`).join(', ');
   }
@@ -456,14 +495,15 @@ class HelpScene implements Scene {
   tick(): void {}
 
   draw(s: Screen): void {
-    s.centered(this.game.title, 8);
+    s.centered(t().games[this.game.id].title, 8);
     s.rect(4, 17, WIDTH - 8, 1);
-    this.game.help.forEach((line, i) => s.centered(line, 28 + i * 11));
-    s.centered('B START  C BACK', 86);
+    t().games[this.game.id].help.forEach((line, i) => s.centered(line, 28 + i * 11));
+    s.centered(t().keys.help, 86);
   }
 
   describe(): string {
-    return `${this.game.title}. ${this.game.help.join(' ')}. Press B to start.`;
+    const { title, help } = t().games[this.game.id];
+    return t().say.help(title, help.join(' '));
   }
 }
 
@@ -500,7 +540,7 @@ class GameScene implements Scene {
   }
 
   describe(): string {
-    return `Playing ${this.game.title}.`;
+    return t().say.playing(t().games[this.game.id].title);
   }
 }
 
@@ -524,15 +564,15 @@ class ResultScene implements Scene {
   }
 
   draw(s: Screen): void {
-    s.centered(this.won ? 'YOU WIN!' : 'YOU LOSE', 10, 2);
-    s.centered(`SCORE ${this.score}`, 27);
-    if (this.record && Math.floor(this.time / 300) % 2 === 0) s.centered('NEW BEST!', 36);
+    s.centered(this.won ? t().result.win : t().result.lose, 10, 2);
+    s.centered(t().result.score(this.score), 27);
+    if (this.record && Math.floor(this.time / 300) % 2 === 0) s.centered(t().result.best, 36);
     const bounce = this.won && Math.floor(this.time / 250) % 2 ? 4 : 0;
     drawPet(s, this.app.pet, 48, 78 - bounce, { mood: this.won ? 'happy' : 'sad', scale: 2 });
-    if (this.time > 500) s.centered('PRESS A BUTTON', 86);
+    if (this.time > 500) s.centered(t().keys.any, 86);
   }
 
   describe(): string {
-    return `${this.won ? 'You win' : 'You lose'}. Score ${this.score}.${this.record ? ' New best!' : ''}`;
+    return t().say.result(this.won, this.score, this.record);
   }
 }

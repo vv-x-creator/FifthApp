@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Tamagotcha</title>
-    <meta name="description" content="A pocket pixel pet to hatch, feed and play with." />
+    <meta name="description" content="Taskukokoinen pikselilemmikki: haudo, hoida ja leiki." />
     <meta name="theme-color" content="#f3d9c9" />
     <meta name="apple-mobile-web-app-title" content="Tamagotcha" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -12,33 +12,112 @@
     <link rel="apple-touch-icon" href="./icon-180.png" />
   </head>
   <body>
-    <main class="shell">
+    <main class="shell" inert>
       <div class="bezel"><canvas id="screen" aria-hidden="true"></canvas></div>
       <div class="buttons">
-        <button type="button" data-button="A" aria-label="A: next">A</button>
-        <button type="button" data-button="B" aria-label="B: confirm">B</button>
-        <button type="button" data-button="C" aria-label="C: back">C</button>
+        <button type="button" data-button="A" data-t-label="buttonA">A</button>
+        <button type="button" data-button="B" data-t-label="buttonB">B</button>
+        <button type="button" data-button="C" data-t-label="buttonC">C</button>
       </div>
       <p id="status" class="visually-hidden" role="status"></p>
     </main>
+
+    <!-- Shown in a browser, before the game: see src/app/start.ts. -->
+    <section id="install" class="page" hidden>
+      <button type="button" class="language" data-t="switchLanguage"></button>
+      <img src="./icon-192.png" width="88" height="88" alt="" />
+      <h1 data-t="installTitle"></h1>
+      <p data-t="installWhy"></p>
+      <div id="install-in-app" class="card" hidden>
+        <p data-t="inApp"></p>
+        <button type="button" class="copy-link" data-t="copyLink"></button>
+        <p role="alert"></p>
+      </div>
+      <div id="install-move" class="card" hidden>
+        <h2 data-t="moveTitle"></h2>
+        <p data-t="moveWhy"></p>
+        <textarea id="move-code" rows="2" readonly data-t-label="moveTitle"></textarea>
+        <button type="button" id="move-copy" data-t="backupCopy"></button>
+        <p role="alert"></p>
+      </div>
+      <button type="button" id="install-now" data-t="installButton" hidden></button>
+      <p id="install-message" role="alert"></p>
+      <ol id="install-ios" class="card" hidden>
+        <li>
+          <span data-t="iosShare"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H5v12h14V9h-3M12 15V3M8 7l4-4 4 4" /></svg>
+        </li>
+        <li>
+          <span data-t="iosAdd"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 8v8M8 12h8" /></svg>
+        </li>
+        <li data-t="iosConfirm"></li>
+        <li data-t="openIt"></li>
+      </ol>
+      <ol id="install-android" class="card" hidden>
+        <li data-t="androidMenu"></li>
+        <li data-t="androidAdd"></li>
+        <li data-t="androidConfirm"></li>
+        <li data-t="openIt"></li>
+      </ol>
+      <div id="install-desktop" class="card" hidden>
+        <p data-t="desktop"></p>
+        <p><strong id="install-address"></strong></p>
+        <button type="button" class="copy-link" data-t="copyLink"></button>
+        <p role="alert"></p>
+      </div>
+      <p class="small" data-t="installAlready"></p>
+      <button type="button" id="browser-anyway" class="link" data-t="browserAnyway"></button>
+      <div id="browser-warning" class="card" hidden>
+        <p data-t="browserWarning"></p>
+        <button type="button" id="browser-sure" class="plain" data-t="browserSure"></button>
+      </div>
+    </section>
+
+    <!-- Shown when the installed app opens for the first time. -->
+    <section id="welcome" class="page" hidden>
+      <button type="button" class="language" data-t="switchLanguage"></button>
+      <img src="./icon-192.png" width="88" height="88" alt="" />
+      <h1 data-t="welcomeTitle"></h1>
+      <p data-t="welcomeWhy"></p>
+      <button type="button" id="welcome-start" data-t="welcomeStart"></button>
+      <button type="button" id="welcome-have" class="plain" data-t="welcomeHave"></button>
+      <div id="welcome-paste" class="card" hidden>
+        <label for="welcome-code" data-t="welcomePaste"></label>
+        <textarea id="welcome-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button type="button" id="welcome-restore" data-t="welcomeRestore"></button>
+        <p id="welcome-message" role="alert"></p>
+      </div>
+    </section>
+
+    <dialog id="name" aria-labelledby="name-title">
+      <form id="name-form">
+        <h1 id="name-title" data-t="nameTitle"></h1>
+        <label for="name-input" data-t="nameLabel"></label>
+        <input id="name-input" maxlength="10" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+        <p id="name-message" role="alert"></p>
+        <button type="submit" data-t="nameSave"></button>
+        <button type="button" id="name-later" class="plain" data-t="nameLater"></button>
+      </form>
+    </dialog>
     <dialog id="backup" aria-labelledby="backup-title">
-      <h1 id="backup-title">Backup</h1>
-      <label for="backup-code">Your pet's code. Use it to move to another device or browser.</label>
+      <h1 id="backup-title" data-t="backupTitle"></h1>
+      <label for="backup-code" data-t="backupLabel"></label>
       <textarea id="backup-code" rows="3" readonly></textarea>
-      <button type="button" id="backup-copy">Copy code</button>
-      <label for="restore-code">Paste a code to restore it here.</label>
+      <button type="button" id="backup-copy" data-t="backupCopy"></button>
+      <label for="restore-code" data-t="restoreLabel"></label>
       <textarea id="restore-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <button type="button" id="restore">Restore</button>
+      <button type="button" id="restore" data-t="restore"></button>
       <p id="backup-message" role="alert"></p>
-      <button type="button" id="backup-close" class="plain">Close</button>
+      <button type="button" id="backup-close" class="plain" data-t="close"></button>
     </dialog>
     <dialog id="share" aria-labelledby="share-title">
-      <h1 id="share-title">Share your pet</h1>
+      <h1 id="share-title" data-t="shareTitle"></h1>
       <img id="share-picture" width="1080" height="1080" alt="" />
-      <button type="button" id="share-send" hidden>Share</button>
-      <a id="share-save" class="button plain" download="my-pet.png">Save picture</a>
+      <button type="button" id="share-send" data-t="shareSend" hidden></button>
+      <a id="share-save" class="button plain" download="lemmikki.png" data-t="shareSave"></a>
       <p id="share-message" role="alert"></p>
-      <button type="button" id="share-close" class="plain">Close</button>
+      <button type="button" id="share-close" class="plain" data-t="close"></button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

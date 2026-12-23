@@ -4,6 +4,8 @@ import { CatchSession, LANES } from '../src/games/catch';
 import { JumpSession } from '../src/games/jump';
 import { leftRight } from '../src/games/left-right';
 import { MemorySession } from '../src/games/memory';
+import { RpsSession } from '../src/games/rps';
+import { StopBarSession } from '../src/games/stop-bar';
 import type { GameContext, GameSession } from '../src/games/types';
 import { Screen } from '../src/display/screen';
 import { newEgg, type Pet } from '../src/sim/pet';
@@ -23,20 +25,15 @@ function run(game: GameSession, seconds: number, bot: () => void = () => {}) {
   return game.result;
 }
 
-describe.each(GAMES)('$title', (game) => {
+describe.each(GAMES)('$id', (game) => {
   it.each([1, 2, 3])('ends by itself if left alone (seed %i)', (seed) => {
     expect(run(game.start(ctx(seed)), 120)).not.toBeNull();
-  });
-
-  it('has help that fits the screen', () => {
-    expect(game.help.length).toBeLessThanOrEqual(4);
-    for (const line of game.help) expect(line.length).toBeLessThanOrEqual(23);
   });
 });
 
 it('unlocks games as the pet grows', () => {
   const open = (stage: Pet['stage']) => GAMES.filter((g) => isUnlocked(g, stage)).length;
-  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 1, 2, 4, 4]);
+  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 3, 4, 6, 6]);
 });
 
 it('left or right takes five guesses and is won by about half of guessers', () => {
@@ -99,4 +96,39 @@ it('memory grows by one each round and ends on a mistake', () => {
   while (game.phase === 'show') game.tick(16);
   game.press(game.sequence[0] === 'A' ? 'B' : 'A');
   expect(game.result).toEqual({ score: 6, won: true });
+});
+
+it('rock paper scissors follows the real rules', () => {
+  const beats: Record<string, number> = { A: 2, B: 0, C: 1 }; // rock beats scissors, paper beats rock, scissors beat paper
+  for (const button of ['A', 'B', 'C'] as const) {
+    for (let seed = 0; seed < 30; seed++) {
+      const game = new RpsSession(ctx(seed));
+      game.press(button);
+      const { you, pet: theirs } = game.shown!;
+      expect([game.mine, game.theirs]).toEqual(theirs === you ? [0, 0] : theirs === beats[button] ? [1, 0] : [0, 1]);
+    }
+  }
+});
+
+it('rock paper scissors is won by about half of guessers', () => {
+  let wins = 0;
+  for (let seed = 0; seed < 400; seed++) {
+    const game = new RpsSession(ctx(seed));
+    if (run(game, 200, () => game.press('A'))!.won) wins++;
+  }
+  expect(wins).toBeGreaterThan(160);
+  expect(wins).toBeLessThan(240);
+});
+
+it.each([1, 2, 3])('stop the bar rewards good timing and punishes mashing (seed %i)', (seed) => {
+  const careful = new StopBarSession(ctx(seed));
+  run(careful, 60, () => {
+    const { start, width } = careful.zone;
+    if (Math.abs(careful.marker - start - width / 2) < 3) careful.press();
+  });
+  expect(careful.score).toBeGreaterThan(15);
+  expect(careful.lives).toBe(3);
+
+  const masher = new StopBarSession(ctx(seed));
+  expect(run(masher, 60, () => masher.press())).toEqual({ score: 0, won: false });
 });

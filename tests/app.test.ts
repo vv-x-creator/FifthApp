@@ -1,24 +1,28 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { App } from '../src/app/app';
-import { fromCode, loadSave, newSave, parseSave, toCode, type Save } from '../src/app/save';
+import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
 import { drawShareCard, shareText } from '../src/app/share-card';
-import { GLYPHS } from '../src/display/font';
+import { GLYPHS, hasGlyph } from '../src/display/font';
 import { Screen } from '../src/display/screen';
 import { GAMES } from '../src/games';
+import { MESSAGES, setLanguage, type Language } from '../src/i18n';
 import type { Button } from '../src/games/types';
 import type { Pet } from '../src/sim/pet';
 
 const MIN = 60_000;
+const EN = MESSAGES.en;
+afterEach(() => setLanguage('fi'));
 
-function setup(changes: Partial<Pet> = {}) {
+function setup(changes: Partial<Pet> = {}, language: Language = 'en') {
   const clock = { now: 0 };
-  const save = newSave(0);
+  const save = newSave(0, language);
+  let naming = 0;
   save.pet = { ...save.pet, stage: 'teen', ageMinutes: 3 * 1440, pace: 1, ...changes };
   let stored: Save = save;
-  const app = new App({ save, now: () => clock.now, persist: (s) => { stored = s; }, beep: () => {}, hourOf: () => 12 });
+  const app = new App({ save, now: () => clock.now, persist: (s) => { stored = s; }, beep: () => {}, hourOf: () => 12, openName: () => { naming++; } });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 16) { app.tick(16); app.draw(new Screen()); } };
-  return { app, clock, press, wait, stored: () => stored };
+  return { app, clock, press, wait, stored: () => stored, naming: () => naming };
 }
 
 it('feeds a meal through the menu and saves it', () => {
@@ -73,8 +77,8 @@ it('remembers forms and past pets in the album', () => {
 
 it('changes sound and shell from the menu', () => {
   const { app, press, stored } = setup();
-  press('AAAAAAAABAAB');
-  expect(app.describe()).toBe('MORE menu: SOUND OFF');
+  press('AAAAAAAABAAABB');
+  expect(app.describe()).toBe('SETTINGS menu: SOUND OFF');
   press('AB');
   expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
 });
@@ -87,8 +91,8 @@ it('round-trips a backup code and rejects broken ones', () => {
 });
 
 it('still loads saves from the first version', () => {
-  const { shell: _s, forms: _f, past: _p, pet, ...rest } = newSave(5);
-  const { snacks: _n, wins: _w, discipline: _d, tantrum: _t, teenForm: _tf, pace: _pa, ...oldPet } = pet;
+  const { shell: _s, forms: _f, past: _p, language: _l, pet, ...rest } = newSave(5);
+  const { name: _na, snacks: _n, wins: _w, discipline: _d, tantrum: _t, teenForm: _tf, pace: _pa, ...oldPet } = pet;
   expect(parseSave(JSON.stringify({ ...rest, pet: { ...oldPet, hunger: 33 } }))?.pet).toMatchObject({ hunger: 33, wins: 0, pace: 1 });
 });
 
@@ -148,7 +152,7 @@ it('explains a refusal', () => {
   expect(app.describe()).toBe('NOT HUNGRY');
 });
 
-it.each(GAMES.map((g, i) => [g.title, i] as const))('plays %s from menu to result and back', (title, index) => {
+it.each(GAMES.map((g, i) => [EN.games[g.id].title, i] as const))('plays %s from menu to result and back', (title, index) => {
   const { app, press, wait } = setup({ happy: 20, energy: 50, hunger: 50 });
   press('AAB' + 'A'.repeat(index) + 'B');
   expect(app.describe()).toContain(title);
@@ -164,7 +168,7 @@ it.each(GAMES.map((g, i) => [g.title, i] as const))('plays %s from menu to resul
 
 it('keeps locked games locked', () => {
   const { app, press } = setup({ stage: 'baby', ageMinutes: 1 });
-  press('AABAB');
+  press('AABAAAB');
   expect(app.describe()).toBe('WHEN OLDER');
 });
 
@@ -193,11 +197,103 @@ it('survives damaged saves and keeps a copy', () => {
   for (const text of bad) expect(parseSave(text)).toBeNull();
   const store = new Map([['k', '{']]);
   const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-  expect(loadSave(fake, 'k', 0).pet.stage).toBe('egg');
+  expect(readSave(fake, 'none')).toBeNull();
+  expect(readSave(fake, 'k')).toBeNull();
   expect(store.get('k-damaged')).toBe('{');
 });
 
-it('has well-formed glyphs for every help text', () => {
+it('has well-formed glyphs', () => {
   for (const glyph of Object.values(GLYPHS)) expect(glyph).toMatch(/^[0-7]{5}$/);
-  for (const game of GAMES) for (const c of (game.title + game.help.join('')).replaceAll(' ', '')) expect(GLYPHS[c], c).toBeDefined();
+  expect(hasGlyph('Ä')).toBe(true);
+});
+
+it('loads a pet exactly as the version before names and languages saved it', () => {
+  const pet = {
+    stage: 'teen', teenForm: 'wild', form: null, lastTick: 1766480000000, eggMinutes: 5, ageMinutes: 3000, pace: 1.04,
+    hunger: 41.5, happy: 70, energy: 55, hygiene: 80, health: 100, poops: 1, poopIn: 33, sick: false, sleep: 'awake',
+    awakeUntil: 0, careTotal: 90000, careMinutes: 1200, snacks: 3, wins: 7, discipline: 40, tantrum: 0, causeOfDeath: null, seed: 1234,
+  };
+  const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
+  const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
+  const expected = { ...old, language: 'fi', pet: { ...pet, name: '' }, past: [{ ...past[0], name: '' }] };
+  expect(parseSave(JSON.stringify(old))).toEqual(expected);
+  expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
+});
+
+it('cleans names down to what the screen can show, and backs them up', () => {
+  expect(['  möykky ', 'Åke-Ålanti2', 'Zoé  Š', '🐣🐣', 'pitkänimiotus'].map(cleanName)).toEqual(['MÖYKKY', 'ÅKE-ÅLANTI', 'ZOE S', '', 'PITKÄNIMIO']);
+  const save = newSave(5);
+  save.pet = { ...save.pet, name: 'ÅÄÖ' };
+  expect(fromCode(toCode(save))).toEqual(save);
+});
+
+it('asks for a name right after hatching, once', () => {
+  const { app, clock, wait, naming } = setup({ stage: 'egg', ageMinutes: 0 });
+  clock.now = 6 * MIN;
+  wait(2000);
+  expect(naming()).toBe(0);
+  wait(3000);
+  expect(naming()).toBe(1);
+  app.setPet({ ...app.pet, name: 'ÖTÖKKÄ' });
+  clock.now = 150 * MIN;
+  wait(5000);
+  expect(naming()).toBe(1);
+  expect(app.pet).toMatchObject({ stage: 'child', name: 'ÖTÖKKÄ' });
+});
+
+it('shows the name in stats, the album and shared text', () => {
+  const { app, clock, press, wait, naming } = setup({ name: 'MÖYKKY', ageMinutes: 3 * 1440 });
+  expect(app.describe()).toBe('Your teen MÖYKKY is fine.');
+  press('AAAAAAAABAB');
+  expect(naming()).toBe(1);
+  expect(shareText(app.save)).toContain('My pixel pet Möykky is 3 days old!');
+  drawShareCard(new Screen(), app.save);
+  clock.now = 7 * 1440 * MIN;
+  wait(16);
+  press('B');
+  expect(app.pet.name).toBe('');
+  press('AAAAAAAABB' + 'A'.repeat(9));
+  expect(app.describe()).toContain('MÖYKKY, NO.1:');
+});
+
+it('speaks Finnish unless told otherwise, and switches from the settings', () => {
+  expect(newSave(0).language).toBe('fi');
+  const { app, press, stored } = setup({}, 'fi');
+  expect(app.describe()).toBe('Lemmikkisi (teini): kaikki hyvin.');
+  press('AAAAAAAABAAABAA');
+  expect(app.describe()).toBe('Valikko ASETUKSET: KIELI SUOMI');
+  press('B');
+  expect(app.describe()).toBe('SETTINGS menu: LANGUAGE ENGLISH');
+  expect(stored().language).toBe('en');
+  press('CCC');
+  expect(app.describe()).toContain('Your teen is fine.');
+  // A backup brings the pet, not the other phone's language.
+  app.restore(newSave(0));
+  expect(app.save.language).toBe('en');
+});
+
+it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (language) => {
+  const { ui: _u, say: _s, shareText: _t, menu: _m, stages, games, stats, forms, refusals, notices, away, list, shells, ...m } = MESSAGES[language];
+  const fits = (text: string, max: number) => {
+    expect(text.length, text).toBeLessThanOrEqual(max);
+    for (const c of text.toUpperCase().replaceAll(' ', '')) expect(hasGlyph(c), `${c} in ${text}`).toBe(true);
+  };
+  for (const { title, help } of Object.values(games)) {
+    fits(title, 14); // leaves room for the best score in the menu
+    expect(help.length).toBeLessThanOrEqual(4);
+    help.forEach((line) => fits(line, 23));
+  }
+  for (const { name, hint } of Object.values(forms)) { fits(name, 11); fits(hint, 23); }
+  for (const text of [...Object.values(refusals), ...Object.values(notices)]) fits(text, 21);
+  for (const text of [...Object.values(m.keys), ...Object.values(m.play), ...Object.values(list), ...Object.values(shells)]) fits(text, 23);
+  for (const name of Object.values(shells)) fits(`${list.shell} ${name}`, 18);
+  for (const text of [away.title, m.dead.age, m.dead.neglect, m.dead.newEgg, m.dead.line(10, 99), m.result.best, m.result.score(999), m.card.hatching]) fits(text, 23);
+  for (const text of [m.result.win, m.result.lose]) fits(text, 11); // double size
+  for (const text of [away.slept(24), away.sick, away.hungry, away.missed, away.fine, away.poops(4)]) fits(text, 14);
+  for (const text of [m.album.end(10, 'age'), m.album.end(10, 'neglect'), m.album.past(999), m.album.named('ÄÄÄÄÄÄÄÄÄÄ', 999)]) fits(text, 23);
+  for (const text of Object.values(stats.bars)) fits(text, 7);
+  for (const text of Object.values(stats.rows)) fits(text, 9);
+  for (const text of [stats.grown, stats.notSoon, stats.inAWhile, stats.soon, stats.anyMoment, m.days(10), ...Object.values(stages)]) fits(text, 12);
+  for (const stage of ['baby', 'child'] as const) fits(`${stages[stage]}, ${m.card.today}`, 23);
+  for (const { name } of Object.values(forms)) fits(`${name}, ${m.card.old(10)}`, 23);
 });

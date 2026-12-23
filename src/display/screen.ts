@@ -1,4 +1,4 @@
-import { GLYPHS } from './font';
+import { ACCENTED, GLYPHS } from './font';
 
 export const WIDTH = 96;
 export const HEIGHT = 96;
@@ -48,10 +48,11 @@ export class Screen {
 
   text(text: string, x: number, y: number, scale = 1): void {
     [...text.toUpperCase()].forEach((char, n) => {
-      const glyph = GLYPHS[char];
+      const [base, mark] = ACCENTED[char] ?? [char, 0];
+      const glyph = GLYPHS[base];
       if (!glyph) return;
-      for (let row = 0; row < 5; row++) {
-        const bits = Number(glyph[row]);
+      for (let row = -2; row < 5; row++) {
+        const bits = row === -2 ? mark : Number(glyph[row] ?? 0);
         for (let col = 0; col < 3; col++) {
           if (bits & (4 >> col)) this.rect(x + (n * 4 + col) * scale, y + row * scale, scale, scale);
         }
