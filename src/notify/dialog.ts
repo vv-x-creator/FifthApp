@@ -9,11 +9,19 @@ export function setUpNotify(app: App, notifier: Notifier) {
   const message = find('notify-message');
   const on = find<HTMLButtonElement>('notify-on');
   const off = find<HTMLButtonElement>('notify-off');
+  const close = find('notify-close');
+
+  /** What the button for leaving says, now and after a change of language. */
+  function label(word: 'close' | 'later'): void {
+    close.dataset.t = word;
+    close.textContent = t().ui[word];
+  }
 
   function show(): void {
     on.hidden = notifier.on || notifier.obstacle !== null;
     off.hidden = !notifier.on;
     on.disabled = off.disabled = false;
+    label('close');
     message.textContent = notifier.obstacle ? t().notifyTrouble[notifier.obstacle] : notifier.on ? t().ui.notifyIsOn : '';
   }
 
@@ -32,13 +40,19 @@ export function setUpNotify(app: App, notifier: Notifier) {
     show();
     message.textContent = t().ui.notifyIsOff;
   });
-  find('notify-close').addEventListener('click', () => dialog.close());
+  close.addEventListener('click', () => dialog.close());
 
+  function open(): void {
+    show();
+    if (!dialog.open) dialog.showModal();
+  }
   return {
-    open() {
+    open,
+    /** Opens it unasked, once per phone. */
+    offer() {
       notifier.offered();
-      show();
-      if (!dialog.open) dialog.showModal();
+      open();
+      label('later');
     },
   };
 }

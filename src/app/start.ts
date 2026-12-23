@@ -18,7 +18,7 @@ addEventListener('beforeinstallprompt', (event) => {
 });
 
 /** Opened from the home screen rather than in a browser tab. */
-const isInstalled = () =>
+export const isInstalled = () =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
 function platform(): 'ios' | 'android' | 'desktop' {

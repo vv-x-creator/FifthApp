@@ -222,7 +222,7 @@ const EN = {
     nameTitle: 'Name your pet',
     nameLabel: 'Up to 10 letters.',
     nameSave: 'Save name',
-    nameLater: 'Later',
+    later: 'Later',
     nameBad: 'Write at least one letter or number.',
 
     installTitle: 'Put the game on your home screen',
@@ -474,7 +474,7 @@ const FI: Messages = {
     nameTitle: 'Anna lemmikille nimi',
     nameLabel: 'Enintään 10 merkkiä.',
     nameSave: 'Tallenna nimi',
-    nameLater: 'Myöhemmin',
+    later: 'Myöhemmin',
     nameBad: 'Kirjoita ainakin yksi kirjain tai numero.',
 
     installTitle: 'Lisää peli puhelimen kotinäytölle',
