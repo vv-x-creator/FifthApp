@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>FifthApp</title>
+    <meta name="description" content="A pocket pixel pet to hatch, feed and play with." />
+    <meta name="theme-color" content="#f3d9c9" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+  </head>
+  <body>
+    <main class="shell">
+      <div class="bezel"><canvas id="screen" aria-hidden="true"></canvas></div>
+      <div class="buttons">
+        <button type="button" data-button="A" aria-label="A: next">A</button>
+        <button type="button" data-button="B" aria-label="B: confirm">B</button>
+        <button type="button" data-button="C" aria-label="C: back">C</button>
+      </div>
+      <p id="status" class="visually-hidden" role="status"></p>
+    </main>
+    <dialog id="backup" aria-labelledby="backup-title">
+      <h1 id="backup-title">Backup</h1>
+      <label for="backup-code">Your pet's code. Use it to move to another device or browser.</label>
+      <textarea id="backup-code" rows="3" readonly></textarea>
+      <button type="button" id="backup-copy">Copy code</button>
+      <label for="restore-code">Paste a code to restore it here.</label>
+      <textarea id="restore-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button type="button" id="restore">Restore</button>
+      <p id="backup-message" role="alert"></p>
+      <button type="button" id="backup-close" class="plain">Close</button>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

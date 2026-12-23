@@ -1,0 +1,16 @@
+{
+  "name": "FifthApp",
+  "short_name": "FifthApp",
+  "description": "A pocket pixel pet to hatch, feed and play with.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3d9c9",
+  "theme_color": "#f3d9c9",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

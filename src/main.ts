@@ -1,0 +1,122 @@
+import './style.css';
+import { App } from './app/app';
+import { setUpBackup } from './app/backup';
+import { loadSave, parseSave, writeSave } from './app/save';
+import { Beeper } from './app/sound';
+import { HEIGHT, Screen, WIDTH } from './display/screen';
+import type { Button } from './games/types';
+
+const PIXEL = 5; // canvas pixels per game pixel, including a hairline gap for the LCD look
+const KEYS: Record<string, Button> = {
+  ArrowLeft: 'A', a: 'A', 1: 'A',
+  ArrowDown: 'B', Enter: 'B', ' ': 'B', b: 'B', 2: 'B',
+  ArrowRight: 'C', Escape: 'C', c: 'C', 3: 'C',
+};
+
+// ?speed=60 runs a separate test pet at 60 times normal speed (a minute per second).
+const requested = Number(new URLSearchParams(location.search).get('speed'));
+const speed = requested > 1 ? Math.min(requested, 3600) : 1;
+const saveKey = speed > 1 ? 'pet-save-fast' : 'pet-save';
+
+const save = loadSave(localStorageOrNothing(), saveKey, Date.now());
+const startedAt = Date.now();
+// A fast pet's clock runs ahead of real time, so it resumes from where it stopped.
+const base = speed > 1 ? save.pet.lastTick : startedAt;
+const now = () => base + (Date.now() - startedAt) * speed;
+
+const beeper = new Beeper();
+const app = new App({
+  save,
+  now,
+  persist: (s) => writeSave(localStorageOrNothing(), saveKey, s),
+  beep: beeper.play,
+  openBackup: () => backup.open(),
+});
+const backup = setUpBackup(app);
+
+const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
+const status = document.querySelector<HTMLElement>('#status')!;
+canvas.width = WIDTH * PIXEL;
+canvas.height = HEIGHT * PIXEL;
+const g = canvas.getContext('2d')!;
+const screen = new Screen();
+
+function paint(): void {
+  app.draw(screen);
+  g.fillStyle = '#a9b98a';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#1d2416';
+  screen.pixels.forEach((on, i) => {
+    if (on) g.fillRect((i % WIDTH) * PIXEL, Math.floor(i / WIDTH) * PIXEL, PIXEL - 0.5, PIXEL - 0.5);
+  });
+  const { shell } = app.save;
+  if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
+  const text = app.describe();
+  if (status.textContent !== text) status.textContent = text;
+}
+
+let last = performance.now();
+function frame(time: number): void {
+  // Long gaps (a hidden tab) must not fast-forward a minigame; the pet catches up by clock.
+  app.tick(Math.min(50, Math.max(0, time - last)));
+  last = time;
+  paint();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let askedToPersist = false;
+function press(button: Button): void {
+  beeper.unlock();
+  if (!askedToPersist) {
+    askedToPersist = true;
+    // Asks the browser not to clear the pet when space runs low.
+    void navigator.storage?.persist?.().catch(() => {});
+  }
+  app.press(button);
+}
+
+for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-button]')) {
+  const button = element.dataset.button as Button;
+  element.addEventListener('pointerdown', (event) => {
+    if (event.button === 0) press(button);
+  });
+  // Clicks without a pointer come from assistive technology.
+  element.addEventListener('click', (event) => {
+    if (event.detail === 0) press(button);
+  });
+}
+
+addEventListener('keydown', (event) => {
+  if (backup.isOpen()) return;
+  const button = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+  if (!button || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  document.querySelector(`[data-button="${button}"]`)?.classList.add('down');
+  press(button);
+});
+addEventListener('keyup', () => {
+  document.querySelectorAll('.down').forEach((element) => element.classList.remove('down'));
+});
+
+// Two open tabs share one pet: whoever acted last wins, and the other tab follows.
+addEventListener('storage', (event) => {
+  if (event.key !== saveKey || app.scene.busy) return;
+  const other = parseSave(event.newValue);
+  if (other && JSON.stringify(other) !== JSON.stringify(app.save)) app.adopt(other);
+});
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    // Offline support is optional.
+  });
+}
+
+/** Reading window.localStorage itself can throw when storage is blocked. */
+function localStorageOrNothing() {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}

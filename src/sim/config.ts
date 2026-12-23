@@ -1,0 +1,57 @@
+/** All balance numbers live here. Rates are points per waking hour on a 0-100 scale. */
+export const MINUTE = 60_000;
+export const HOUR = 60;
+export const DAY = 24 * HOUR;
+
+/** Pet age in minutes (counted from hatching) at which each stage begins. */
+export const EGG_MINUTES = 5;
+export const CHILD_AT = 2 * HOUR;
+export const TEEN_AT = 2 * DAY;
+export const ADULT_AT = 4 * DAY;
+
+/** Life lasts 7 days, plus up to 3 more for good care. */
+export const LIFESPAN_MIN = 7 * DAY;
+export const LIFESPAN_BONUS = 3 * DAY;
+
+/** Local hours during which the pet sleeps and its needs pause. */
+export const NIGHT_START = 22;
+export const NIGHT_END = 8;
+/** How long a pet stays up after being woken at night, or after hatching at night. */
+export const STAY_UP_MINUTES = 30;
+
+export const DECAY = {
+  baby: { hunger: 20, happy: 15, energy: 8 },
+  child: { hunger: 12, happy: 10, energy: 6 },
+  teen: { hunger: 10, happy: 8, energy: 6 },
+  adult: { hunger: 8, happy: 7, energy: 5 },
+} as const;
+export const HYGIENE_DECAY = 3;
+export const HYGIENE_DECAY_PER_POOP = 6;
+export const NAP_DECAY_FACTOR = 0.5;
+export const NAP_ENERGY = 35;
+export const NIGHT_ENERGY = 15;
+
+export const MAX_POOPS = 4;
+export const POOP_MINUTES_MIN = 150;
+export const POOP_MINUTES_SPREAD = 150;
+
+/** Health lost per waking hour for each problem, and regained when there are none. */
+export const HARM = { starving: 2, sick: 2, filthy: 0.75, miserable: 0.75 };
+export const HEALTH_RECOVERY = 5;
+
+/** Chance per waking hour of falling sick. */
+export const SICK_BASE = 0.004;
+export const SICK_DIRTY = 0.06;
+export const SICK_STARVING = 0.03;
+
+/** Average care (0-100) needed for each adult form. */
+export const GOOD_CARE = 65;
+export const OK_CARE = 40;
+/** Minigame wins and snacks before adulthood that lead to the two special forms. */
+export const SPORTY_WINS = 15;
+export const ROUND_SNACKS = 15;
+
+export const PLAY_ENERGY = 10;
+export const PLAY_HUNGER = 6;
+export const WIN_HAPPY = 22;
+export const LOSE_HAPPY = 8;
