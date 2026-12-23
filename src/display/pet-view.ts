@@ -1,5 +1,5 @@
 import type { Pet } from '../sim/pet';
-import { BODIES, EGG, GRAVE, type Body } from './sprites';
+import { BODIES, EGG, GRAVE, HATS, type Body } from './sprites';
 import { HEIGHT, Screen, WIDTH, type Sprite } from './screen';
 
 export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
@@ -40,11 +40,49 @@ export function drawPet(s: Screen, pet: Pet, x: number, floor: number, pose: Pet
   const sick = mood === 'sick';
   const turn = sick ? 0 : look * (narrow ? 1 : 2);
   const gap = body.gap + (sick && narrow ? 1 : 0);
-  drawFace(body.eyeX + turn, body.eyeY, gap, mood, (fx, fy, w = 1, h = 1) =>
-    s.rect(left + fx * scale, top + fy * scale, w * scale, h * scale));
+  const dot: Dot = (fx, fy, w = 1, h = 1, on = true) => s.rect(left + fx * scale, top + fy * scale, w * scale, h * scale, on);
+  drawFace(body.eyeX + turn, body.eyeY, gap, mood, dot);
+  for (const item of pet.worn) {
+    if (item === 'shades') drawShades(body.eyeX + turn, body.eyeY, gap, dot);
+    else if (item === 'scarf') drawScarf(body, dot);
+    else {
+      const hat: Sprite = HATS[item];
+      s.sprite(hat, left + ((sprite[0]!.length - hat[0]!.length) / 2) * scale, top + (body.hatY + 1 - hat.length) * scale, scale);
+    }
+  }
 }
 
-type Dot = (x: number, y: number, w?: number, h?: number) => void;
+/** How many rows a hat adds above the pet's own. */
+export function hatRows(pet: Pet): number {
+  const body = bodyOf(pet);
+  const hats = pet.worn.filter((item) => item in HATS) as (keyof typeof HATS)[];
+  return body ? Math.max(0, ...hats.map((item) => HATS[item].length - 1 - body.hatY)) : 0;
+}
+
+function drawShades(x: number, y: number, gap: number, dot: Dot): void {
+  const lens = gap < 5 ? 2 : 3;
+  dot(x - 1, y - 1, gap + lens, 1);
+  dot(x - 1, y, lens, 2);
+  dot(x - 1 + gap, y, lens, 2);
+}
+
+function drawScarf({ sprite, eyeY }: Body, dot: Dot): void {
+  const rows = sprite.length;
+  // A baby is all head, so its scarf goes right at the bottom.
+  const small = rows < 12;
+  const y = small ? rows - 2 : Math.min(eyeY + 6, rows - 3);
+  const row = sprite[y]!;
+  const from = small ? 0 : row.search(/[#o]/);
+  const width = row.length - 2 * from;
+  const height = small ? 2 : 3;
+  // Light with dark edges and stripes, and one end blowing in the wind.
+  dot(from, y, width, height);
+  if (!small) for (let i = 1; i < width - 1; i++) if (i % 3) dot(from + i, y + 1, 1, 1, false);
+  dot(from + width, y, 3, 2);
+  dot(from + width + 1, y + 2, 2, 1);
+}
+
+type Dot = (x: number, y: number, w?: number, h?: number, on?: boolean) => void;
 
 function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void {
   for (const eye of [x, x + gap]) {

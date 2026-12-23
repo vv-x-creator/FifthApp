@@ -129,7 +129,9 @@ it('visits a relative, plays and leaves a gift, once a day', async () => {
   b.wait(1500);
   b.press('A');
   await settle();
-  b.wait(100);
+  b.wait(1000);
+  expect(b.app.describe()).toContain('Something new to wear: SCARF'); // for the first gift
+  b.press('C');
   expect(b.app.describe()).toContain('Your adult');
 
   clock += DAY;

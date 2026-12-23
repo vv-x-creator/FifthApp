@@ -8,6 +8,7 @@ import type { Button } from '../games/types';
 import { act, advance, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
 import { awayReport } from './away';
 import { HolidayScene } from './holiday';
+import { NewOutfitScene, nextOutfit } from './wardrobe';
 import { nextGeneration, remember, type Save } from './save';
 import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
@@ -91,7 +92,7 @@ export class App {
     this.catchUp();
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
     this.scene.tick(ms);
-    this.greetVisitor();
+    this.showNews();
     if (this.grewFrom && this.scene instanceof HomeScene) this.showGrowth(this.grewFrom, () => this.home());
   }
 
@@ -136,6 +137,11 @@ export class App {
     this.update({ pet: resume(this.pet, this.now()), holiday: null });
     this.home();
     this.tellServer();
+  }
+
+  /** Relatives see what the pet looks like now. */
+  tellFamily(): void {
+    void this.family?.sync();
   }
 
   /** Relatives see who is away, and reminders stop or start again. */
@@ -222,11 +228,15 @@ export class App {
     this.home();
   }
 
-  /** Relatives who came by are shown one at a time, when nothing else is going on. */
-  private greetVisitor(): void {
-    if (!this.idle || !isAlive(this.pet)) return;
-    const next = this.family?.nextMail();
-    if (next) this.go(new MailScene(this, this.family!, next.mail, next.from));
+  /** Relatives who came by and new outfits are shown one at a time, when nothing else is going on. */
+  private showNews(): void {
+    // The beach is a fine place to put on sunglasses, but visitors wait at home.
+    const relaxing = this.scene instanceof HolidayScene && this.scene.settled && !this.notice;
+    if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
+    const next = relaxing ? null : this.family?.nextMail();
+    if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
+    const item = nextOutfit(this.save, this.now());
+    if (item) this.go(new NewOutfitScene(this, item));
   }
 
   private showGrowth(before: Pet, done: () => void): void {

@@ -25,6 +25,8 @@ export interface PetCard {
   form: AdultForm | null;
   /** True while on holiday. Older versions of the game leave it out. */
   away?: boolean;
+  /** What the pet has on; may hold things only newer versions know. */
+  worn?: string[];
 }
 
 /** `at` is when it was played, or null for a best score from before joining. */
@@ -66,7 +68,8 @@ export const isNick = (value: unknown): value is string => isName(value) && valu
 export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
-    && (value.away === undefined || typeof value.away === 'boolean');
+    && (value.away === undefined || typeof value.away === 'boolean')
+    && (value.worn === undefined || (Array.isArray(value.worn) && value.worn.length <= 5 && value.worn.every((w) => typeof w === 'string' && w.length <= 20)));
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>

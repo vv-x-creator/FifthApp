@@ -7,9 +7,10 @@ import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
 import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, isAlive, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import { HolidayHelpScene } from './holiday';
+import { WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
 import { formName } from './forms';
@@ -204,9 +205,20 @@ export function openMore(app: App, back: () => void, index = 0): void {
     { label: words.share, run: () => app.openShare() },
     { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, () => openMore(app, back, 3)); } },
     ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, () => openMore(app, back, 4)) }] : []),
+    {
+      label: t().wardrobe.title,
+      run: () => {
+        if (!isAlive(app.pet)) {
+          app.say(t().refusals['STILL AN EGG']);
+          return app.beep('refuse');
+        }
+        app.beep('confirm');
+        app.go(new WardrobeScene(app, () => openMore(app, back, app.family ? 5 : 4)));
+      },
+    },
     ...(app.onHoliday ? [] : [{
       label: t().holiday.title,
-      run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, () => openMore(app, back, app.family ? 5 : 4))); },
+      run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, () => openMore(app, back, app.family ? 6 : 5))); },
     }]),
   ], index));
 }

@@ -7,6 +7,7 @@ import { GIFT_SPRITES, HEART } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
+import { tidyOutfits } from '../outfits';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
 import { cheer, isAlive, newEgg, type Pet } from '../sim/pet';
 import type { FamilyClient } from './client';
@@ -19,7 +20,7 @@ const WALK_MS = 1300;
 const PLAY_MS = 2600;
 
 /** A relative's pet, cheerful whatever its day has been like. */
-const guestPet = ({ card }: Member): Pet => ({ ...newEgg(0, 0), ...card, happy: 80 });
+const guestPet = ({ card }: Member): Pet => ({ ...newEgg(0, 0), ...card, worn: tidyOutfits(card.worn), happy: 80 });
 const petTitle = (member: Member) => member.card.name || formName(member.card);
 
 export function openFamily(app: App, family: FamilyClient, back: () => void, index = 0): void {
@@ -188,6 +189,7 @@ export class MailScene implements Scene {
     // Taken at once, so that closing the app can't deliver it twice.
     family.take(mail);
     app.setPet(cheer(app.pet, GIFT_HAPPY));
+    if (mail.kind !== 'play') app.update({ gotGift: true });
     app.beep('good');
   }
 

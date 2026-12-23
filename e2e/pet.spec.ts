@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('an egg hatches, eats, and is remembered after a reload', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-01-05T10:00:00Z') });
+  await page.clock.install({ time: new Date('2026-06-03T10:00:00Z') });
   await begin(page);
   await expect(status(page)).toContainText('egg');
 
@@ -250,20 +250,21 @@ test('keeps big moments on the pixel screen for people who want less motion', as
 });
 
 /** A phone with a grown pet, already on the home screen. */
-async function grownPet(browser: Browser, name: string) {
+async function grownPet(browser: Browser, name: string, { outfits = ['santa', 'shades'], date = '' } = {}) {
   const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, timezoneId: 'UTC' });
   const page = await context.newPage();
   page.on('pageerror', (error) => { throw error; });
   await installed(page);
-  await page.addInitScript((petName) => {
+  if (date) await page.clock.setFixedTime(new Date(date));
+  await page.addInitScript(({ petName, outfits }) => {
     if (localStorage.getItem('pet-save')) return;
     const pet = {
       name: petName, stage: 'adult', teenForm: 'tidy', form: 'good', lastTick: Date.now(), eggMinutes: 5, ageMinutes: 7000, pace: 1, hunger: 80, happy: 50,
       energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
       snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
     };
-    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [] }));
-  }, name);
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits }));
+  }, { petName: name, outfits });
   await page.goto('/');
   return page;
 }
@@ -327,6 +328,8 @@ test('turns on notifications, and shows one that arrives', async ({ browser }) =
   await devtools.send('ServiceWorker.deliverPushMessage', {
     origin: 'http://localhost:4173', registrationId: await registrationId, data: JSON.stringify({ title: 'LUNA', body: 'Minulla on nälkä!', tag: 'pet' }),
   });
+  // Asked while it's still appearing, the browser sometimes loses it.
+  await page.waitForTimeout(600);
   await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title}: ${n.body}`)))
     .toEqual(['LUNA: Minulla on nälkä!']);
 
@@ -337,7 +340,7 @@ test('turns on notifications, and shows one that arrives', async ({ browser }) =
 
 test('a pet on holiday stays there until called home', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA');
-  for (const key of 'AAAAAAAAB' + 'AAAAAB' + 'B') await button(page, key).tap();
+  for (const key of 'AAAAAAAAB' + 'AAAAAAB' + 'B') await button(page, key).tap();
   await expect(status(page)).toContainText('LUNA on lomalla rannalla');
   const before = await savedPet(page);
   await page.reload();
@@ -346,4 +349,13 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
   for (const key of 'BB') await button(page, key).tap();
   await expect(status(page)).toHaveText('KOTONA TAAS!');
   await expect(status(page)).toContainText('LUNA (aikuinen)');
+});
+
+test('unwraps the Santa hat at Christmas and wears it from then on', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { outfits: [], date: '2026-12-24T12:00:00Z' });
+  await expect(status(page)).toContainText('Uutta päälle pantavaa: TONTTULAKKI');
+  await page.waitForTimeout(800);
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('LUNA (aikuinen)');
+  expect((await savedPet(page)).worn).toEqual(['santa']);
 });

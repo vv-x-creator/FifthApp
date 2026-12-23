@@ -1,4 +1,5 @@
 import * as C from './config';
+import type { Outfit } from '../outfits';
 import { nextRandom } from './rng';
 
 export type Stage = 'egg' | 'baby' | 'child' | 'teen' | 'adult' | 'dead';
@@ -43,6 +44,8 @@ export interface Pet {
   /** Minutes left of a tantrum: calling for attention with nothing wrong. */
   tantrum: number;
   causeOfDeath: 'age' | 'neglect' | null;
+  /** What it has on. Only for looks. */
+  worn: Outfit[];
   seed: number;
 }
 
@@ -58,7 +61,7 @@ export function newEgg(now: number, seed: number): Pet {
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, worn: [], seed: seed | 0,
   };
 }
 

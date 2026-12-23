@@ -17,7 +17,8 @@ afterEach(() => setLanguage('fi'));
 
 function setup(changes: Partial<Pet> = {}, language: Language = 'en') {
   const clock = { now: 0 };
-  const save = newSave(0, language);
+  // The clock starts at the turn of the year, when there would be a Santa hat to open.
+  const save: Save = { ...newSave(0, language), outfits: ['santa'] };
   let naming = 0;
   save.pet = { ...save.pet, stage: 'teen', ageMinutes: 3 * 1440, pace: 1, ...changes };
   let stored: Save = save;
@@ -221,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, pet: { ...pet, name: '' }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -297,6 +298,9 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   const { gifts, mail, sent, tomorrow, alone, offline, ...family } = m.family;
   for (const text of [...Object.values(family), ...Object.values(gifts), ...Object.values(mail), m.result.first]) fits(text, 23);
   for (const text of [sent, tomorrow, alone, offline, m.holiday.home, m.holiday.away]) fits(text, 21);
+  const { keys: wardrobeKeys, names, how, title, ...wardrobe } = m.wardrobe;
+  for (const text of [...Object.values(wardrobe), ...Object.values(wardrobeKeys), ...Object.values(how), title]) fits(text, 23);
+  for (const text of Object.values(names)) fits(`${text} 6/6`, 23);
   for (const text of [m.holiday.title, m.holiday.leaving, ...m.holiday.help, ...Object.values(m.holiday.keys)]) fits(text, 23);
   for (const id of ['left-right', 'rps'] as const) fits(`${games[id].title} ${m.play.streak}`, 23);
   for (const text of [m.result.win, m.result.lose]) fits(text, 11); // double size
