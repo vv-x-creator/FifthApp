@@ -1,5 +1,6 @@
 import { setLanguage, t } from '../i18n';
 import type { FamilyClient } from '../family/client';
+import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId } from '../family/protocol';
 import { MailScene } from '../family/scenes';
 import type { Screen } from '../display/screen';
@@ -20,6 +21,8 @@ export interface AppDeps {
   bigMoments?: () => boolean;
   /** Opens the window for joining or inviting family. */
   openFamily?: () => void;
+  /** Opens the window for turning notifications on or off. */
+  openNotify?: () => void;
   /** Opens the backup window, which needs real text fields. */
   openBackup?: () => void;
   /** Opens the window for naming the pet. */
@@ -34,6 +37,8 @@ export class App {
   scene: Scene;
   /** Set where there is a family server to talk to. */
   family: FamilyClient | null = null;
+  /** Set where there is a server to send notifications. */
+  notifier: Notifier | null = null;
   private notice: { text: string; ms: number } | null = null;
   private wasCalling = false;
   /** The pet as it was before growing up during a game, until that has been shown. */
@@ -106,6 +111,11 @@ export class App {
     this.scene = scene;
   }
 
+  /** On the home screen with nothing going on, so a window may open without interrupting. */
+  get idle(): boolean {
+    return this.scene instanceof HomeScene && !this.scene.choosing && !this.notice && !this.grewFrom;
+  }
+
   home(): void {
     this.go(new HomeScene(this));
   }
@@ -133,6 +143,10 @@ export class App {
 
   openFamily(): void {
     this.deps.openFamily?.();
+  }
+
+  openNotify(): void {
+    this.deps.openNotify?.();
   }
 
   openBackup(): void {
@@ -186,7 +200,7 @@ export class App {
 
   /** Relatives who came by are shown one at a time, when nothing else is going on. */
   private greetVisitor(): void {
-    if (!(this.scene instanceof HomeScene) || this.scene.choosing || this.grewFrom || this.notice || !isAlive(this.pet)) return;
+    if (!this.idle || !isAlive(this.pet)) return;
     const next = this.family?.nextMail();
     if (next) this.go(new MailScene(this, this.family!, next.mail, next.from));
   }

@@ -62,13 +62,18 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, visits, and each pet's name and looks, until the player leaves the family. Nothing a relative does
+It keeps nicknames, scores, visits, and each pet's name and looks, until the player leaves the family. For phones with notifications on it
+also keeps the browser's push address and the times of coming reminders, until they're turned off. Nothing a relative does
 can harm a pet or change what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 
 `.github/workflows/server.yml` publishes it when `server` changes on `main`. It needs two repository secrets,
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit), and does nothing without them.
 Then put the server's address in `.env.production` as `VITE_FAMILY_URL`. Phones update at their own pace, so the server must
 keep understanding older versions of the game, and `schema.sql` may only be added to.
+
+Notifications: the phone works out when the pet will need something (`src/notify/forecast.ts`) and sends those times to the
+server, which sends them as they come due (`server/notify.ts`, once a minute). The server makes its own signing keys on first
+use and keeps them in the database. Run locally, it only prints what it would send.
 
 ## Test
 

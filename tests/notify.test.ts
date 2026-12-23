@@ -1,0 +1,315 @@
+import { webcrypto } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { deliver } from '../server/notify';
+import { authorization, encrypt, fromBase64Url, newServerKeys, toBase64Url } from '../server/push';
+import { memoryDatabase } from '../server/sqlite';
+import { handle, type Env } from '../server/worker';
+import { App } from '../src/app/app';
+import { newSave } from '../src/app/save';
+import { FamilyClient } from '../src/family/client';
+import { MESSAGES } from '../src/i18n';
+import { Notifier, type PushBrowser } from '../src/notify/client';
+import { forecast } from '../src/notify/forecast';
+import { afterNight, isPushAddress } from '../src/notify/protocol';
+import { advance, newEgg, type Pet } from '../src/sim/pet';
+
+const HOUR = 3_600_000;
+const NOON = new Date(2026, 5, 3, 12).getTime();
+const offset = new Date(NOON).getTimezoneOffset();
+const grown = (changes: Partial<Pet> = {}): Pet =>
+  ({ ...newEgg(NOON, 5), name: 'LUNA', stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, hunger: 90, happy: 90, energy: 90, ...changes });
+
+describe('push standards', () => {
+  it('encrypts exactly like the example in RFC 8291', async () => {
+    const pub = fromBase64Url('BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8');
+    const xy = { x: toBase64Url(pub.slice(1, 33)), y: toBase64Url(pub.slice(33)) };
+    const curve = { name: 'ECDH', namedCurve: 'P-256' };
+    const jwk = { kty: 'EC', crv: 'P-256', ...xy };
+    const pair = {
+      publicKey: await crypto.subtle.importKey('jwk', jwk, curve, true, []),
+      privateKey: await crypto.subtle.importKey('jwk', { ...jwk, d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw' }, curve, true, ['deriveBits']),
+    };
+    const sealed = await encrypt('When I grow up, I want to be a watermelon', {
+      p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+    }, pair, fromBase64Url('DGv6ra1nlYgDCS1FRnbzlw'));
+    expect(toBase64Url(sealed)).toBe('DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN');
+  });
+
+  it('signs in a way the push service can check', async () => {
+    const keys = await newServerKeys();
+    const [, token, k] = /^vapid t=(\S+), k=(\S+)$/.exec(await authorization('https://fcm.googleapis.com/fcm/send/x', keys, 'https://a.test/', NOON))!;
+    const [head, claims, signature] = token!.split('.') as [string, string, string];
+    const key = await webcrypto.subtle.importKey('raw', fromBase64Url(k!), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    expect(await webcrypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromBase64Url(signature), new TextEncoder().encode(`${head}.${claims}`))).toBe(true);
+    expect(JSON.parse(atob(claims))).toEqual({ aud: 'https://fcm.googleapis.com', exp: NOON / 1000 + 12 * 3600, sub: 'https://a.test/' });
+  });
+
+  it('only accepts addresses of real push services', () => {
+    const keys = { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) };
+    const ok = (endpoint: string) => isPushAddress({ endpoint, ...keys });
+    expect(['https://fcm.googleapis.com/fcm/send/abc', 'https://web.push.apple.com/Q', 'https://updates.push.services.mozilla.com/w', 'https://db5p.notify.windows.com/w'].map(ok)).toEqual([true, true, true, true]);
+    expect(['http://fcm.googleapis.com/x', 'https://evil.test/', 'https://fcm.googleapis.com.evil.test/', 'https://evilpush.apple.com/', 'https://fcm.googleapis.com:8080/', 'nonsense'].map(ok)).toEqual(Array(6).fill(false));
+    expect(isPushAddress({ endpoint: 'https://web.push.apple.com/Q', p256dh: 'x', auth: 'y' })).toBe(false);
+    expect(isPushAddress(null)).toBe(false);
+  });
+});
+
+describe('forecast', () => {
+  it('foresees exactly what the game will show', () => {
+    for (let seed = 0; seed < 25; seed++) {
+      const pet = grown({ seed });
+      const plan = forecast(pet, offset);
+      const hungry = plan.find((r) => r.kind === 'hungry')!;
+      expect(advance(pet, hungry.at - 60_000).hunger).toBeGreaterThanOrEqual(25);
+      expect(advance(pet, hungry.at).hunger).toBeLessThan(25);
+      const sick = plan.find((r) => r.kind === 'sick');
+      if (sick) expect(advance(pet, sick.at).sick).toBe(true);
+    }
+  });
+
+  it('mentions each need once, never at night, and stops at the end', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const plan = forecast(grown({ seed }), offset);
+      const kinds = plan.map((r) => r.kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+      expect(kinds).toContain('danger');
+      expect(kinds.length).toBeLessThanOrEqual(5);
+      for (const { at } of plan) expect(new Date(at).getHours()).toSatisfy((h: number) => h >= 8 && h < 22);
+    }
+  });
+
+  it('leaves out what the player already saw', () => {
+    expect(forecast(grown({ hunger: 10, sick: true }), offset).map((r) => r.kind)).not.toEqual(expect.arrayContaining(['hungry']));
+    expect(forecast({ ...grown(), stage: 'dead' }, offset)).toEqual([]);
+  });
+
+  it('announces hatching and growing', () => {
+    const kinds = forecast(newEgg(NOON, 3), offset);
+    expect(kinds[0]).toEqual({ kind: 'hatched', at: NOON + 5 * 60_000 });
+    expect(kinds.filter((r) => r.kind === 'grown').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('moves the night to the morning, in the phone\'s own time', () => {
+    const helsinki = -180;
+    const at = (h: number, m = 0) => Date.UTC(2026, 5, 3, h, m) + helsinki * 60_000;
+    expect(afterNight(at(21, 59), helsinki)).toBe(at(21, 59));
+    expect(afterNight(at(22), helsinki)).toBe(at(32));
+    expect(afterNight(at(3, 20), helsinki)).toBe(at(8));
+    expect(afterNight(at(8), helsinki)).toBe(at(8));
+  });
+});
+
+describe('from phone to phone', () => {
+  let env: Env;
+  let clock: number;
+  let answer: number;
+  let shown: { phone: string; title: string; body: string; tag: string }[];
+  const readers = new Map<string, (sealed: Uint8Array) => Promise<string>>();
+  beforeEach(() => {
+    clock = NOON;
+    answer = 201;
+    shown = [];
+    readers.clear();
+    env = {
+      DB: memoryDatabase(),
+      send: (async (to: string, options: RequestInit) => {
+        if (answer === 0) throw new TypeError('unreachable');
+        if (answer < 300) shown.push({ phone: to.split('/').pop()!, ...JSON.parse(await readers.get(to)!(options.body as Uint8Array)) });
+        return new Response(null, { status: answer });
+      }) as typeof fetch,
+    };
+  });
+
+  /** A browser with real keys, that reads messages as RFC 8291 says. Written apart from the server's code. */
+  async function browser(id: string): Promise<PushBrowser & { state: { permission: NotificationPermission; address: boolean } }> {
+    const curve = { name: 'ECDH', namedCurve: 'P-256' };
+    const pair = await webcrypto.subtle.generateKey(curve, true, ['deriveBits']) as webcrypto.CryptoKeyPair;
+    const mine = Buffer.from(await webcrypto.subtle.exportKey('raw', pair.publicKey));
+    const auth = Buffer.from(webcrypto.getRandomValues(new Uint8Array(16)));
+    const endpoint = `https://web.push.apple.com/${id}`;
+    const { hkdfSync, createDecipheriv } = await import('node:crypto');
+    readers.set(endpoint, async (sealed) => {
+      const data = Buffer.from(sealed);
+      const [salt, theirs, body] = [data.subarray(0, 16), data.subarray(21, 86), data.subarray(86)];
+      const shared = Buffer.from(await webcrypto.subtle.deriveBits({ name: 'ECDH', public: await webcrypto.subtle.importKey('raw', theirs, curve, false, []) }, pair.privateKey, 256));
+      const secret = Buffer.from(hkdfSync('sha256', shared, auth, Buffer.concat([Buffer.from('WebPush: info\0'), mine, theirs]), 32));
+      const key = Buffer.from(hkdfSync('sha256', secret, salt, 'Content-Encoding: aes128gcm\0', 16));
+      const decipher = createDecipheriv('aes-128-gcm', key, Buffer.from(hkdfSync('sha256', secret, salt, 'Content-Encoding: nonce\0', 12)));
+      decipher.setAuthTag(body.subarray(-16));
+      const plain = Buffer.concat([decipher.update(body.subarray(0, -16)), decipher.final()]);
+      expect(plain.at(-1)).toBe(2);
+      return plain.subarray(0, -1).toString();
+    });
+    const state = { permission: 'default' as NotificationPermission, address: false };
+    return {
+      state,
+      supported: true,
+      permission: () => state.permission,
+      ask: async () => (state.permission = state.permission === 'default' ? 'granted' : state.permission),
+      address: async (key) => {
+        if (key) state.address = true;
+        return state.address ? { endpoint, p256dh: mine.toString('base64url'), auth: auth.toString('base64url') } : null;
+      },
+      forget: async () => { state.address = false; },
+    };
+  }
+
+  async function phone(id: string, changes: Partial<Pet> = {}, language: 'fi' | 'en' = 'fi') {
+    const files = new Map<string, string>();
+    const store = { getItem: (k: string) => files.get(k) ?? null, setItem: (k: string, v: string) => void files.set(k, v) };
+    const net = { up: true, posts: 0 };
+    const send = (async (url: string, options: RequestInit) => {
+      if (!net.up) throw new TypeError('offline');
+      net.posts++;
+      return handle(new Request(url, { method: 'POST', body: options.body, headers: options.headers }), env, clock);
+    }) as typeof fetch;
+    const app = new App({ save: { ...newSave(NOON, language), pet: grown({ name: id.toUpperCase(), ...changes }) }, now: () => clock, persist: () => {}, beep: () => {} });
+    const family = app.family = new FamilyClient(app, 'https://x.test', store, 'view', send);
+    const web = await browser(id);
+    const notifier = app.notifier = new Notifier(app, 'https://x.test', store, 'notify', web, send);
+    return { app, family, notifier, web, net, store, send };
+  }
+  /** Lets time pass, with the server's clock running every minute. */
+  async function pass(ms: number): Promise<void> {
+    for (const end = clock + ms; clock < end;) await deliver(env, clock += 60_000);
+  }
+
+  it('greets at once, then calls when the pet is hungry', async () => {
+    const luna = await phone('luna');
+    expect(await luna.notifier.turnOn()).toBeNull();
+    expect(shown).toEqual([{ phone: 'luna', title: 'LUNA', body: MESSAGES.fi.push.hello, tag: 'pet' }]);
+    const hungry = forecast(luna.app.pet, offset).find((r) => r.kind === 'hungry')!.at;
+    await pass(hungry - clock - 60_000);
+    expect(shown.map((n) => n.body)).not.toContain(MESSAGES.fi.push.hungry);
+    await pass(60_000);
+    expect(shown.at(-1)!.body).toBe(MESSAGES.fi.push.hungry);
+    await pass(3 * 24 * HOUR);
+    expect(shown.filter((n) => n.body === MESSAGES.fi.push.hungry)).toHaveLength(1);
+    expect(shown.length).toBeLessThanOrEqual(6);
+    expect(shown.map((n) => n.body)).toContain(MESSAGES.fi.push.sad);
+  });
+
+  it('changes the plan when the pet is cared for, and only then', async () => {
+    const luna = await phone('luna', { hunger: 30 });
+    await luna.notifier.turnOn();
+    const { posts } = luna.net;
+    await luna.notifier.update();
+    expect(luna.net.posts).toBe(posts);
+    luna.app.do('meal');
+    luna.app.do('meal');
+    await luna.notifier.update();
+    expect(luna.net.posts).toBe(posts + 1);
+    await pass(3 * HOUR);
+    expect(shown.map((n) => n.body)).not.toContain(MESSAGES.fi.push.hungry);
+  });
+
+  it('sends the plan later if there was no connection', async () => {
+    const luna = await phone('luna', { hunger: 30 });
+    await luna.notifier.turnOn();
+    luna.net.up = false;
+    luna.app.do('meal');
+    await luna.notifier.update();
+    luna.net.up = true;
+    const { posts } = luna.net;
+    await luna.notifier.update();
+    expect(luna.net.posts).toBe(posts + 1);
+  });
+
+  async function relatives() {
+    const [luna, pulla] = [await phone('luna'), await phone('pulla', {}, 'en')];
+    await luna.family.join('Äiti', null);
+    await pulla.family.join('Ville', luna.family.code);
+    await luna.family.sync();
+    await pulla.notifier.turnOn();
+    shown = [];
+    return { luna, pulla, visit: async (kind: 'play' | 'cake') => { luna.family.visit(luna.family.relatives[0]!, kind); await new Promise((r) => setTimeout(r, 20)); } };
+  }
+
+  it('tells about a visitor once, in the receiver\'s language', async () => {
+    const { visit, luna } = await relatives();
+    await visit('play');
+    await visit('cake');
+    await luna.family.sync();
+    await pass(5 * 60_000);
+    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI brought me a cake!', tag: 'visit-ÄITI' }]);
+  });
+
+  it('says nothing about visitors already met, or after leaving the family', async () => {
+    const { visit, pulla } = await relatives();
+    await visit('play');
+    await pulla.family.sync(); // the game is open
+    await pass(5 * 60_000);
+    expect(shown).toEqual([]);
+    await visit('cake');
+    await pulla.family.leave();
+    await pass(5 * 60_000);
+    expect(shown).toEqual([]);
+  });
+
+  it('lets a visit at night wait until morning', async () => {
+    const { visit } = await relatives();
+    clock = new Date(2026, 5, 3, 23, 30).getTime();
+    await visit('cake');
+    await pass(8.4 * HOUR);
+    expect(shown.filter((n) => n.tag !== 'pet')).toEqual([]);
+    await pass(0.2 * HOUR);
+    expect(shown.filter((n) => n.tag !== 'pet')).toHaveLength(1);
+  });
+
+  it('stops completely when turned off', async () => {
+    const luna = await phone('luna');
+    await luna.notifier.turnOn();
+    await luna.notifier.turnOff();
+    shown = [];
+    await luna.notifier.update();
+    await pass(24 * HOUR);
+    expect(shown).toEqual([]);
+    expect(luna.web.state.address).toBe(false);
+    for (const table of ['phones', 'notes']) expect((await env.DB.prepare(`SELECT * FROM ${table}`).all()).results).toEqual([]);
+  });
+
+  it('tries again when the push service is down, and gives up on removed games', async () => {
+    const luna = await phone('luna', { hunger: 25.05 });
+    await luna.notifier.turnOn();
+    shown = [];
+    answer = 0;
+    await pass(3 * 60_000);
+    answer = 503;
+    await pass(6 * 60_000);
+    expect(shown).toEqual([]);
+    answer = 201;
+    await pass(15 * 60_000);
+    expect(shown.map((n) => n.body)).toEqual([MESSAGES.fi.push.hungry]);
+    answer = 410;
+    await pass(48 * HOUR);
+    expect((await env.DB.prepare('SELECT * FROM phones').all()).results).toEqual([]);
+  });
+
+  it('explains why it can\'t be turned on', async () => {
+    const luna = await phone('luna');
+    answer = 500;
+    expect(await luna.notifier.turnOn()).toBe('offline');
+    expect(luna.notifier.on).toBe(false);
+    luna.web.state.permission = 'denied';
+    expect(await luna.notifier.turnOn()).toBe('blocked');
+    luna.web.supported = false;
+    expect(await luna.notifier.turnOn()).toBe('unsupported');
+  });
+
+  it('is suggested once per phone', async () => {
+    const luna = await phone('luna');
+    expect(luna.notifier.shouldOffer()).toBe(true);
+    luna.notifier.offered();
+    expect(luna.notifier.shouldOffer()).toBe(false);
+    expect(new Notifier(luna.app, 'https://x.test', luna.store, 'notify', luna.web, luna.send).shouldOffer()).toBe(false);
+  });
+
+  it('refuses nonsense', async () => {
+    const good = { push: { endpoint: 'https://web.push.apple.com/a', p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) }, language: 'fi', name: 'LUNA', offset: -180, plan: [] };
+    const status = async (body: unknown) => (await handle(new Request('https://x.test/phone', { method: 'POST', body: JSON.stringify(body) }), env, clock)).status;
+    expect(await status(good)).toBe(200);
+    for (const change of [{ push: null }, { push: { ...good.push, endpoint: 'https://evil.test/' } }, { language: 'sv' }, { name: 'x'.repeat(11) }, { offset: 1e6 }, { plan: 'all' }]) {
+      expect(await status({ ...good, ...change }), JSON.stringify(change)).toBe(400);
+    }
+  });
+});

@@ -2,6 +2,7 @@ import {
   isCard, isNick, isScore, isTaken, isVisit, weekOf,
   type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport,
 } from '../src/family/protocol.ts';
+import { deliver, dropVisits, forgetPhone, publicKey, savePhone, tellAboutVisits, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -14,7 +15,11 @@ export interface Database {
   /** Runs all of them, or none. */
   batch(statements: Statement[]): Promise<unknown>;
 }
-export interface Env { DB: Database }
+export interface Env {
+  DB: Database;
+  /** Stands in for sending notifications, in tests and on your own computer. */
+  send?: typeof fetch;
+}
 
 const DAY = 86_400_000;
 const MAX_MEMBERS = 30;
@@ -80,6 +85,18 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       case '/create': return json(await join(request, env.DB, body, now, true));
       case '/join': return json(await join(request, env.DB, body, now, false));
       case '/sync': return json(await sync(request, env.DB, body, now));
+      case '/key': return json(await publicKey(env.DB));
+      case '/phone': {
+        const id = await sha256(String((body.push as { endpoint?: unknown } | null)?.endpoint));
+        // A membership that has ended is no reason to stop caring for the pet.
+        const member = await whoIs(request, env.DB).then((me) => me.id, () => null);
+        const saved = await savePhone(env, body, id, member, () => limitTries(request, env.DB, now), now);
+        if (!saved) throw new Refusal('bad-request');
+        return json(saved);
+      }
+      case '/phone/off':
+        await env.DB.batch(forgetPhone(env.DB, await sha256(String(body.endpoint))));
+        return json({ ok: true });
       case '/leave': return json(await leave(request, env.DB));
       default: return json({ error: 'bad-request' }, 404);
     }
@@ -90,7 +107,10 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
   }
 }
 
-export default { fetch: (request: Request, env: Env) => handle(request, env) };
+export default {
+  fetch: (request: Request, env: Env) => handle(request, env),
+  scheduled: (_event: unknown, env: Env) => deliver(env),
+};
 
 /** A list from the request, keeping only entries that make sense. */
 const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
@@ -181,7 +201,9 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
     ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
     ...list(body.taken, isTaken).map((id) => db.prepare('UPDATE visits SET taken = 1 WHERE id = ? AND receiver = ?').bind(id, me.id)),
     db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
+    dropVisits(db, me.id),
   ]);
+  if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
   return { view: await look(db, me, now) };
 }
 
@@ -209,6 +231,9 @@ async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
 async function leave(request: Request, db: Database): Promise<{ ok: true }> {
   const me = await whoIs(request, db);
   await db.batch([
+    dropVisits(db, me.id),
+    unlinkPhones(db, me.id),
+    db.prepare('DELETE FROM notes WHERE key = ?').bind(`visit:${me.id}`),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),

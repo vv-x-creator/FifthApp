@@ -3,7 +3,7 @@ name: Deploy family server
 on:
   push:
     branches: [main]
-    paths: [server/**, src/family/protocol.ts, .github/workflows/server.yml]
+    paths: [server/**, src/family/protocol.ts, src/notify/protocol.ts, src/i18n.ts, src/sim/config.ts, .github/workflows/server.yml]
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
           node-version: 22
           cache: npm
       - if: steps.ready.outputs.yes
-        run: npm ci && npx vitest run tests/server.test.ts
+        run: npm ci && npx vitest run tests/server.test.ts tests/notify.test.ts
       - if: steps.ready.outputs.yes
         name: Find or create the database, then deploy
         working-directory: server

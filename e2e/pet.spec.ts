@@ -299,3 +299,38 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN');
   expect((await savedPet(äiti)).happy).toBe(60);
 });
+
+test('turns on notifications, and shows one that arrives', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA');
+  const context = page.context();
+  await context.grantPermissions(['notifications']);
+  // There's no push service to reach from a test, so the address is made up. The rest is real.
+  await context.addInitScript(() => {
+    const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
+    let made: object | null = null;
+    PushManager.prototype.getSubscription = async () => made as PushSubscription | null;
+    PushManager.prototype.subscribe = async () => (made = {
+      toJSON: () => ({ endpoint: 'https://web.push.apple.com/test', keys }), unsubscribe: async () => { made = null; return true; },
+    }) as unknown as PushSubscription;
+  });
+  await page.reload();
+  for (const key of 'AAAAAAAABAAAB' + 'AAAAB') await button(page, key).tap();
+  await page.getByRole('button', { name: 'Ota ilmoitukset käyttöön' }).tap();
+  await expect(page.locator('#notify-message')).toHaveText('Ilmoitukset ovat päällä. Ensimmäinen on jo matkalla.');
+  await page.getByRole('button', { name: 'Sulje' }).tap();
+
+  const devtools = await context.newCDPSession(page);
+  const registrationId = new Promise<string>((found) => {
+    devtools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => { if (registrations[0]) found(registrations[0].registrationId); });
+  });
+  await devtools.send('ServiceWorker.enable');
+  await devtools.send('ServiceWorker.deliverPushMessage', {
+    origin: 'http://localhost:4173', registrationId: await registrationId, data: JSON.stringify({ title: 'LUNA', body: 'Minulla on nälkä!', tag: 'pet' }),
+  });
+  await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title}: ${n.body}`)))
+    .toEqual(['LUNA: Minulla on nälkä!']);
+
+  await button(page, 'B').tap();
+  await page.getByRole('button', { name: 'Poista ilmoitukset käytöstä' }).tap();
+  await expect(page.locator('#notify-message')).toHaveText('Ilmoitukset ovat pois päältä.');
+});

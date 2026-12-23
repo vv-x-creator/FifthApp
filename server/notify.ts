@@ -1,0 +1,141 @@
+import { MESSAGES } from '../src/i18n.ts';
+import type { VisitKind } from '../src/family/protocol.ts';
+import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
+import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
+import type { Database, Env, Statement } from './worker.ts';
+
+const HOUR = 3_600_000;
+/** Cloudflare's free plan allows little work per run. The rest waits a minute. */
+const PER_RUN = 10;
+const MAX_TRIES = 4;
+const MAX_PHONES = 2000;
+/** Longer than a pet can live unattended. */
+const FORGET_AFTER = 45 * 24 * HOUR;
+/** Push services want to know who to turn to about problems. */
+const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
+
+interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
+interface Note { phone: string; key: string; kind: ReminderKind | VisitKind | 'hello'; who: string; due: number; tries: number }
+
+/** Made on first use and kept in the database, so there's no key for anyone to set up. */
+async function serverKeys(db: Database): Promise<ServerKeys> {
+  const read = () => db.prepare("SELECT value FROM settings WHERE key = 'push-keys'").first<{ value: string }>();
+  let row = await read();
+  if (!row) {
+    // If two requests get here at once, the first one's keys stay.
+    await db.batch([db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('push-keys', ?)").bind(JSON.stringify(await newServerKeys()))]);
+    row = await read();
+  }
+  return JSON.parse(row!.value) as ServerKeys;
+}
+export const publicKey = async (db: Database) => ({ key: (await serverKeys(db)).publicKey });
+
+const addNote = (db: Database, { phone, key, kind, who, due, tries }: Note) => db.prepare(
+  'INSERT OR REPLACE INTO notes (phone, key, kind, who, due, tries) VALUES (?, ?, ?, ?, ?, ?)',
+).bind(phone, key, kind, who, due, tries);
+
+/** Takes in a phone's address and plan. Returns null if the request makes no sense. */
+export async function savePhone(
+  env: Env, body: Record<string, unknown>, id: string, member: string | null, limit: () => Promise<void>, now: number,
+): Promise<{ ok: true; delivered?: boolean } | null> {
+  const { DB: db } = env;
+  const { push, language, name, offset, plan, hello } = body;
+  if (!isPushAddress(push) || (language !== 'fi' && language !== 'en') || typeof name !== 'string' || name.length > 10) return null;
+  if (typeof offset !== 'number' || !Number.isInteger(offset) || Math.abs(offset) > 16 * 60 || !Array.isArray(plan)) return null;
+
+  const known = await db.prepare('SELECT id FROM phones WHERE id = ?').bind(id).first();
+  if (!known || hello === true) await limit();
+  if (!known && (await db.prepare('SELECT COUNT(*) AS n FROM phones').first<{ n: number }>())!.n >= MAX_PHONES) return null;
+
+  const coming = plan.slice(0, MAX_PLAN).filter(isReminder).filter(({ at }) => at > now && at < now + FORGET_AFTER);
+  await db.batch([
+    db.prepare(
+      'INSERT OR REPLACE INTO phones (id, endpoint, p256dh, auth, language, name, "offset", member, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(id, push.endpoint, push.p256dh, push.auth, language, name, offset, member, now),
+    db.prepare("DELETE FROM notes WHERE phone = ? AND key LIKE 'plan:%'").bind(id),
+    ...coming.map(({ kind, at }) => addNote(db, { phone: id, key: `plan:${kind}:${at}`, kind, who: '', due: at, tries: 0 })),
+  ]);
+  if (hello !== true) return { ok: true };
+  const status = await push1(env, await serverKeys(db), { id, ...push, language, name }, 'hello', '', now);
+  return { ok: true, delivered: status >= 200 && status < 300 };
+}
+
+export function forgetPhone(db: Database, id: string): Statement[] {
+  return [db.prepare('DELETE FROM notes WHERE phone = ?').bind(id), db.prepare('DELETE FROM phones WHERE id = ?').bind(id)];
+}
+
+/** The player is in the game, so they'll see their visitors there. */
+export const dropVisits = (db: Database, member: string) =>
+  db.prepare("DELETE FROM notes WHERE key LIKE 'visit:%' AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
+
+/** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
+export async function tellAboutVisits(db: Database, sender: string, now: number): Promise<void> {
+  const { results } = await db.prepare(
+    `SELECT phones.id AS phone, phones."offset" AS "offset", visits.kind AS kind, members.nick AS who
+     FROM visits JOIN phones ON phones.member = visits.receiver JOIN members ON members.id = visits.sender
+     WHERE visits.sender = ? AND visits.at = ? ORDER BY visits.kind = 'play' DESC`,
+  ).bind(sender, now).all<{ phone: string; offset: number; kind: VisitKind; who: string }>();
+  if (!results.length) return;
+  await db.batch(results.map(({ phone, offset, kind, who }) => {
+    // The visitor may still be choosing a gift.
+    const note = { phone, key: `visit:${sender}`, kind, who, due: afterNight(now + 60_000, offset), tries: 0 };
+    if (kind !== 'play') return addNote(db, note);
+    return db.prepare('INSERT OR IGNORE INTO notes (phone, key, kind, who, due, tries) VALUES (?, ?, ?, ?, ?, 0)').bind(phone, note.key, kind, who, note.due);
+  }));
+}
+
+/** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
+async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
+  const words = MESSAGES[phone.language].push;
+  const body = who ? words.visit[kind as VisitKind](who) : words[kind as ReminderKind | 'hello'];
+  try {
+    const reply = await (env.send ?? fetch)(phone.endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: await authorization(phone.endpoint, keys, CONTACT, now),
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        TTL: String(12 * 3600),
+        Urgency: 'high',
+      },
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `visit-${who}` : 'pet' }), phone),
+    });
+    if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
+    return reply.status;
+  } catch (error) {
+    console.warn('push failed', error);
+    return 0;
+  }
+}
+
+/** Runs every minute: sends what's due. */
+export async function deliver(env: Env, now = Date.now()): Promise<void> {
+  const { DB: db } = env;
+  // Taken out before sending, so that nothing is ever sent twice.
+  const { results: due } = await db.prepare(
+    `DELETE FROM notes WHERE (phone, key) IN (SELECT phone, key FROM notes WHERE due <= ? ORDER BY due LIMIT ?)
+     RETURNING phone, key, kind, who, due, tries`,
+  ).bind(now, PER_RUN).all<Note>();
+  if (!due.length) {
+    // A quiet minute, once an hour: forget phones that haven't been heard of for long.
+    if (Math.floor(now / 60_000) % 60 === 0) {
+      await db.batch([
+        db.prepare('DELETE FROM notes WHERE phone IN (SELECT id FROM phones WHERE seen < ?)').bind(now - FORGET_AFTER),
+        db.prepare('DELETE FROM phones WHERE seen < ?').bind(now - FORGET_AFTER),
+      ]);
+    }
+    return;
+  }
+  const keys = await serverKeys(db);
+  const after = await Promise.all(due.map(async (note): Promise<Statement[]> => {
+    const phone = await db.prepare('SELECT * FROM phones WHERE id = ?').bind(note.phone).first<Phone>();
+    if (!phone) return [];
+    const status = await push1(env, keys, phone, note.kind, note.who, now);
+    // The player removed the game or turned notifications off in the phone's settings.
+    if (status === 404 || status === 410) return forgetPhone(db, phone.id);
+    const tryAgain = (status === 0 || status === 429 || status >= 500) && note.tries + 1 < MAX_TRIES;
+    return tryAgain ? [addNote(db, { ...note, due: now + 5 * 60_000 * 2 ** note.tries, tries: note.tries + 1 })] : [];
+  }));
+  if (after.flat().length) await db.batch(after.flat());
+}
