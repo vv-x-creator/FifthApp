@@ -1,6 +1,6 @@
 import type { App } from '../app/app';
 import type { Store } from '../app/save';
-import { forecast, forecastGuest } from './forecast';
+import { forecast, forecastGuest, forecastTexts } from './forecast';
 import type { PhoneRequest, PushAddress } from './protocol';
 
 export type NotifyTrouble = 'unsupported' | 'blocked' | 'offline';
@@ -144,7 +144,7 @@ export class Notifier {
     const offset = new Date(this.app.now()).getTimezoneOffset();
     // Guests first: the server keeps only so many.
     const guests = this.app.family?.guests.flatMap((guest) => forecastGuest(guest.pet, guest.nick, offset)) ?? [];
-    const plan = [...guests.slice(0, 4), ...(this.app.onHoliday ? [] : forecast(pet, offset))];
+    const plan = [...guests.slice(0, 4), ...(this.app.onHoliday ? [] : [...forecast(pet, offset), ...forecastTexts(pet, offset)])];
     const request: PhoneRequest = { push, language, name: pet.name, offset, plan };
     const summary = JSON.stringify([request, family?.id]);
     if (!hello && summary === this.sent) return true;

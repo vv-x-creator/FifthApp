@@ -97,3 +97,10 @@ export const CHOCOLATE_HAPPY = 20;
 export const CHOCOLATE_HOURS = 8;
 /** An upset stomach passes by itself in this many minutes, and does no lasting harm. */
 export const UPSET = 12 * HOUR;
+
+/** A perfect sauna gives this much joy, and shortens a hangover by this many minutes. */
+export const SAUNA_HAPPY = 25;
+export const SAUNA_CURES = 90;
+export const SAUNA_ENERGY = 10;
+/** A drunk pet sends a message each time it has sobered up to one of these. */
+export const TEXTS_AT = [75, 50, 25, 12];

@@ -17,7 +17,10 @@ const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
 /** News that names someone: a visitor, a relative who asks or answers, or a pet in care. */
 type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return';
-interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
+/** Messages where `who` is the number of the text. */
+type TextKind = 'drunk' | 'hungover';
+const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
+interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | TextKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
 
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
 async function serverKeys(db: Database): Promise<ServerKeys> {
@@ -55,7 +58,7 @@ export async function savePhone(
       'INSERT OR REPLACE INTO phones (id, endpoint, p256dh, auth, language, name, "offset", member, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(id, push.endpoint, push.p256dh, push.auth, language, name, offset, member, now),
     db.prepare("DELETE FROM notes WHERE phone = ? AND key LIKE 'plan:%'").bind(id),
-    ...coming.map((r) => addNote(db, { phone: id, key: `plan:${r.kind}:${r.at}`, kind: r.kind, who: r.kind === 'guest' ? r.who : '', due: r.at, tries: 0 })),
+    ...coming.map((r) => addNote(db, { phone: id, key: `plan:${r.kind}:${r.at}`, kind: r.kind, who: 'who' in r ? r.who : 'which' in r ? String(r.which) : '', due: r.at, tries: 0 })),
   ]);
   if (hello !== true) return { ok: true };
   const status = await push1(env, await serverKeys(db), { id, ...push, language, name }, 'hello', '', now);
@@ -119,7 +122,7 @@ export async function tellAboutChallenge(db: Database, me: { id: string; family:
 /** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
 async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
   const words = MESSAGES[phone.language].push;
-  const body = who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
+  const body = isText(kind) ? words[kind][Number(who) % words[kind].length] : who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
   try {
     const reply = await (env.send ?? fetch)(phone.endpoint, {
       method: 'POST',
@@ -130,7 +133,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `${kind === 'guest' ? kind : 'visit'}-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' ? kind : 'visit'}-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;

@@ -8,6 +8,10 @@ export interface Reminder { kind: ReminderKind; at: number }
 /** The same about a relative's pet in the player's care, with its name. */
 export interface GuestReminder { kind: 'guest'; at: number; who: string }
 
+/** Just talk, from a pet that has been drinking, or regrets it. `which` picks one of the messages in i18n.ts. */
+export interface TextReminder { kind: 'drunk' | 'hungover'; at: number; which: number }
+export const TEXTS = 10;
+
 /** Where and how to reach one phone, as its browser gave it. */
 export interface PushAddress { endpoint: string; p256dh: string; auth: string }
 
@@ -19,7 +23,7 @@ export interface PhoneRequest {
   /** Minutes from local time to UTC, as Date.getTimezoneOffset() gives it. */
   offset: number;
   /** Replaces everything planned before. */
-  plan: (Reminder | GuestReminder)[];
+  plan: (Reminder | GuestReminder | TextReminder)[];
   /** Asks for a first notification right away, to show that they work. */
   hello?: boolean;
 }
@@ -47,8 +51,9 @@ export function isPushAddress(value: unknown): value is PushAddress {
     && /^[\w-]{87}$/.test(String(p256dh)) && /^[\w-]{22}$/.test(String(auth));
 }
 
-export function isReminder(value: unknown): value is Reminder | GuestReminder {
-  const { kind, at, who } = (value ?? {}) as Partial<GuestReminder | (Reminder & { who?: undefined })>;
+export function isReminder(value: unknown): value is Reminder | GuestReminder | TextReminder {
+  const { kind, at, who, which } = (value ?? {}) as { kind?: unknown; at?: unknown; who?: unknown; which?: unknown };
+  if (kind === 'drunk' || kind === 'hungover') return Number.isInteger(which) && (which as number) >= 0 && (which as number) < TEXTS && Number.isSafeInteger(at);
   if (kind === 'guest') return typeof who === 'string' && who !== '' && who.length <= 10 && Number.isSafeInteger(at);
   return REMINDERS.includes(kind as ReminderKind) && Number.isSafeInteger(at);
 }

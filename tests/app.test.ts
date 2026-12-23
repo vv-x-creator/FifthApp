@@ -305,6 +305,9 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(stayKeys), ...stayHelp, ...Object.values(stay), caring(0), caring(1), caring(99), asks('ÄÄÄÄÄÄÄÄÄÄ'), guest('ÄÄÄÄÄÄÄÄÄÄ'), report('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 23);
   for (const text of Object.values(stayRows)) fits(text, 9);
   fits(sentBack, 21);
+  const { state: _state, ...sauna } = m.sauna;
+  for (const text of Object.values(sauna)) fits(text, 23);
+  fits(sauna.perfect, 21);
   const { keys: challengeKeys, goal, left, progress, ...challenge } = m.challenge;
   for (const text of [...Object.values(challengeKeys), ...Object.values(challenge), ...Object.values(m.triumph), goal(200), left(1), left(7), progress(999, 200)]) fits(text, 23);
   fits(`${challenge.menu} 999/200`, 19);

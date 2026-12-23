@@ -61,7 +61,14 @@ answering are the same for everyone.
 Adults can give chocolate, and a drink (glögi at Christmas, wine otherwise) to a fully grown pet. Too much chocolate makes it
 sick for a while. A drunk pet staggers, the screen sways, games run faster, and the next morning it has a hangover, which water
 and food shorten. None of this harms its health, and relatives never see it: `drunk`, `hangover`, `chocolate` and `upset`
-are left out of everything sent to the family server. The rules are in `src/sim/pet.ts`, the rest in `src/app/party.ts`.
+are left out of everything the family gets. The player's own reminders do include
+a few silly messages from a drunk pet (`forecastTexts`). The rules are in `src/sim/pet.ts`, the rest in `src/app/party.ts`.
+
+## Sauna
+
+MORE > SAUNA is for every pet. Throwing water raises the heat, and it cools by itself. Fifteen seconds between the two marks makes a
+perfect sauna: joy, a clean pet, and less of a hangover. Above that it gets too much and ends at once, harmlessly. Then it's off
+to the lake, or a hole in the ice from November to March. Beer is offered only in adult mode. See `src/app/sauna.ts`.
 
 ## Holiday
 
