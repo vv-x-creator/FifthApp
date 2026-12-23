@@ -6,7 +6,7 @@ import type { Button, GameSession, MiniGame } from '../games/types';
 import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
-import { formatDuration, type AwayReport } from './away';
+import type { AwayReport } from './away';
 import { ALBUM, SHELLS } from './save';
 
 export interface Scene {
@@ -403,9 +403,19 @@ class StatsScene implements Scene {
     return [['FOOD', hunger], ['HAPPY', happy], ['ENERGY', energy], ['CLEAN', hygiene], ['HEALTH', health], ['BEHAVE', discipline]];
   }
 
+  /** Whole days only: an exact age would give away when it grows. */
+  private age(): string {
+    const days = ageInDays(this.app.pet);
+    return `${days} DAY${days === 1 ? '' : 'S'}`;
+  }
+
+  /** Deliberately vague, so growing up stays a surprise. */
   private nextStage(): string {
     const minutes = minutesToNextStage(this.app.pet);
-    return minutes === null ? 'FULLY GROWN' : `IN ${formatDuration(Math.max(1, minutes))}`;
+    if (minutes === null) return 'FULLY GROWN';
+    if (minutes > 24 * 60) return 'NOT SOON';
+    if (minutes > 6 * 60) return 'IN A WHILE';
+    return minutes > 60 ? 'SOON' : 'ANY MOMENT';
   }
 
   draw(s: Screen): void {
@@ -422,7 +432,7 @@ class StatsScene implements Scene {
       s.centered('ABOUT', 5);
       const rows = [
         ['STAGE', pet.stage],
-        ['AGE', formatDuration(pet.ageMinutes)],
+        ['AGE', this.age()],
         ['GROWS', this.nextStage()],
         ['PET NO.', `${save.generation}`],
       ];
@@ -436,8 +446,7 @@ class StatsScene implements Scene {
 
   describe(): string {
     if (this.page === 1) {
-      const { stage, ageMinutes } = this.app.pet;
-      return `Stage ${stage}, age ${formatDuration(ageMinutes)}, grows: ${this.nextStage()}.`;
+      return `Stage ${this.app.pet.stage}, age ${this.age()}, grows: ${this.nextStage()}.`;
     }
     return this.bars().map(([label, value]) => `${label} ${Math.round(value)}`).join(', ');
   }

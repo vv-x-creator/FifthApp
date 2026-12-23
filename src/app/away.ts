@@ -9,7 +9,7 @@ export interface AwayReport {
   lines: string[];
 }
 
-export function formatDuration(minutes: number): string {
+function formatDuration(minutes: number): string {
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   if (days) return `${days}D ${hours}H`;
