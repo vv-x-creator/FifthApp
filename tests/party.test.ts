@@ -5,7 +5,7 @@ import { sway } from '../src/display/dizzy';
 import { Screen } from '../src/display/screen';
 import { cardOf } from '../src/family/client';
 import type { Button } from '../src/games/types';
-import { setLanguage } from '../src/i18n';
+import { MESSAGES, setLanguage } from '../src/i18n';
 import { act, advance, drunkenness, isHungover, needsOf, newEgg, type Action, type Pet } from '../src/sim/pet';
 
 const CHRISTMAS = new Date(2026, 11, 24, 12).getTime();
@@ -153,13 +153,34 @@ it('passes out on the floor, and wakes with a headache', () => {
 it('is settled from the settings, and leaves no trace when turned off', () => {
   const game = play({}, { drunk: 60, hangover: 100, chocolate: 2 });
   game.press('AAAAAAAAB' + 'AAAB' + 'AAAA');
-  expect(game.app.describe()).toBe('SETTINGS menu: ADULT MODE ON');
-  game.press('B');
-  expect(game.app.save).toMatchObject({ adult: false, pet: { drunk: 0, hangover: 0, chocolate: 0 } });
-  expect(game.app.describe()).toBe('SETTINGS menu: ADULT MODE OFF');
+  expect(game.app.describe()).toBe('SETTINGS menu: AGE');
   game.press('B');
   expect(game.state.asked).toBe(1);
-  expect(game.app.save.adult).toBe(false); // not before an answer
+  expect(game.app.save.adult).toBe(true); // not before an answer
+  game.app.setAdult(false);
+  expect(game.app.save).toMatchObject({ adult: false, pet: { drunk: 0, hangover: 0, chocolate: 0 } });
+});
+
+it('gives children no hint that adults get more', () => {
+  const seen = (adult: boolean) => {
+    const { app, press } = play({ adult: null });
+    const texts: string[] = [];
+    const look = () => {
+      const s = new Screen();
+      app.draw(s);
+      texts.push(app.describe(), s.pixels.join(''));
+    };
+    app.setAdult(adult);
+    look();
+    press('AAAAAAAAB' + 'AAAB');
+    for (let i = 0; i < 5; i++) { look(); press('A'); }
+    return texts;
+  };
+  expect(seen(false)).toEqual(seen(true));
+  for (const { ui, list, notices } of Object.values(MESSAGES)) {
+    const words = [ui.ageTitle, ui.ageLabel, ui.ageWhy, ui.ageOk, ui.ageBad, list.age, ...Object.values(notices)].join(' ');
+    expect(words).not.toMatch(/18|adult|aikui/i);
+  }
 });
 
 it('stays on the phone, and out of sight of relatives', () => {

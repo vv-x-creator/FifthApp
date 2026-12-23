@@ -197,13 +197,10 @@ export class App {
     this.deps.openAge?.();
   }
 
-  /** Turns adult mode on or off. Off, it leaves no trace. */
+  /** Turns adult mode on or off, without a word: children shouldn't learn that it exists. Off, it leaves no trace. */
   setAdult(adult: boolean): void {
     const pet = adult ? this.pet : { ...this.pet, drunk: 0, hangover: 0, chocolate: 0 };
     this.update({ adult, pet });
-    if (!adult) return;
-    this.say(t().notices.adult);
-    this.beep('good');
   }
 
   openName(): void {

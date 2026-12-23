@@ -265,15 +265,8 @@ function openSettings(app: App, back: () => void, index = 0): void {
       note: () => (app.notifier!.on ? words.on : words.off),
       run: () => app.openNotify(),
     }] : []),
-    {
-      label: words.adult,
-      note: () => (app.save.adult ? words.on : words.off),
-      run: () => {
-        if (!app.save.adult) return app.openAge();
-        app.setAdult(false);
-        app.beep('confirm');
-      },
-    },
+    // Looks the same whatever the answer was, so that nobody learns there's something to gain.
+    { label: words.age, run: () => app.openAge() },
   ], index));
 }
 

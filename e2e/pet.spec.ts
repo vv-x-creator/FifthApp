@@ -432,7 +432,7 @@ test('asks the age once, and gives grown-ups more to play with', async ({ browse
   await page.locator('#age button').tap();
   await expect(page.locator('#age-message')).toHaveText('Kirjoita ikäsi numeroina.');
   await answerAge(page, '18');
-  await expect(status(page)).toHaveText('AIKUISTILA PÄÄLLÄ');
+  await expect(status(page)).toContainText('LUNA (aikuinen)'); // nothing gives away that the answer mattered
   await page.reload();
   await expect(status(page)).toContainText('LUNA (aikuinen)');
   await expect(page.locator('#age')).toBeHidden();
