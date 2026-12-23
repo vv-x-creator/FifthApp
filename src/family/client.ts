@@ -1,12 +1,18 @@
 import type { App } from '../app/app';
-import { addScore, cleanName, type Save, type Store } from '../app/save';
+import { addScore, cleanName, type Guest, type Save, type Store } from '../app/save';
+import { advanceInCare, needsOf, resume, type Pet } from '../sim/pet';
+import { guestPet } from './guest';
 import {
   BOARDS, isView, weekOf,
-  type BoardId, type FamilyError, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
-  type SyncRequest, type VisitKind, type WinReport,
+  type BoardId, type FamilyError, type CareLog, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
+  type Stay, type StayReport, type SyncRequest, type VisitKind, type WinReport,
 } from './protocol';
 
 export type Trouble = FamilyError | 'offline';
+
+/** A relative's pet that is, or may come to be, in this player's care. */
+export interface GuestPet { id: string; nick: string; pet: Pet; log: CareLog }
+const NO_CARE: CareLog = { meal: 0, play: 0, clean: 0, medicine: 0 };
 
 const TIMEOUT_MS = 12_000;
 
@@ -22,8 +28,10 @@ export class FamilyClient {
   view: FamilyView | null = null;
   /** True if the last attempt to reach the server failed. */
   offline = false;
-  private syncing = false;
+  private running: Promise<void> | null = null;
   private again = false;
+  /** Guests as they are right now, worked out from what's in the save. */
+  private readonly living = new Map<string, { from: Guest; pet: Pet }>();
 
   constructor(
     private readonly app: App,
@@ -76,7 +84,7 @@ export class FamilyClient {
     const reply = await this.post<JoinReply>(code === null ? '/create' : '/join', request);
     if ('error' in reply) return reply.error;
     if (!isView(reply.view)) return 'offline';
-    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view) } });
+    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view), stays: [], guests: {} } });
     this.keep(reply.view);
     return null;
   }
@@ -96,18 +104,26 @@ export class FamilyClient {
   }
 
   /** Delivers what's waiting and fetches the latest. Safe to call often. */
-  async sync(): Promise<void> {
-    if (this.syncing) {
-      this.again = true;
-      return;
+  sync(): Promise<void> {
+    this.again = true;
+    return (this.running ??= this.deliver());
+  }
+
+  private async deliver(): Promise<void> {
+    while (this.again) {
+      this.again = false;
+      await this.deliverOnce();
+      if (this.offline) this.again = false;
     }
+    this.running = null;
+  }
+
+  private async deliverOnce(): Promise<void> {
     const sent = this.app.save.family;
     if (!sent) return;
-    this.syncing = true;
-    const { scores, visits, taken, wins } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins };
+    const { scores, visits, taken, wins, stays } = sent;
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
-    this.syncing = false;
 
     const { family } = this.app.save;
     // The player may have left, or restored another pet, in the meantime.
@@ -124,14 +140,12 @@ export class FamilyClient {
             taken: family.taken.filter((id) => !taken.includes(id)),
             // This week's count goes on growing. Older ones are done with once a server that knows them has them.
             wins: family.wins.filter((w) => !reply.view.challenge || w.week >= reply.view.week || !wins.includes(w)),
+            stays: family.stays.filter((s) => !reply.view.stays || !stays.includes(s)),
+            guests: Object.fromEntries(Object.entries(family.guests).filter(([id]) => !reply.view.stays || reply.view.stays.some((s) => s.id === id))),
           },
         });
         this.keep(reply.view);
       }
-    }
-    if (this.again) {
-      this.again = false;
-      if (!this.offline) await this.sync();
     }
   }
 
@@ -225,6 +239,113 @@ export class FamilyClient {
   nextTriumph(): number | null {
     const { family, wonWeeks } = this.app.save;
     return this.current?.challenge?.won.find((week) => week >= family!.since && !wonWeeks.includes(week)) ?? null;
+  }
+
+  // --- Looking after each other's pets -------------------------------------
+
+  /** False with a server from before this was possible. */
+  get knowsStays(): boolean {
+    return this.current?.stays !== undefined;
+  }
+
+  private queue(report: StayReport, changes: { guests?: Record<string, Guest> } = {}): void {
+    const family = this.app.save.family!;
+    // Only the latest state of a pet matters.
+    const waiting = family.stays.filter((s) => !(s.kind === 'care' && s.id === report.id));
+    this.app.update({ family: { ...family, ...changes, stays: [...waiting, report] } });
+    void this.sync();
+  }
+
+  /** What the server knows about this player's own pet's stay. */
+  get myStay(): Stay | null {
+    return this.current?.stays?.find((s) => s.id === this.app.save.stay?.id) ?? null;
+  }
+
+  askToSit(carer: Member): void {
+    const id = newId();
+    this.app.update({ holiday: this.app.now(), stay: { id, nick: carer.nick } });
+    this.queue({ id, kind: 'ask', to: carer.id, needs: needsOf(this.app.pet) });
+    void this.app.notifier?.update();
+  }
+
+  /** Fetches the pet home. Returns how the stay ended, or null if that couldn't be found out. */
+  async endStay(): Promise<Stay | null> {
+    const { stay, family } = this.app.save;
+    if (!stay || !family) return null;
+    this.queue({ id: stay.id, kind: 'end' });
+    await this.sync();
+    const { myStay } = this;
+    return myStay && myStay.status !== 'asked' && myStay.status !== 'caring' ? myStay : null;
+  }
+
+  private staysAs(status: Stay['status']): Stay[] {
+    const { current } = this;
+    const waiting = this.app.save.family?.stays ?? [];
+    const settled = (id: string) => waiting.some((s) => s.id === id && ['decline', 'return', 'seen'].includes(s.kind));
+    return current?.stays?.filter((s) => s.carer === current.me && s.status === status && !settled(s.id)) ?? [];
+  }
+
+  private asGuest(stay: Stay, pet: (owner: Member) => Pet, log = stay.log): GuestPet[] {
+    const owner = this.members.find((m) => m.id === stay.owner);
+    return owner ? [{ id: stay.id, nick: owner.nick, pet: pet(owner), log }] : [];
+  }
+
+  /** Pets whose owners wait for an answer. */
+  get asking(): GuestPet[] {
+    const guests = this.app.save.family?.guests ?? {};
+    return this.staysAs('asked').filter((s) => !guests[s.id]).flatMap((s) => this.asGuest(s, guestPet));
+  }
+
+  /** Pets fetched home, whose owners haven't been heard thanking yet. */
+  get leaving(): GuestPet[] {
+    return this.staysAs('ended').flatMap((s) => this.asGuest(s, guestPet));
+  }
+
+  /** Pets in this player's care, as they are now. */
+  get guests(): GuestPet[] {
+    const guests = this.app.save.family?.guests ?? {};
+    return [...this.staysAs('caring'), ...this.staysAs('asked').filter((s) => guests[s.id])].flatMap((stay) => {
+      // Another phone of the same player's may only know what the server says.
+      const from = guests[stay.id] ?? stay;
+      return this.asGuest(stay, (owner) => {
+        const known = this.living.get(stay.id);
+        const start = known && known.from.needs === from.needs ? known.pet : from.needs;
+        const pet = advanceInCare({ ...guestPet(owner), ...needsOf({ ...guestPet(owner), ...start }) }, this.app.now());
+        this.living.set(stay.id, { from, pet });
+        return pet;
+      }, from.log);
+    });
+  }
+
+  answer(id: string, yes: boolean): void {
+    if (!yes) return this.queue({ id, kind: 'decline' });
+    const guest = this.asking.find((g) => g.id === id);
+    const stay = this.current?.stays?.find((s) => s.id === id);
+    if (!guest || !stay) return;
+    // Its time has stood still since it was asked about.
+    const needs = needsOf(resume({ ...guest.pet, ...stay.needs }, this.app.now()));
+    this.queue({ id, kind: 'accept', needs }, { guests: { ...this.app.save.family!.guests, [id]: { needs, log: NO_CARE } } });
+    void this.app.notifier?.update();
+  }
+
+  caredFor(id: string, pet: Pet, did: keyof CareLog): void {
+    const guest = this.guests.find((g) => g.id === id);
+    if (!guest) return;
+    const now: Guest = { needs: needsOf(pet), log: { ...guest.log, [did]: guest.log[did] + 1 } };
+    this.queue({ id, kind: 'care', ...now }, { guests: { ...this.app.save.family!.guests, [id]: now } });
+  }
+
+  /** Sends a pet home before its owner asks for it. */
+  giveBack(id: string): void {
+    const guest = this.guests.find((g) => g.id === id);
+    if (!guest) return;
+    if (Object.values(guest.log).some((n) => n > 0)) this.app.update({ cared: true });
+    this.queue({ id, kind: 'return', needs: needsOf(guest.pet), log: guest.log });
+    void this.app.notifier?.update();
+  }
+
+  thanked(id: string): void {
+    this.queue({ id, kind: 'seen' });
   }
 
   /** Each relative's pet can be played with and given something once a day. */

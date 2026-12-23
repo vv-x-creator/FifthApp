@@ -1,5 +1,5 @@
 import { MESSAGES } from '../src/i18n.ts';
-import type { VisitKind } from '../src/family/protocol.ts';
+import type { StayReport, VisitKind } from '../src/family/protocol.ts';
 import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
 import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
 import type { Database, Env, Statement } from './worker.ts';
@@ -15,7 +15,9 @@ const FORGET_AFTER = 45 * 24 * HOUR;
 const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
-interface Note { phone: string; key: string; kind: ReminderKind | VisitKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
+/** News that names someone: a visitor, a relative who asks or answers, or a pet in care. */
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return';
+interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
 
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
 async function serverKeys(db: Database): Promise<ServerKeys> {
@@ -53,7 +55,7 @@ export async function savePhone(
       'INSERT OR REPLACE INTO phones (id, endpoint, p256dh, auth, language, name, "offset", member, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(id, push.endpoint, push.p256dh, push.auth, language, name, offset, member, now),
     db.prepare("DELETE FROM notes WHERE phone = ? AND key LIKE 'plan:%'").bind(id),
-    ...coming.map(({ kind, at }) => addNote(db, { phone: id, key: `plan:${kind}:${at}`, kind, who: '', due: at, tries: 0 })),
+    ...coming.map((r) => addNote(db, { phone: id, key: `plan:${r.kind}:${r.at}`, kind: r.kind, who: r.kind === 'guest' ? r.who : '', due: r.at, tries: 0 })),
   ]);
   if (hello !== true) return { ok: true };
   const status = await push1(env, await serverKeys(db), { id, ...push, language, name }, 'hello', '', now);
@@ -66,7 +68,7 @@ export function forgetPhone(db: Database, id: string): Statement[] {
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'stay:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -85,6 +87,23 @@ export async function tellAboutVisits(db: Database, sender: string, now: number)
   }));
 }
 
+/** Tells the relative who is asked, or the owner about the answer. */
+export async function tellAboutStays(db: Database, me: string, reports: StayReport[], now: number): Promise<void> {
+  const expected = { ask: 'asked', accept: 'caring', decline: 'declined', return: 'returned' } as const;
+  for (const { id, kind } of reports) {
+    // An earlier message about this stay is out of date either way.
+    if (kind === 'end') await db.batch([db.prepare('DELETE FROM notes WHERE key = ?').bind(`stay:${id}`)]);
+    if (!(kind in expected)) continue;
+    const news = kind as keyof typeof expected;
+    const { results } = await db.prepare(
+      `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who
+       FROM stays JOIN phones ON phones.member = ${news === 'ask' ? 'stays.carer' : 'stays.owner'} JOIN members ON members.id = ?1
+       WHERE stays.id = ?2 AND stays.status = ?3 AND stays.at = ?4 AND ${news === 'ask' ? 'stays.owner' : 'stays.carer'} = ?1`,
+    ).bind(me, id, expected[news], now).all<{ phone: string; offset: number; who: string }>();
+    if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `stay:${id}`, kind: news, who, due: afterNight(now, offset), tries: 0 })));
+  }
+}
+
 /** Plans a note for everyone else if this member just completed the family's challenge. */
 export async function tellAboutChallenge(db: Database, me: { id: string; family: string }, now: number): Promise<void> {
   const { results } = await db.prepare(
@@ -100,7 +119,7 @@ export async function tellAboutChallenge(db: Database, me: { id: string; family:
 /** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
 async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
   const words = MESSAGES[phone.language].push;
-  const body = who ? words.visit[kind as VisitKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
+  const body = who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
   try {
     const reply = await (env.send ?? fetch)(phone.endpoint, {
       method: 'POST',
@@ -111,7 +130,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `visit-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `${kind === 'guest' ? kind : 'visit'}-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;

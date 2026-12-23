@@ -299,12 +299,36 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await expect(status(ville)).toContainText('HYPPY, KAIKKI AJAT: 1. VILLE 5, 2. ÄITI 4');
   for (const key of 'CAAB') await button(ville, key).tap();
   await expect(status(ville)).toContainText('VIIKON HAASTE: 20 VOITTOA YHDESSÄ, 0/20');
-  for (const key of 'CAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
+  for (const key of 'CAAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
 
   await äiti.reload();
   await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN');
   expect((await savedPet(äiti)).happy).toBe(60);
+
+  // Äiti's pet goes to stay with Ville, is fed there, and comes home.
+  await expect(async () => {
+    await button(äiti, 'C').tap(); // past the flower, and the scarf it earns
+    await expect(status(äiti)).toContainText('LUNA', { timeout: 500 });
+  }).toPass();
+  for (const key of 'AAAAAAAABAAAAB' + 'AAAB' + 'BB') await button(äiti, key).tap();
+  await expect(status(äiti)).toContainText('LUNA on hoidossa: VILLE. ODOTTAA VASTAUSTA');
+  await expect(async () => {
+    await ville.reload();
+    await expect(status(ville)).toContainText('ÄITI KYSYY: VOITKO HOITAA MINUA? LUNA', { timeout: 2000 });
+  }).toPass();
+  await ville.waitForTimeout(1000);
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('Hoidossasi: LUNA (ÄITI)');
+  const answered = ville.waitForResponse((r) => r.url().endsWith('/sync') && r.request().postData()!.includes('"care"'));
+  await button(ville, 'B').tap(); // feed
+  await answered;
+  await äiti.reload();
+  await expect(status(äiti)).toContainText('HOIDETTU KERRAN');
+  await äiti.waitForTimeout(300);
+  for (const key of 'BB') await button(äiti, key).tap();
+  await expect(status(äiti)).toContainText('VILLE HOITI: RUOKKI 1', { timeout: 15_000 });
+  expect((await savedPet(äiti)).hunger).toBeGreaterThan(90);
 });
 
 test('turns on notifications, and shows one that arrives', async ({ browser }) => {

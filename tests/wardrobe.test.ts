@@ -85,11 +85,11 @@ it('hands over sunglasses at the beach', () => {
 it('puts things on and off in the wardrobe, one per place', () => {
   const game = play({ outfits: ['santa', 'crown', 'scarf'] });
   game.press('AAAAAAAAB' + 'AAAA' + 'B');
-  expect(game.app.describe()).toBe('OUTFITS 1/10: SANTA HAT, IN THE CLOSET');
+  expect(game.app.describe()).toBe('OUTFITS 1/11: SANTA HAT, IN THE CLOSET');
   game.press('B');
-  expect(game.app.describe()).toBe('OUTFITS 1/10: SANTA HAT, WEARING IT');
+  expect(game.app.describe()).toBe('OUTFITS 1/11: SANTA HAT, WEARING IT');
   game.press('A');
-  expect(game.app.describe()).toBe('OUTFITS 2/10: ????, PLAY 3 KINDS OF GAMES');
+  expect(game.app.describe()).toBe('OUTFITS 2/11: ????, PLAY 3 KINDS OF GAMES');
   game.press('B');
   expect(game.app.describe()).toBe('NOT EARNED YET');
   game.press('A' + 'AA' + 'B' + 'AA' + 'B'); // the crown, then the scarf

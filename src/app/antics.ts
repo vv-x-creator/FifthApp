@@ -1,7 +1,7 @@
 import { noise } from '../display/moments';
 import { drawPet, moodOf } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
-import { BUBBLE, BUTTERFLY, MEAL, NOTE, SNACK_BALL, SNOWFLAKE, TREE } from '../display/sprites';
+import { BUBBLE, BUTTERFLY, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
@@ -36,6 +36,32 @@ function think(s: Screen, x: number, thought: Sprite, since: number): void {
   if (since < 900) return;
   s.sprite(BUBBLE, x + 13, 28);
   s.sprite(thought, x + 17, 31);
+}
+
+/** An animal's everyday life: pacing, antics, sleeping, and what it leaves behind. */
+export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winter: boolean): void {
+  for (let i = 0; i < pet.poops; i++) s.sprite(POOP, 85 - (i % 2) * 12, floor - 8 - Math.floor(i / 2) * 9);
+  const beat = Math.floor(time / 500);
+  const asleep = pet.sleep !== 'awake';
+  // Paces back and forth, keeping clear of the poop on the right.
+  const path = 36;
+  const { walked, round, since } = rhythm(time);
+  const step = Math.floor(walked / 500) % (path * 2);
+  const fussing = !asleep && pet.tantrum > 0;
+  const stomp = Math.floor(time / 160) % 2 ? 3 : 0;
+  const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
+  if (since !== null && !asleep && !fussing && !pet.sick) {
+    return drawAntic(s, pet, pickAntic(pet, round), x, floor, since, winter);
+  }
+  drawPet(s, pet, x, floor - (asleep ? 0 : fussing ? stomp : beat % 2), { look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
+  if (asleep) {
+    s.sprite(ZED, 54, 48 - (beat % 2));
+    if (beat % 4 > 1) s.sprite(ZED, 63, 38);
+  } else if (pet.sick) {
+    s.sprite(SKULL, x + 14, 38 + (beat % 2));
+  } else if (pet.happy > 90 && beat % 6 < 2) {
+    s.sprite(HEART, x + 14, 40);
+  }
 }
 
 export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: number, since: number, winter: boolean): void {

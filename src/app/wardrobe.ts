@@ -32,6 +32,7 @@ const EARNED: Record<Outfit, (save: Save, now: number) => boolean> = {
   cap: ({ wonWeeks }) => wonWeeks.length >= 2,
   viking: ({ wonWeeks }) => wonWeeks.length >= 4,
   halo: ({ wonWeeks }) => wonWeeks.length >= 8,
+  chef: ({ cared }) => cared,
 };
 
 /** Something the player has earned but not been given yet. Looks at the save alone, so old deeds count too. */

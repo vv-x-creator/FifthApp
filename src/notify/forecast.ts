@@ -1,6 +1,6 @@
 import { DAY, HOUR, MINUTE } from '../sim/config';
-import { advance, localHour, type HourOf, type Pet } from '../sim/pet';
-import { afterNight, type Reminder, type ReminderKind } from './protocol';
+import { advance, advanceInCare, localHour, needsAttention, type HourOf, type Pet } from '../sim/pet';
+import { afterNight, type GuestReminder, type Reminder, type ReminderKind } from './protocol';
 
 const AHEAD = 11 * DAY; // longer than any life
 /** Lesser needs wait until this long after another reminder: the player has just been told to look. */
@@ -46,4 +46,15 @@ export function forecast(pet: Pet, offset: number, hourOf: HourOf = localHour): 
     now = next;
   }
   return plan;
+}
+
+/** When a relative's pet in the player's care will first need something, unless it already does. */
+export function forecastGuest(pet: Pet, nick: string, offset: number, hourOf: HourOf = localHour): GuestReminder[] {
+  let now = pet;
+  if (needsAttention(now)) return [];
+  for (let minute = 0; minute < 3 * DAY; minute++) {
+    now = advanceInCare(now, now.lastTick + MINUTE, hourOf);
+    if (needsAttention(now)) return [{ kind: 'guest', at: afterNight(now.lastTick, offset), who: pet.name || nick }];
+  }
+  return [];
 }

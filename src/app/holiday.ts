@@ -131,11 +131,11 @@ export class HolidayScene implements Scene {
 }
 
 /** Back from the beach, by plane or on foot. */
-class HomecomingScene extends Interlude {
+export class HomecomingScene extends Interlude {
   private landed = false;
 
-  constructor(private readonly app: App) {
-    super(app.bigMoments ? RETURN.end : WALK_MS + 800, () => app.home());
+  constructor(private readonly app: App, done = () => app.home()) {
+    super(app.bigMoments ? RETURN.end : WALK_MS + 800, done);
   }
 
   get moment(): Moment | undefined {

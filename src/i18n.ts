@@ -68,6 +68,19 @@ const EN = {
     keys: { track: 'A WHO  C BACK', list: 'A GOAL  C BACK' },
   },
   triumph: { title: 'CHALLENGE WON!', together: 'WELL DONE, FAMILY!' },
+  /** Leaving the pet in a relative's care, on both sides. */
+  stay: {
+    menu: 'PET SITTING', who: 'WHO WITH?', help: ['LOOKS AFTER YOUR PET', 'UNTIL YOU FETCH IT.', "IT CAN'T DIE OR GET", 'OLDER MEANWHILE.'],
+    title: 'STAYING WITH', asked: 'WAITING FOR ANSWER', declined: 'NOT POSSIBLE NOW', returned: 'READY TO COME HOME',
+    caring: (times: number) => (times === 0 ? 'SETTLING IN' : times === 1 ? 'CARED FOR ONCE' : `CARED FOR ${times} TIMES`),
+    fetching: 'ON THE WAY HOME...', leaving: 'BYE BYE!',
+    asks: (nick: string) => `${nick} ASKS:`, question: 'CAN YOU LOOK AFTER ME?',
+    guest: (name: string) => `CARE: ${name}`, giveBack: 'SEND IT HOME?', sentBack: 'ON ITS WAY HOME', thanks: 'THANKS FOR THE CARE!',
+    report: (nick: string) => `${nick} TOOK CARE:`, rows: { meal: 'FED', play: 'PLAYED', clean: 'CLEANED', medicine: 'MEDICINE' },
+    keys: { help: 'B GO  C BACK', away: 'A MORE  B FETCH HOME', sure: 'B YES, FETCH  C NO', answer: 'B YES  C NOT NOW', yesNo: 'B YES  C NO' },
+    say: (name: string, nick: string, status: string) => `${name || 'Your pet'} is staying with ${nick}. ${status}. B: fetch it home.`,
+    sayGuest: (name: string, nick: string, facts: string) => `Looking after ${name}, ${nick}'s pet. ${facts}`,
+  },
   familyTrouble: {
     offline: "Couldn't reach the family server. Check your connection and try again.",
     'bad-code': "That code doesn't match any family. Check it and try again.",
@@ -86,11 +99,12 @@ const EN = {
   wardrobe: {
     title: 'OUTFITS', fresh: 'SOMETHING TO WEAR!', freshKeys: 'B PUT ON  C NOT NOW', on: 'WEARING IT', off: 'IN THE CLOSET', locked: 'NOT EARNED YET',
     keys: { putOn: 'A NEXT B PUT ON C BACK', takeOff: 'A NEXT B OFF  C BACK', locked: 'A NEXT  C BACK' },
-    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF', balloon: 'BALLOON', cap: 'CAP', viking: 'VIKING HELMET', halo: 'HALO' } as Record<Outfit, string>,
+    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF', balloon: 'BALLOON', cap: 'CAP', viking: 'VIKING HELMET', halo: 'HALO', chef: "CHEF'S HAT" } as Record<Outfit, string>,
     how: {
       santa: 'PLAY AT CHRISTMAS', bow: 'PLAY 3 KINDS OF GAMES', tophat: 'GET A STREAK OF 5', crown: 'RAISE 4 ALBUM FORMS',
       shades: 'SEND PET ON HOLIDAY', scarf: 'GET A GIFT FROM FAMILY',
       balloon: 'WIN A FAMILY CHALLENGE', cap: 'WIN 2 FAMILY CHALLENGES', viking: 'WIN 4 FAMILY CHALLENGES', halo: 'WIN 8 FAMILY CHALLENGES',
+      chef: 'LOOK AFTER FAMILY PET',
     } as Record<Outfit, string>,
   },
   /** Notifications. The title is the pet's name. */
@@ -104,11 +118,17 @@ const EN = {
     sick: "I don't feel well. I need medicine.",
     danger: "I'm feeling very weak. Please come soon!",
     challenge: 'Our family reached the goal of the week! Come and celebrate.',
-    visit: {
+    /** About someone, by name: visitors, relatives who ask or answer, and pets in care. */
+    named: {
       play: (nick: string) => `${nick} came to play.`,
       flower: (nick: string) => `${nick} brought me a flower!`,
       cake: (nick: string) => `${nick} brought me a cake!`,
       ball: (nick: string) => `${nick} brought me a ball!`,
+      ask: (nick: string) => `${nick} asks: could you look after my pet?`,
+      accept: (nick: string) => `${nick} is looking after me now!`,
+      decline: (nick: string) => `${nick} can't look after me right now.`,
+      return: (nick: string) => `${nick} sent me home. Come and fetch me!`,
+      guest: (name: string) => `${name} is in your care and needs something.`,
     },
   },
   notifyTrouble: {
@@ -333,6 +353,18 @@ const FI: Messages = {
     keys: { track: 'A KUKA  C POIS', list: 'A TAVOITE  C POIS' },
   },
   triumph: { title: 'HAASTE VOITETTU!', together: 'HIENOA, PERHE!' },
+  stay: {
+    menu: 'VIE HOITOON', who: 'KENELLE?', help: ['HOITAA LEMMIKKIÄSI,', 'KUNNES HAET SEN KOTIIN.', 'SE EI VANHENE EIKÄ', 'VOI KUOLLA HOIDOSSA.'],
+    title: 'HOIDOSSA', asked: 'ODOTTAA VASTAUSTA', declined: 'EI SOVI JUURI NYT', returned: 'VALMIINA KOTIIN',
+    caring: (times) => (times === 0 ? 'ASETTUU TALOKSI' : times === 1 ? 'HOIDETTU KERRAN' : `HOIDETTU ${times} KERTAA`),
+    fetching: 'HAETAAN KOTIIN...', leaving: 'HEI HEI!',
+    asks: (nick) => `${nick} KYSYY:`, question: 'VOITKO HOITAA MINUA?',
+    guest: (name) => `HOITO: ${name}`, giveBack: 'LÄHETÄTKÖ KOTIIN?', sentBack: 'MATKALLA KOTIIN', thanks: 'KIITOS HOIDOSTA!',
+    report: (nick) => `${nick} HOITI:`, rows: { meal: 'RUOKKI', play: 'LEIKKI', clean: 'SIIVOSI', medicine: 'LÄÄKITSI' },
+    keys: { help: 'B VIE  C POIS', away: 'A LISÄÄ  B HAE KOTIIN', sure: 'B KYLLÄ, HAE  C EI', answer: 'B KYLLÄ  C EN NYT', yesNo: 'B KYLLÄ  C EI' },
+    say: (name, nick, status) => `${name || 'Lemmikkisi'} on hoidossa: ${nick}. ${status}. B: hae kotiin.`,
+    sayGuest: (name, nick, facts) => `Hoidossasi: ${name} (${nick}). ${facts}`,
+  },
   familyTrouble: {
     offline: 'Perhepalvelimeen ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.',
     'bad-code': 'Koodilla ei löydy perhettä. Tarkista koodi ja yritä uudelleen.',
@@ -351,11 +383,12 @@ const FI: Messages = {
   wardrobe: {
     title: 'ASUT', fresh: 'UUTTA PÄÄLLE!', freshKeys: 'B PUE  C EI NYT', on: 'PÄÄLLÄ', off: 'KAAPISSA', locked: 'EI VIELÄ ANSAITTU',
     keys: { putOn: 'A SELAA  B PUE  C POIS', takeOff: 'A SELAA B RIISU C POIS', locked: 'A SELAA  C POIS' },
-    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI', balloon: 'ILMAPALLO', cap: 'LIPPIS', viking: 'VIIKINKIKYPÄRÄ', halo: 'SÄDEKEHÄ' },
+    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI', balloon: 'ILMAPALLO', cap: 'LIPPIS', viking: 'VIIKINKIKYPÄRÄ', halo: 'SÄDEKEHÄ', chef: 'KOKINHATTU' },
     how: {
       santa: 'PELAA JOULUN AIKAAN', bow: 'PELAA 3 ERI PELIÄ', tophat: 'TEE 5 VOITON PUTKI', crown: 'KERÄÄ 4 ALBUMIKUVAA',
       shades: 'VIE LEMMIKKI LOMALLE', scarf: 'SAA LAHJA PERHEELTÄ',
       balloon: 'VOITA PERHEHAASTE', cap: 'VOITA 2 PERHEHAASTETTA', viking: 'VOITA 4 PERHEHAASTETTA', halo: 'VOITA 8 PERHEHAASTETTA',
+      chef: 'HOIDA PERHEEN LEMMIKKIÄ',
     },
   },
   push: {
@@ -368,11 +401,16 @@ const FI: Messages = {
     sick: 'En voi hyvin. Tarvitsen lääkettä.',
     danger: 'Olen todella heikkona. Tule pian!',
     challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
-    visit: {
+    named: {
       play: (nick) => `${nick} kävi leikkimässä.`,
       flower: (nick) => `${nick} toi minulle kukan!`,
       cake: (nick) => `${nick} toi minulle kakun!`,
       ball: (nick) => `${nick} toi minulle pallon!`,
+      ask: (nick) => `${nick} kysyy: voisitko hoitaa lemmikkiäni?`,
+      accept: (nick) => `${nick} hoitaa minua nyt!`,
+      decline: (nick) => `${nick} ei voi hoitaa minua juuri nyt.`,
+      return: (nick) => `${nick} lähetti minut kotiin. Tule hakemaan!`,
+      guest: (name) => `Hoidossasi oleva ${name} tarvitsee jotain.`,
     },
   },
   notifyTrouble: {

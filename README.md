@@ -58,6 +58,13 @@ Saves on players' phones must keep working: give every new saved field a default
 MORE > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
 home. There's no limit to how long or how often, but nobody can play with a pet that's away.
 
+## Pet sitting
+
+FAMILY > PET SITTING asks a relative to look after the pet. The owner's phone keeps the pet itself, on holiday: only its needs
+(hunger, joy and so on) travel, and come back when it's fetched home. So it can always be fetched, even without a connection,
+and is then as it left. In care it doesn't age, grow or die, and its health stops falling at 30. The relative's phone does the
+looking after (`src/family/stay.ts`), and the server passes messages on. The first pet looked after earns the relative a chef's hat.
+
 ## Outfits
 
 `src/outfits.ts` lists what can be worn, and `src/app/wardrobe.ts` how each is earned. That's worked out from the save alone, so
@@ -80,9 +87,9 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won, visits, and each pet's name and looks, until the player leaves the family. For phones with notifications on it
-also keeps the browser's push address and the times of coming reminders, until they're turned off. Nothing a relative does
-can harm a pet or change what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
+It keeps nicknames, scores, numbers of games won, visits, each pet's name and looks, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
+also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
+a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 
 `.github/workflows/server.yml` publishes it when `server` changes on `main`. It needs two repository secrets,
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit), and does nothing without them.

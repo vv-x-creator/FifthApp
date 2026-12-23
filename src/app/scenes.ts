@@ -2,15 +2,16 @@ import { LANGUAGE_NAMES, t, type GameId } from '../i18n';
 import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, RECORD, STAND, type Moment } from '../display/moments';
 import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { CROWN, HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
+import { CROWN, ICONS, MEAL, SNACK } from '../display/sprites';
 import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
 import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
 import { ageInDays, isAlive, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
-import { drawAntic, drawWinter, pickAntic, rhythm } from './antics';
+import { drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
+import { CareScene } from '../family/stay';
 import { HolidayHelpScene } from './holiday';
 import { BigMoment } from './interlude';
 import { isChristmas, WardrobeScene } from './wardrobe';
@@ -153,33 +154,20 @@ export class HomeScene implements Scene {
     drawIcons(s, this.app, this.selected);
     s.rect(0, FLOOR, WIDTH, 1);
     const winter = isChristmas(this.app.now());
-    if (winter) drawWinter(s, this.time, FLOOR, pet.poops === 0);
+    const guests = this.app.family?.guests ?? [];
+    const guest = guests.find(({ pet }) => needsAttention(pet)) ?? guests[0];
+    if (winter) drawWinter(s, this.time, FLOOR, pet.poops === 0 && !guest);
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
       return;
     }
 
-    for (let i = 0; i < pet.poops; i++) s.sprite(POOP, 85 - (i % 2) * 12, FLOOR - 8 - Math.floor(i / 2) * 9);
-    const asleep = pet.sleep !== 'awake';
-    // Paces back and forth, keeping clear of the poop on the right.
-    const path = 36;
-    const { walked, round, since } = rhythm(this.time);
-    const step = Math.floor(walked / 500) % (path * 2);
-    const fussing = !asleep && pet.tantrum > 0;
-    const stomp = Math.floor(this.time / 160) % 2 ? 3 : 0;
-    const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
-    if (since !== null && !asleep && !fussing && !pet.sick) {
-      return drawAntic(s, pet, pickAntic(pet, round), x, FLOOR, since, winter);
+    if (guest && pet.poops === 0) {
+      // A relative's pet in the corner, calling if it needs something.
+      drawPet(s, guest.pet, 85, FLOOR);
+      if (needsAttention(guest.pet) && beat % 2) s.sprite(ICONS.attention, 80, 45);
     }
-    drawPet(s, pet, x, FLOOR - (asleep ? 0 : fussing ? stomp : beat % 2), { look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
-    if (asleep) {
-      s.sprite(ZED, 54, 48 - (beat % 2));
-      if (beat % 4 > 1) s.sprite(ZED, 63, 38);
-    } else if (pet.sick) {
-      s.sprite(SKULL, x + 14, 38 + (beat % 2));
-    } else if (pet.happy > 90 && beat % 6 < 2) {
-      s.sprite(HEART, x + 14, 40);
-    }
+    drawLife(s, pet, this.time, FLOOR, winter);
   }
 
   describe(): string {
@@ -203,8 +191,15 @@ export class HomeScene implements Scene {
 
 export function openMore(app: App, back: () => void, index = 0): void {
   const words = t().list;
+  const guests = app.family?.guests ?? [];
+  // Pets in the player's care come first, and move the rest down.
+  const openAt = (row: number) => () => openMore(app, back, row + guests.length);
   app.go(new ListScene(app, words.more, back, [
-    { label: words.album, run: () => app.go(new AlbumScene(app, () => openMore(app, back, 0))) },
+    ...guests.map(({ id, nick, pet }, i) => ({
+      label: t().stay.guest(pet.name || nick),
+      run: () => { app.beep('confirm'); app.go(new CareScene(app, app.family!, id, () => openMore(app, back, i))); },
+    })),
+    { label: words.album, run: () => app.go(new AlbumScene(app, openAt(0))) },
     {
       label: words.name,
       run: () => {
@@ -214,8 +209,8 @@ export function openMore(app: App, back: () => void, index = 0): void {
       },
     },
     { label: words.share, run: () => app.openShare() },
-    { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, () => openMore(app, back, 3)); } },
-    ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, () => openMore(app, back, 4)) }] : []),
+    { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, openAt(3)); } },
+    ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, openAt(4)) }] : []),
     {
       label: t().wardrobe.title,
       run: () => {
@@ -224,12 +219,12 @@ export function openMore(app: App, back: () => void, index = 0): void {
           return app.beep('refuse');
         }
         app.beep('confirm');
-        app.go(new WardrobeScene(app, () => openMore(app, back, app.family ? 5 : 4)));
+        app.go(new WardrobeScene(app, openAt(app.family ? 5 : 4)));
       },
     },
     ...(app.onHoliday ? [] : [{
       label: t().holiday.title,
-      run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, () => openMore(app, back, app.family ? 6 : 5))); },
+      run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(app.family ? 6 : 5))); },
     }]),
   ], index));
 }
@@ -281,7 +276,9 @@ export class ListScene implements Scene {
     private readonly back: () => void,
     private readonly items: ListItem[],
     private index = 0,
-  ) {}
+  ) {
+    this.index = Math.min(index, items.length - 1);
+  }
 
   press(button: Button): void {
     if (button === 'B') return this.items[this.index]!.run();

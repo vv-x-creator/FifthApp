@@ -72,3 +72,7 @@ export const LOSE_HAPPY = 8;
 export const VISIT_HAPPY = 10;
 export const GIFT_HAPPY = 10;
 export const CHALLENGE_HAPPY = 30;
+/** For looking after a relative's pet. */
+export const THANKS_HAPPY = 20;
+/** Health never drops below this while a relative looks after the pet. */
+export const CARE_MIN_HEALTH = 30;

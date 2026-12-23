@@ -5,6 +5,8 @@ export const REMINDERS = ['hatched', 'grown', 'hungry', 'sad', 'dirty', 'sick', 
 export type ReminderKind = (typeof REMINDERS)[number];
 /** Something the pet will need, unless the player comes by before that. */
 export interface Reminder { kind: ReminderKind; at: number }
+/** The same about a relative's pet in the player's care, with its name. */
+export interface GuestReminder { kind: 'guest'; at: number; who: string }
 
 /** Where and how to reach one phone, as its browser gave it. */
 export interface PushAddress { endpoint: string; p256dh: string; auth: string }
@@ -17,7 +19,7 @@ export interface PhoneRequest {
   /** Minutes from local time to UTC, as Date.getTimezoneOffset() gives it. */
   offset: number;
   /** Replaces everything planned before. */
-  plan: Reminder[];
+  plan: (Reminder | GuestReminder)[];
   /** Asks for a first notification right away, to show that they work. */
   hello?: boolean;
 }
@@ -45,7 +47,8 @@ export function isPushAddress(value: unknown): value is PushAddress {
     && /^[\w-]{87}$/.test(String(p256dh)) && /^[\w-]{22}$/.test(String(auth));
 }
 
-export function isReminder(value: unknown): value is Reminder {
-  const { kind, at } = (value ?? {}) as Partial<Reminder>;
+export function isReminder(value: unknown): value is Reminder | GuestReminder {
+  const { kind, at, who } = (value ?? {}) as Partial<GuestReminder | (Reminder & { who?: undefined })>;
+  if (kind === 'guest') return typeof who === 'string' && who !== '' && who.length <= 10 && Number.isSafeInteger(at);
   return REMINDERS.includes(kind as ReminderKind) && Number.isSafeInteger(at);
 }

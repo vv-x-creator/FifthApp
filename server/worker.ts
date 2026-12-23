@@ -1,8 +1,8 @@
 import {
-  isCard, isNick, isScore, isTaken, isVisit, isWins, weekOf,
-  type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport,
+  isCard, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport,
 } from '../src/family/protocol.ts';
-import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutVisits, unlinkPhones } from './notify.ts';
+import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -210,10 +210,44 @@ function judgeChallenge(db: Database, family: string, now: number): Statement[] 
   ];
 }
 
+const NO_CARE = JSON.stringify({ meal: 0, play: 0, clean: 0, medicine: 0 });
+/** Rebuilt field by field, like cards. */
+const needsText = ({ hunger, happy, energy, hygiene, health, poops, poopIn, sick, sleep, awakeUntil, lastTick, seed }: NonNullable<StayReport['needs']>) =>
+  JSON.stringify({ hunger, happy, energy, hygiene, health, poops, poopIn, sick, sleep, awakeUntil, lastTick, seed });
+const logText = ({ meal, play, clean, medicine }: NonNullable<StayReport['log']>) => JSON.stringify({ meal, play, clean, medicine });
+
+/** Each step only works for the right person and at the right time, so repeats and latecomers change nothing. */
+function moveStay(db: Database, me: Me, { id, kind, to, needs, log }: StayReport, now: number): Statement[] {
+  const carerStep = (status: string, from: string) => db.prepare(
+    'UPDATE stays SET status = ?, at = ?, needs = COALESCE(?, needs), log = COALESCE(?, log) WHERE id = ? AND carer = ? AND status = ?',
+  ).bind(status, now, needs ? needsText(needs) : null, log ? logText(log) : null, id, me.id, from);
+  switch (kind) {
+    case 'ask': return [
+      // One pet can only be in one place.
+      db.prepare(
+        "UPDATE stays SET status = CASE status WHEN 'asked' THEN 'cancelled' ELSE 'ended' END, at = ? WHERE owner = ? AND id <> ? AND status IN ('asked', 'caring')",
+      ).bind(now, me.id, id),
+      db.prepare(
+        `INSERT OR IGNORE INTO stays (id, owner, carer, status, at, needs, log)
+         SELECT ?1, ?2, ?3, 'asked', ?4, ?5, ?6 WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?7)`,
+      ).bind(id, me.id, to!, now, needsText(needs!), NO_CARE, me.family),
+    ];
+    case 'end': return [db.prepare(
+      "UPDATE stays SET status = CASE status WHEN 'asked' THEN 'cancelled' ELSE 'ended' END, at = ? WHERE id = ? AND owner = ? AND status IN ('asked', 'caring')",
+    ).bind(now, id, me.id)];
+    case 'accept': return [carerStep('caring', 'asked')];
+    case 'decline': return [carerStep('declined', 'asked')];
+    case 'care': return [carerStep('caring', 'caring')];
+    case 'return': return [carerStep('returned', 'caring')];
+    case 'seen': return [db.prepare('UPDATE stays SET seen = 1 WHERE id = ? AND carer = ?').bind(id, me.id)];
+  }
+}
+
 /** Takes in what a member did since last time, and tells them how the family is doing. */
 async function sync(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView }> {
   const me = await whoIs(request, db);
   const week = weekOf(now);
+  const stays = list(body.stays, isStayReport);
   if (!isCard(body.card)) throw new Refusal('bad-request');
   await db.batch([
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
@@ -231,10 +265,13 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
          AND (SELECT COUNT(*) FROM visits WHERE sender = ?2 AND receiver = ?3 AND at > ?7) < ?8`,
     ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
     ...list(body.taken, isTaken).map((id) => db.prepare('UPDATE visits SET taken = 1 WHERE id = ? AND receiver = ?').bind(id, me.id)),
+    ...stays.flatMap((stay) => moveStay(db, me, stay, now)),
+    db.prepare("DELETE FROM stays WHERE owner = ? AND at < ? AND status NOT IN ('asked', 'caring')").bind(me.id, now - 60 * DAY),
     db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
     dropNews(db, me.id),
   ]);
   await tellAboutChallenge(db, me, now);
+  if (stays.length) await tellAboutStays(db, me.id, stays, now);
   if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
   return { view: await look(db, me, now) };
 }
@@ -256,11 +293,18 @@ async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
     .all<{ member: string; count: number }>();
   const won = await db.prepare('SELECT week FROM challenges WHERE family = ? AND done IS NOT NULL AND week > ? ORDER BY week').bind(me.family, week - KEEP_WEEKS)
     .all<{ week: number }>();
+  // One's own latest, and those in one's care until the thanks have been seen.
+  const stays = await db.prepare(
+    `SELECT id, owner, carer, status, at, needs, log FROM stays
+     WHERE id = (SELECT id FROM stays WHERE owner = ?1 AND status <> 'cancelled' ORDER BY at DESC LIMIT 1)
+       OR (carer = ?1 AND seen = 0 AND status IN ('asked', 'caring', 'ended')) ORDER BY at`,
+  ).bind(me.id).all<Omit<Stay, 'needs' | 'log'> & { needs: string; log: string }>();
   return {
     code: me.code, me: me.id, week,
     members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
     scores: scores.results.map((s) => ({ ...s })),
     inbox: inbox.results.map((m) => ({ ...m })),
+    stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
     ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
   };
 }
@@ -274,6 +318,9 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM notes WHERE key = ?').bind(`visit:${me.id}`),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM wins WHERE member = ?').bind(me.id),
+    // Whoever they were looking after can go home.
+    db.prepare("UPDATE stays SET status = 'returned' WHERE carer = ? AND status IN ('asked', 'caring')").bind(me.id),
+    db.prepare('DELETE FROM stays WHERE owner = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

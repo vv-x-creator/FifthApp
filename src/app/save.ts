@@ -1,8 +1,8 @@
 import { hasGlyph } from '../display/font';
-import { isScore, isTaken, isVisit, isWins, weekOf, type ScoreReport, type VisitReport, type WinReport } from '../family/protocol';
+import { isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, weekOf, type CareLog, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type Language } from '../i18n';
-import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Needs, type Pet, type TeenForm } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
 export type Shell = (typeof SHELLS)[number];
@@ -45,7 +45,12 @@ export interface Membership {
   wins: WinReport[];
   /** The first week whose challenge counts for this player. */
   since: number;
+  /** Steps of pets' stays with relatives, still to be delivered. */
+  stays: StayReport[];
+  /** Relatives' pets in this player's care, by stay, as they were after the last thing done. */
+  guests: Record<string, Guest>;
 }
+export interface Guest { needs: Needs; log: CareLog }
 
 export interface Save {
   version: 1;
@@ -69,6 +74,10 @@ export interface Save {
   gotGift: boolean;
   /** Weeks in which the player's family won its challenge. */
   wonWeeks: number[];
+  /** Which relative looks after the pet, if any. The pet itself stays here, on holiday. */
+  stay: { id: string; nick: string } | null;
+  /** Whether the player has ever looked after a relative's pet. */
+  cared: boolean;
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -77,12 +86,12 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [] };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false };
 }
 
 /** Starts the next pet, keeping scores and settings. */
 export function nextGeneration(save: Save, now: number): Save {
-  return { ...save, pet: { ...newEgg(now, randomSeed()), worn: save.pet.worn }, generation: save.generation + 1, holiday: null };
+  return { ...save, pet: { ...newEgg(now, randomSeed()), worn: save.pet.worn }, generation: save.generation + 1, holiday: null, stay: null };
 }
 
 /** Adds what the album should know about the current pet. Call once when it dies. */
@@ -139,6 +148,8 @@ function parseFamily(value: unknown): Membership | null {
     scores: list(family.scores, isScore), visits: list(family.visits, isVisit), taken: list(family.taken, isTaken),
     visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
     wins: list(family.wins, isWins), since: Number.isInteger(family.since) ? family.since! : 0,
+    stays: list(family.stays, isStayReport),
+    guests: Object.fromEntries(Object.entries(family.guests ?? {}).filter(([, g]) => isNeeds(g?.needs) && isLog(g?.log))),
   };
 }
 
@@ -172,6 +183,7 @@ export function parseSave(text: string | null): Save | null {
     pet.name = cleanName(pet.name);
     pet.worn = tidyOutfits(pet.worn);
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
+    const holiday = Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null;
     return {
       version: 1,
       pet,
@@ -184,7 +196,9 @@ export function parseSave(text: string | null): Save | null {
       past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
         .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
       family: parseFamily(data.family),
-      holiday: Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null,
+      holiday,
+      stay: holiday !== null && isTaken(data.stay?.id) && typeof data.stay.nick === 'string' ? { id: data.stay.id, nick: data.stay.nick } : null,
+      cared: data.cared === true,
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
       wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],
