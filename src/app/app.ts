@@ -14,6 +14,8 @@ export interface AppDeps {
   hourOf?: HourOf;
   /** Opens the backup window, which needs real text fields. */
   openBackup?: () => void;
+  /** Opens the window for sharing a picture of the pet. */
+  openShare?: () => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
@@ -89,6 +91,10 @@ export class App {
   update(changes: Partial<Save>): void {
     this.save = { ...this.save, ...changes };
     this.deps.persist(this.save);
+  }
+
+  openShare(): void {
+    this.deps.openShare?.();
   }
 
   openBackup(): void {

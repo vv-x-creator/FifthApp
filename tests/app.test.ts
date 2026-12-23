@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { App } from '../src/app/app';
 import { fromCode, loadSave, newSave, parseSave, toCode, type Save } from '../src/app/save';
+import { drawShareCard, shareText } from '../src/app/share-card';
 import { GLYPHS } from '../src/display/font';
 import { Screen } from '../src/display/screen';
 import { GAMES } from '../src/games';
@@ -72,7 +73,7 @@ it('remembers forms and past pets in the album', () => {
 
 it('changes sound and shell from the menu', () => {
   const { app, press, stored } = setup();
-  press('AAAAAAAABAB');
+  press('AAAAAAAABAAB');
   expect(app.describe()).toBe('MORE menu: SOUND OFF');
   press('AB');
   expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
@@ -110,6 +111,17 @@ it('only hints at when the pet grows next', () => {
   expect(child(3 * 60)).toContain('grows: SOON');
   expect(child(20)).toContain('grows: ANY MOMENT');
   expect(about({ stage: 'adult', form: 'ok', ageMinutes: 5 * 1440 })).toContain('FULLY GROWN');
+});
+
+it('describes the pet for sharing', () => {
+  const text = (changes: Partial<Pet>) => {
+    const { app } = setup(changes);
+    drawShareCard(new Screen(), app.save);
+    return shareText(app.save);
+  };
+  expect(text({ stage: 'egg', ageMinutes: 0 })).toContain('egg is about to hatch');
+  expect(text({ stage: 'child', ageMinutes: 1500 })).toContain('My Child is 1 day old!');
+  expect(text({ stage: 'adult', teenForm: 'wild', form: 'round', ageMinutes: 9000 })).toContain('My Dumpling is 6 days old!');
 });
 
 it('scolds from the menu, fairly or not', () => {

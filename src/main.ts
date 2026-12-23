@@ -2,7 +2,9 @@ import './style.css';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
 import { loadSave, parseSave, writeSave } from './app/save';
+import { setUpShare } from './app/share';
 import { Beeper } from './app/sound';
+import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
 import type { Button } from './games/types';
 
@@ -31,8 +33,10 @@ const app = new App({
   persist: (s) => writeSave(localStorageOrNothing(), saveKey, s),
   beep: beeper.play,
   openBackup: () => backup.open(),
+  openShare: () => share.open(),
 });
 const backup = setUpBackup(app);
+const share = setUpShare(app);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -43,12 +47,7 @@ const screen = new Screen();
 
 function paint(): void {
   app.draw(screen);
-  g.fillStyle = '#a9b98a';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#1d2416';
-  screen.pixels.forEach((on, i) => {
-    if (on) g.fillRect((i % WIDTH) * PIXEL, Math.floor(i / WIDTH) * PIXEL, PIXEL - 0.5, PIXEL - 0.5);
-  });
+  paintLcd(g, screen, 0, 0, PIXEL);
   const { shell } = app.save;
   if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
   const text = app.describe();
@@ -87,8 +86,11 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
   });
 }
 
+// Touch screens only allow audio from the end of a tap, not its start.
+for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => beeper.unlock());
+
 addEventListener('keydown', (event) => {
-  if (backup.isOpen()) return;
+  if (document.querySelector('dialog[open]')) return;
   const button = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
   if (!button || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();

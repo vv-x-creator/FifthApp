@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>FifthApp</title>
+    <title>Tamagotcha</title>
     <meta name="description" content="A pocket pixel pet to hatch, feed and play with." />
     <meta name="theme-color" content="#f3d9c9" />
+    <meta name="apple-mobile-web-app-title" content="Tamagotcha" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
@@ -30,6 +31,14 @@
       <button type="button" id="restore">Restore</button>
       <p id="backup-message" role="alert"></p>
       <button type="button" id="backup-close" class="plain">Close</button>
+    </dialog>
+    <dialog id="share" aria-labelledby="share-title">
+      <h1 id="share-title">Share your pet</h1>
+      <img id="share-picture" width="1080" height="1080" alt="" />
+      <button type="button" id="share-send" hidden>Share</button>
+      <a id="share-save" class="button plain" download="my-pet.png">Save picture</a>
+      <p id="share-message" role="alert"></p>
+      <button type="button" id="share-close" class="plain">Close</button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,0 +1,76 @@
+import { paintLcd } from '../display/lcd';
+import { Screen, WIDTH } from '../display/screen';
+import type { App } from './app';
+import { drawShareCard, shareText } from './share-card';
+
+const SIZE = 1080;
+const PIXEL = 9;
+
+/** Wires up the share window in index.html. Nothing leaves the device until the player picks where to send it. */
+export function setUpShare(app: App) {
+  const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+  const dialog = find<HTMLDialogElement>('share');
+  const picture = find<HTMLImageElement>('share-picture');
+  const send = find<HTMLButtonElement>('share-send');
+  const save = find<HTMLAnchorElement>('share-save');
+  const message = find('share-message');
+  const link = location.origin + location.pathname;
+  let file: File | null = null;
+
+  function render(): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SIZE;
+    const g = canvas.getContext('2d')!;
+    const color = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim();
+    const lcd = WIDTH * PIXEL;
+    const left = (SIZE - lcd) / 2;
+    const top = 72;
+    g.fillStyle = color('--main');
+    g.fillRect(0, 0, SIZE, SIZE);
+    g.fillStyle = '#fbe9b7';
+    g.beginPath();
+    g.roundRect(left - 30, top - 30, lcd + 60, lcd + 60, 48);
+    g.fill();
+    const screen = new Screen();
+    drawShareCard(screen, app.save);
+    paintLcd(g, screen, left, top, PIXEL);
+    g.fillStyle = '#ffffff';
+    g.font = '600 38px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText((location.host + location.pathname).replace(/\/$/, ''), SIZE / 2, SIZE - 46, SIZE - 80);
+    return canvas;
+  }
+
+  send.addEventListener('click', async () => {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], text: `${shareText(app.save)} ${link}` });
+      dialog.close();
+    } catch (error) {
+      // Closing the share sheet without choosing anything is not a problem.
+      if ((error as Error).name !== 'AbortError') message.textContent = "Sharing didn't work. Save the picture instead.";
+    }
+  });
+  find('share-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    URL.revokeObjectURL(picture.src);
+    picture.removeAttribute('src');
+    file = null;
+  });
+
+  return {
+    open() {
+      message.textContent = '';
+      send.hidden = true;
+      dialog.showModal();
+      // The picture must be ready before the tap on Share: browsers reject a late share request.
+      render().toBlob((blob) => {
+        if (!blob || !dialog.open) return;
+        file = new File([blob], 'my-pet.png', { type: 'image/png' });
+        picture.src = save.href = URL.createObjectURL(blob);
+        picture.alt = `${shareText(app.save)} Picture with its best minigame scores.`;
+        send.hidden = !navigator.canShare?.({ files: [file] });
+      }, 'image/png');
+    },
+  };
+}

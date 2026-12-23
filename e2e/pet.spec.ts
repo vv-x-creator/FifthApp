@@ -48,11 +48,11 @@ test('one tap is one press, and the keyboard works too', async ({ page }) => {
 
 test('a backup restores the pet in a different browser', async ({ page, browser }) => {
   const openBackup = async (p: Page) => {
-    for (const key of 'AAAAAAAABAAAB') await button(p, key).tap();
+    for (const key of 'AAAAAAAABAAAAB') await button(p, key).tap();
     await expect(p.getByRole('dialog')).toBeVisible();
   };
   await page.goto('/');
-  for (const key of 'AAAAAAAABAABCC') await button(page, key).tap();
+  for (const key of 'AAAAAAAABAAABCC') await button(page, key).tap();
   await expect(page.locator('body')).toHaveAttribute('data-shell', 'blue');
   await openBackup(page);
   const code = await page.locator('#backup-code').inputValue();
@@ -60,7 +60,7 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
   const other = await (await browser.newContext()).newPage();
   await other.goto('http://localhost:4173');
   for (let i = 0; i < 8; i++) await other.keyboard.press('1');
-  for (const key of ['2', '1', '1', '1', '2']) await other.keyboard.press(key);
+  for (const key of ['2', '1', '1', '1', '1', '2']) await other.keyboard.press(key);
   await other.locator('#restore-code').fill('nonsense');
   await other.locator('#restore').click();
   await expect(other.getByRole('alert')).toContainText("doesn't work");
@@ -71,6 +71,38 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
   await expect(other.locator('body')).toHaveAttribute('data-shell', 'blue');
   await expect(other.getByRole('dialog')).toBeHidden();
   expect((await savedPet(other)).seed).toBe((await savedPet(page)).seed);
+});
+
+test('shares a picture through the phone, or saves it where sharing is missing', async ({ page }) => {
+  const openShare = async () => {
+    for (const key of 'AAAAAAAABAB') await button(page, key).tap();
+    await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
+  };
+  await page.addInitScript(() => {
+    const shared: unknown[] = [];
+    Object.assign(window, { shared });
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: async (data: ShareData) => {
+        shared.push({ text: data.text, type: data.files![0]!.type, active: navigator.userActivation.isActive });
+      },
+    });
+  });
+  await page.goto('/');
+  await openShare();
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([
+    { text: 'My egg is about to hatch! Raise your own pet: http://localhost:4173/', type: 'image/png', active: true },
+  ]);
+
+  await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
+  await page.reload();
+  await openShare();
+  await expect(page.locator('#share-send')).toBeHidden();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Save picture' }).tap();
+  expect((await download).suggestedFilename()).toBe('my-pet.png');
 });
 
 test('works offline after one visit', async ({ page, context }) => {
