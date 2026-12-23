@@ -39,7 +39,7 @@ export const POOP_MINUTES_MIN = 150;
 export const POOP_MINUTES_SPREAD = 150;
 
 /** Health lost per waking hour for each problem, and regained when there are none. */
-export const HARM = { starving: 2, sick: 2, filthy: 0.75, miserable: 0.75 };
+export const HARM = { starving: 1, sick: 1, filthy: 0.375, miserable: 0.375 };
 export const HEALTH_RECOVERY = 5;
 
 /** Chance per waking hour of falling sick. */

@@ -34,7 +34,7 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 - It lives 7 to 10 days. Good care gives a longer life. Care, manners, minigame wins and snacks decide which of three teens and six adults it becomes.
 - Children and teens sometimes throw a tantrum: they call for you with nothing wrong. Scold them then to teach manners. A snack also stops it, but spoils them.
 - It sleeps from 22:00 to 08:00, and its needs pause.
-- It can die of neglect, but not from a single day away.
+- It can die of neglect, but only after about three days alone. One good visit a day keeps it well; playing matters as much as food.
 - You name the pet when it hatches, or later from the MORE menu (up to 10 characters).
 - The MORE menu also has an album of forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
 - Minigames: Left/Right, Rock Paper Scissors and Stop It (from baby), Catch (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
