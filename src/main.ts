@@ -1,4 +1,5 @@
 import './style.css';
+import { setUpAge } from './app/age';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
 import { setUpName } from './app/name';
@@ -62,9 +63,11 @@ const app = new App({
   openFamily: () => familyWindow?.open(),
   openNotify: () => notifyWindow?.open(),
   openName: () => name.open(),
+  openAge: () => age.open(),
   openShare: () => share.open(),
 });
 const backup = setUpBackup(app);
+const age = setUpAge(app);
 // Without an address the game simply has no family menu. Test pets stay out of it.
 const familyUrl: string = import.meta.env.VITE_FAMILY_URL ?? '';
 if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
@@ -86,7 +89,10 @@ setInterval(() => {
 }, 20_000);
 // Asked the first time the installed app is opened. Phones show their own question only after a tap,
 // so this window comes first. Never in a browser, where a no would also hold for the app on Android.
-if (isInstalled() && app.notifier?.shouldOffer()) notifyWindow?.offer();
+const offerNotifications = () => { if (isInstalled() && app.notifier?.shouldOffer()) notifyWindow?.offer(); };
+// Everyone is asked their age once, before that.
+if (app.save.adult === null && speed === 1) age.open(offerNotifications);
+else offerNotifications();
 const name = setUpName(app);
 const share = setUpShare(app);
 
@@ -104,6 +110,9 @@ function paint(): void {
   stage.draw(calm.matches ? null : app.scene.moment ?? null);
   const { shell } = app.save;
   if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
+  // The whole toy rocks with a drunk pet, except while the page is busy with something bigger.
+  const rocking = app.dizziness > 2 && !app.scene.moment;
+  document.body.classList.toggle('rocking', rocking);
   translatePage();
   const text = app.describe();
   if (status.textContent !== text) status.textContent = text;

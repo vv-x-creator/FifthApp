@@ -53,6 +53,16 @@ All balance numbers are in `src/sim/config.ts`.
 
 Saves on players' phones must keep working: give every new saved field a default in `parseSave` (`src/app/save.ts`).
 
+## Adult mode
+
+Everyone is asked their age once. The save only remembers whether they are 18 or older, and the question can be answered again in the settings.
+Nothing a child sees may hint that adults get more, or they'd have a reason to lie: the question, the settings and what happens after
+answering are the same for everyone.
+Adults can give chocolate, and a drink (glögi at Christmas, wine otherwise) to a fully grown pet. Too much chocolate makes it
+sick for a while. A drunk pet staggers, the screen sways, games run faster, and the next morning it has a hangover, which water
+and food shorten. None of this harms its health, and relatives never see it: `drunk`, `hangover`, `chocolate` and `upset`
+are left out of everything sent to the family server. The rules are in `src/sim/pet.ts`, the rest in `src/app/party.ts`.
+
 ## Holiday
 
 MORE > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called

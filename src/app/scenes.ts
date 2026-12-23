@@ -7,13 +7,14 @@ import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
 import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, isAlive, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, drunkenness, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import { drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { CareScene } from '../family/stay';
 import { HolidayHelpScene } from './holiday';
 import { BigMoment } from './interlude';
+import { treats } from './party';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
@@ -96,6 +97,7 @@ export class HomeScene implements Scene {
               if (fussing) app.say(t().notices.spoiled);
             },
           },
+          ...treats(app, back),
         ]));
       case 'play': {
         app.beep('confirm');
@@ -180,6 +182,8 @@ export class HomeScene implements Scene {
       pet.sleep !== 'awake' && words.asleep,
       pet.sick && words.sick,
       pet.tantrum > 0 && words.tantrum,
+      drunkenness(pet) !== 'sober' && words[drunkenness(pet) === 'tipsy' ? 'tipsy' : 'drunk'],
+      isHungover(pet) && words.hungover,
       pet.hunger < 25 && words.hungry,
       pet.happy < 25 && words.unhappy,
       pet.energy < 15 && words.tired,
@@ -261,6 +265,8 @@ function openSettings(app: App, back: () => void, index = 0): void {
       note: () => (app.notifier!.on ? words.on : words.off),
       run: () => app.openNotify(),
     }] : []),
+    // Looks the same whatever the answer was, so that nobody learns there's something to gain.
+    { label: words.age, run: () => app.openAge() },
   ], index));
 }
 
@@ -657,7 +663,13 @@ class GameScene implements Scene {
 
   tick(ms: number): void {
     const { result } = this.session;
-    if (!result) return this.session.tick(ms);
+    if (!result) {
+      this.session.tick(ms);
+      // Everything goes too fast for a drunk.
+      const rush = { sober: 0, tipsy: 0.2, drunk: 0.5, out: 0.5 }[drunkenness(this.app.pet)];
+      if (rush && !this.session.result) this.session.tick(ms * rush);
+      return;
+    }
     // Hold the final frame briefly so you can see what happened.
     if ((this.overFor += ms) < 700) return;
     const previous = this.app.save.highScores[this.mode.id] ?? 0;

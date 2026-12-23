@@ -3,6 +3,7 @@ import { drawPet, moodOf } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { BUBBLE, BUTTERFLY, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
+import { drawParty } from './party';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
 export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look';
@@ -43,10 +44,11 @@ export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winte
   for (let i = 0; i < pet.poops; i++) s.sprite(POOP, 85 - (i % 2) * 12, floor - 8 - Math.floor(i / 2) * 9);
   const beat = Math.floor(time / 500);
   const asleep = pet.sleep !== 'awake';
+  if (drawParty(s, pet, time, floor)) return;
   // Paces back and forth, keeping clear of the poop on the right.
   const path = 36;
   const { walked, round, since } = rhythm(time);
-  const step = Math.floor(walked / 500) % (path * 2);
+  const step = Math.floor(walked / (pet.sick ? 1000 : 500)) % (path * 2);
   const fussing = !asleep && pet.tantrum > 0;
   const stomp = Math.floor(time / 160) % 2 ? 3 : 0;
   const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);

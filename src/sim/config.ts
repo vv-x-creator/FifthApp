@@ -76,3 +76,24 @@ export const CHALLENGE_HAPPY = 30;
 export const THANKS_HAPPY = 20;
 /** Health never drops below this while a relative looks after the pet. */
 export const CARE_MIN_HEALTH = 30;
+
+/** Adult mode. A drink adds this much, and it wears off at this rate an hour. */
+export const DRINK = 30;
+export const SOBERING = 20;
+export const TIPSY_AT = 10;
+export const DRUNK_AT = 45;
+export const OUT_AT = 80;
+export const DRINK_HAPPY = 15;
+/** Minutes awake that a hangover lasts, after being drunk and after passing out. */
+export const HANGOVER = 3 * HOUR;
+export const BAD_HANGOVER = 6 * HOUR;
+/** Water sobers up a little, and shortens a hangover by this many minutes. A meal does too. */
+export const WATER_SOBERS = 10;
+export const WATER_CURES = 75;
+export const MEAL_CURES = 60;
+/** The first piece of chocolate is safe. Each one still in the belly adds this chance of falling sick. */
+export const CHOCOLATE_RISK = 0.25;
+export const CHOCOLATE_HAPPY = 20;
+export const CHOCOLATE_HOURS = 8;
+/** An upset stomach passes by itself in this many minutes, and does no lasting harm. */
+export const UPSET = 12 * HOUR;

@@ -44,6 +44,14 @@ export interface Pet {
   /** Minutes left of a tantrum: calling for attention with nothing wrong. */
   tantrum: number;
   causeOfDeath: 'age' | 'neglect' | null;
+  /** Adult mode only, otherwise all zero. How drunk it is, 0-100. */
+  drunk: number;
+  /** Minutes of hangover to come. It begins once the pet is sober and awake. */
+  hangover: number;
+  /** Pieces of chocolate not yet digested. */
+  chocolate: number;
+  /** Minutes until a sickness from too many treats passes by itself. */
+  upset: number;
   /** What it has on. Only for looks. */
   worn: Outfit[];
   seed: number;
@@ -61,9 +69,14 @@ export function newEgg(now: number, seed: number): Pet {
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, worn: [], seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, worn: [], seed: seed | 0,
   };
 }
+
+export type Drunkenness = 'sober' | 'tipsy' | 'drunk' | 'out';
+export const drunkenness = ({ drunk }: Pet): Drunkenness =>
+  drunk >= C.OUT_AT ? 'out' : drunk >= C.DRUNK_AT ? 'drunk' : drunk >= C.TIPSY_AT ? 'tipsy' : 'sober';
+export const isHungover = (p: Pet) => p.hangover > 0 && p.drunk <= 0;
 
 export const isAlive = (p: Pet) => p.stage !== 'egg' && p.stage !== 'dead';
 export const averageCare = (p: Pet) => (p.careMinutes ? p.careTotal / p.careMinutes : 50);
@@ -132,10 +145,19 @@ function tickMinute(p: Pet, hour: number): void {
 
   p.ageMinutes++;
   updateSleep(p, hour);
+  updateTreats(p);
   if (p.sleep === 'night') p.energy = clamp(p.energy + C.NIGHT_ENERGY / 60);
   else updateNeeds(p);
   updateTantrum(p);
   updateStage(p);
+}
+
+/** Everything enjoyed wears off. None of it can do lasting harm. */
+function updateTreats(p: Pet): void {
+  if (p.drunk > 0) p.drunk = clamp(p.drunk - C.SOBERING / 60);
+  else if (p.hangover > 0 && p.sleep !== 'night') p.hangover--;
+  if (p.chocolate > 0) p.chocolate = Math.max(0, p.chocolate - 1 / (C.CHOCOLATE_HOURS * 60));
+  if (p.upset > 0 && --p.upset === 0) p.sick = false;
 }
 
 function updateSleep(p: Pet, hour: number): void {
@@ -145,7 +167,7 @@ function updateSleep(p: Pet, hour: number): void {
   } else if (p.sleep === 'night') {
     p.sleep = 'awake';
   }
-  if (p.sleep === 'nap' && p.energy >= 100) p.sleep = 'awake';
+  if (p.sleep === 'nap' && p.energy >= 100 && p.drunk < C.DRUNK_AT) p.sleep = 'awake';
   if (p.sleep === 'awake' && p.energy <= 0) p.sleep = 'nap';
 }
 
@@ -171,7 +193,7 @@ function updateNeeds(p: Pet): void {
   if (random(p) < sickChance / 60) p.sick = true;
 
   const harm = (p.hunger <= 0 ? C.HARM.starving : 0)
-    + (p.sick ? C.HARM.sick : 0)
+    + (p.sick && p.upset === 0 ? C.HARM.sick : 0)
     + (p.hygiene <= 0 ? C.HARM.filthy : 0)
     + (p.happy <= 0 ? C.HARM.miserable : 0);
   p.health = clamp(p.health + (harm > 0 ? -harm : C.HEALTH_RECOVERY) / 60);
@@ -220,11 +242,11 @@ function die(p: Pet, cause: 'age' | 'neglect'): void {
 
 // --- Actions -------------------------------------------------------------
 
-export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold';
+export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold' | 'chocolate' | 'drink' | 'water';
 /** Why a pet won't do something. i18n.ts has the words shown for each. */
 export type Refusal =
   | 'STILL AN EGG' | 'GONE' | 'ALREADY CLEAN' | 'TOO TIRED' | 'NOT SLEEPY' | 'ASLEEP' | 'NOT HUNGRY' | 'TOO FULL'
-  | 'NOT SICK' | 'TOO YOUNG' | 'ALL GROWN UP' | 'TOO GRUMPY' | 'TOO SICK' | 'TOO HUNGRY';
+  | 'NOT SICK' | 'TOO YOUNG' | 'ALL GROWN UP' | 'TOO GRUMPY' | 'TOO SICK' | 'TOO HUNGRY' | 'OUT COLD';
 export type Outcome = { pet: Pet; refused: null } | { pet: Pet; refused: Refusal };
 
 /** Applies a player action, or explains in a few words why the pet refuses. */
@@ -241,6 +263,7 @@ export function act(pet: Pet, action: Action): Outcome {
     return accept({ poops: 0, hygiene: 100 });
   }
   if (action === 'sleep') {
+    if (pet.sleep === 'nap' && pet.drunk >= C.OUT_AT) return refuse('OUT COLD');
     if (pet.sleep === 'nap') return pet.energy < 5 ? refuse('TOO TIRED') : accept({ sleep: 'awake' });
     if (pet.sleep === 'night') {
       return accept({
@@ -258,7 +281,7 @@ export function act(pet: Pet, action: Action): Outcome {
   if (pet.sleep !== 'awake') return refuse('ASLEEP');
   switch (action) {
     case 'meal':
-      return pet.hunger > 90 ? refuse('NOT HUNGRY') : accept({ hunger: clamp(pet.hunger + 35) });
+      return pet.hunger > 90 ? refuse('NOT HUNGRY') : accept({ hunger: clamp(pet.hunger + 35), hangover: Math.max(0, pet.hangover - (isHungover(pet) ? C.MEAL_CURES : 0)) });
     case 'snack':
       if (pet.hunger > 97) return refuse('TOO FULL');
       return accept({
@@ -272,7 +295,7 @@ export function act(pet: Pet, action: Action): Outcome {
       });
     case 'medicine':
       return pet.sick
-        ? accept({ sick: false, health: clamp(pet.health + 20), happy: clamp(pet.happy - 5) })
+        ? accept({ sick: false, upset: 0, health: clamp(pet.health + 20), happy: clamp(pet.happy - 5) })
         : refuse('NOT SICK');
     case 'scold':
       if (pet.stage === 'baby') return refuse('TOO YOUNG');
@@ -280,6 +303,34 @@ export function act(pet: Pet, action: Action): Outcome {
       return pet.tantrum > 0
         ? accept({ tantrum: 0, discipline: clamp(pet.discipline + C.SCOLD_LESSON), happy: clamp(pet.happy - 3) })
         : accept({ happy: clamp(pet.happy - C.UNFAIR_SCOLD_HAPPY) });
+    case 'chocolate': {
+      if (pet.sick) return refuse('TOO SICK');
+      const dice = nextRandom(pet.seed);
+      const sick = dice.value < pet.chocolate * C.CHOCOLATE_RISK;
+      return accept({
+        seed: dice.seed,
+        hunger: clamp(pet.hunger + 8),
+        happy: clamp(pet.happy + C.CHOCOLATE_HAPPY),
+        snacks: pet.snacks + 1,
+        chocolate: pet.chocolate + 1,
+        tantrum: 0,
+        ...(sick && { sick, upset: C.UPSET }),
+      });
+    }
+    case 'drink': {
+      if (pet.stage !== 'adult') return refuse('TOO YOUNG');
+      if (pet.sick) return refuse('TOO SICK');
+      const drunk = clamp(pet.drunk + C.DRINK);
+      const out = drunk >= C.OUT_AT;
+      return accept({
+        drunk,
+        happy: clamp(pet.happy + C.DRINK_HAPPY),
+        hangover: Math.max(pet.hangover, out ? C.BAD_HANGOVER : drunk >= C.DRUNK_AT ? C.HANGOVER : 0),
+        ...(out && { sleep: 'nap', awakeUntil: 0 }),
+      });
+    }
+    case 'water':
+      return accept({ drunk: clamp(pet.drunk - C.WATER_SOBERS), hangover: Math.max(0, pet.hangover - C.WATER_CURES) });
     case 'play':
       if (pet.tantrum > 0) return refuse('TOO GRUMPY');
       if (pet.sick) return refuse('TOO SICK');
@@ -295,9 +346,11 @@ export function act(pet: Pet, action: Action): Outcome {
 /** Joy from a finished game. The cost was already paid by the 'play' action. */
 export function rewardPlay(pet: Pet, won: boolean): Pet {
   if (!isAlive(pet)) return pet;
+  // Not much fun with a headache.
+  const joy = (won ? C.WIN_HAPPY : C.LOSE_HAPPY) / (isHungover(pet) ? 2 : 1);
   return {
     ...pet,
-    happy: clamp(pet.happy + (won ? C.WIN_HAPPY : C.LOSE_HAPPY)),
+    happy: clamp(pet.happy + joy),
     wins: pet.wins + (won ? 1 : 0),
   };
 }

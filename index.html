@@ -103,6 +103,16 @@
         <button type="button" id="name-later" class="plain" data-t="later"></button>
       </form>
     </dialog>
+    <dialog id="age" aria-labelledby="age-title">
+      <form id="age-form" novalidate>
+        <h1 id="age-title" data-t="ageTitle"></h1>
+        <label for="age-input" data-t="ageLabel"></label>
+        <input id="age-input" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" />
+        <p id="age-message" role="alert"></p>
+        <button type="submit" data-t="ageOk"></button>
+        <p class="small" data-t="ageWhy"></p>
+      </form>
+    </dialog>
     <dialog id="family" aria-labelledby="family-title">
       <h1 id="family-title" data-t="familyTitle"></h1>
       <div id="family-out">
