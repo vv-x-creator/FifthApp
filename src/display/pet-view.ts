@@ -1,6 +1,6 @@
 import type { Pet } from '../sim/pet';
 import { BODIES, EGG, GRAVE, type Body } from './sprites';
-import { HEIGHT, Screen, WIDTH } from './screen';
+import { HEIGHT, Screen, WIDTH, type Sprite } from './screen';
 
 export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
 
@@ -78,13 +78,34 @@ class Cutout extends Screen {
   }
 }
 
-/** Every pixel of a pet, measured from the middle of its feet. */
-export function petPixels(pet: Pet, pose: PetPose = {}): { x: number; y: number; ink: boolean }[] {
-  const cutout = new Cutout();
-  drawPet(cutout, pet, 48, 60, pose);
-  const pixels: { x: number; y: number; ink: boolean }[] = [];
+/** A lifted-off pixel, measured from the picture's anchor. */
+export interface Pixel { x: number; y: number; ink: boolean }
+
+function lift(cutout: Cutout, anchorX: number, anchorY: number): Pixel[] {
+  const pixels: Pixel[] = [];
   cutout.drawn.forEach((drawn, i) => {
-    if (drawn) pixels.push({ x: (i % WIDTH) - 48, y: Math.floor(i / WIDTH) - 60, ink: cutout.pixels[i] === 1 });
+    if (drawn) pixels.push({ x: (i % WIDTH) - anchorX, y: Math.floor(i / WIDTH) - anchorY, ink: cutout.pixels[i] === 1 });
   });
   return pixels;
+}
+
+/** Every pixel of a pet, measured from the middle of its feet. */
+export function petPixels(pet: Pet, pose: PetPose = {}): Pixel[] {
+  const cutout = new Cutout();
+  drawPet(cutout, pet, 48, 60, pose);
+  return lift(cutout, 48, 60);
+}
+
+/** Every pixel of a sprite, measured from the middle of its bottom edge. */
+export function spritePixels(sprite: Sprite): Pixel[] {
+  const cutout = new Cutout();
+  cutout.sprite(sprite, 0, 0);
+  return lift(cutout, sprite[0]!.length / 2, sprite.length);
+}
+
+/** Every pixel of a line of text, measured from its middle. */
+export function textPixels(text: string): Pixel[] {
+  const cutout = new Cutout();
+  cutout.text(text, 0, 4);
+  return lift(cutout, (text.length * 4 - 1) / 2, 6.5);
 }

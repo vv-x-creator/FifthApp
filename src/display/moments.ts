@@ -3,19 +3,30 @@ import type { Pet } from '../sim/pet';
 /** A big event in a pet's life, played partly on the pixel screen and partly over the whole page. */
 export type Moment =
   | { kind: 'hatch' | 'grow'; time: number; before: Pet; after: Pet }
-  | { kind: 'farewell'; time: number; pet: Pet };
+  | { kind: 'farewell'; time: number; pet: Pet }
+  | { kind: 'record'; time: number; pet: Pet; previous: number; score: number; title: string };
 
 /** Milliseconds from the start. The pixel screen and the page share these to stay in step. */
 export const HATCH = { cracks: [500, 1200, 1900], burst: 2500 } as const;
 export const GROW = { burst: 2100 } as const;
 /** After the burst the pet leaps out of the screen, hangs in the air, and drops back in. */
 export const LEAP = { up: 700, top: 2500, landed: 3100, end: 4700 } as const;
+/** A new high score: the pet leaps out as above, while the score counts up and a crown comes down. */
+export const RECORD = {
+  up: 700, count: 800, counted: 1800, crowned: 2200, fireworks: [1800, 2400, 2900, 3400], top: 4300, landed: 4900, end: 5400,
+} as const;
 export const FAREWELL = { leaves: 1400, words: 3400, end: 7200 } as const;
 
 export const burstAt = (kind: 'hatch' | 'grow') => (kind === 'hatch' ? HATCH : GROW).burst;
 
 /** Where the pet stands on the pixel screen, and its scale there. */
 export const STAND = { x: 48, floor: 62, scale: 2 } as const;
+
+/** The score to show while counting up from the old best. */
+export function countedScore(time: number, previous: number, score: number): number {
+  const t = Math.max(0, Math.min(1, (time - RECORD.count) / (RECORD.counted - RECORD.count)));
+  return Math.round(previous + (score - previous) * (1 - (1 - t) ** 2));
+}
 
 /** A repeatable random number from 0 to 1, so every frame agrees about every particle. */
 export function noise(n: number): number {

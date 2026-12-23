@@ -3,9 +3,11 @@ import { App } from '../src/app/app';
 import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
 import { drawShareCard, shareText } from '../src/app/share-card';
 import { GLYPHS, hasGlyph } from '../src/display/font';
+import { countedScore } from '../src/display/moments';
 import { Screen } from '../src/display/screen';
 import { GAMES } from '../src/games';
 import { MESSAGES, setLanguage, type Language } from '../src/i18n';
+import type { StopBarSession } from '../src/games/stop-bar';
 import type { Button } from '../src/games/types';
 import type { Pet } from '../src/sim/pet';
 
@@ -342,4 +344,43 @@ it('says farewell to the pet as it was, not to a grave', () => {
   wait(16);
   expect(app.pet.stage).toBe('dead');
   expect(app.scene.moment).toMatchObject({ kind: 'farewell', pet: { stage: 'adult', name: 'PULLA' } });
+});
+
+/** Plays Stop It, stopping on target until the score is reached and then missing on purpose. */
+function playStopBar(best: number | undefined, target: number) {
+  const s = setup({ happy: 60, hunger: 80, energy: 90 });
+  if (best !== undefined) s.app.update({ highScores: { 'stop-bar': best } });
+  s.press('AABAABB');
+  const session = (s.app.scene as unknown as { session: StopBarSession }).session;
+  for (let ms = 0; ms < 60_000 && !session.result; ms += 16) {
+    const { start, width } = session.zone;
+    const onTarget = Math.abs(session.marker - start - width / 2) < 3;
+    if (session.score < target ? onTarget : session.marker < 10) s.press('B');
+    s.app.tick(16);
+  }
+  s.wait(750);
+  return s;
+}
+
+it('celebrates a beaten high score, then shows the result', () => {
+  const { app, press, wait } = playStopBar(2, 4);
+  expect(app.describe()).toBe('New high score in STOP IT: 4!');
+  expect(app.scene.moment).toMatchObject({ kind: 'record', previous: 2, score: 4 });
+  press('B'); // leftover tap from the game
+  expect(app.scene.moment).toBeDefined();
+  wait(6000);
+  expect(app.describe()).toBe('You lose. Score 4. New best!');
+  expect(app.save.highScores['stop-bar']).toBe(4);
+  press('B');
+  expect(app.describe()).toContain('Selected: play');
+});
+
+it('does not celebrate a poor first try or an unbeaten score', () => {
+  expect(playStopBar(undefined, 1).app.describe()).toBe('You lose. Score 1. New best!');
+  expect(playStopBar(6, 6).app.describe()).toBe('You win. Score 6.');
+  expect(playStopBar(undefined, 5).app.scene.moment).toMatchObject({ kind: 'record', previous: 0, score: 5 });
+});
+
+it('counts the score up from the old best', () => {
+  expect([0, 800, 1800, 5000].map((time) => countedScore(time, 7, 20))).toEqual([7, 7, 20, 20]);
 });
