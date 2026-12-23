@@ -88,6 +88,10 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
 // Touch screens only allow audio from the end of a tap, not its start.
 for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => beeper.unlock());
 
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) beeper.release();
+});
+
 addEventListener('keydown', (event) => {
   if (document.querySelector('dialog[open]')) return;
   const button = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
