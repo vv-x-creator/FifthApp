@@ -3,7 +3,7 @@ import { addScore, cleanName, type Save, type Store } from '../app/save';
 import {
   BOARDS, isView, weekOf,
   type BoardId, type FamilyError, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
-  type SyncRequest, type VisitKind,
+  type SyncRequest, type VisitKind, type WinReport,
 } from './protocol';
 
 export type Trouble = FamilyError | 'offline';
@@ -76,7 +76,7 @@ export class FamilyClient {
     const reply = await this.post<JoinReply>(code === null ? '/create' : '/join', request);
     if ('error' in reply) return reply.error;
     if (!isView(reply.view)) return 'offline';
-    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {} } });
+    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view) } });
     this.keep(reply.view);
     return null;
   }
@@ -104,8 +104,8 @@ export class FamilyClient {
     const sent = this.app.save.family;
     if (!sent) return;
     this.syncing = true;
-    const { scores, visits, taken } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken };
+    const { scores, visits, taken, wins } = sent;
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
     this.syncing = false;
 
@@ -122,6 +122,8 @@ export class FamilyClient {
             scores: family.scores.filter((s) => !scores.includes(s)),
             visits: family.visits.filter((v) => !visits.includes(v)),
             taken: family.taken.filter((id) => !taken.includes(id)),
+            // This week's count goes on growing. Older ones are done with once a server that knows them has them.
+            wins: family.wins.filter((w) => !reply.view.challenge || w.week >= reply.view.week || !wins.includes(w)),
           },
         });
         this.keep(reply.view);
@@ -166,12 +168,14 @@ export class FamilyClient {
     void this.sync();
   }
 
-  /** Reports a finished game, best or not: it may still be this week's best. */
-  scored(board: BoardId, score: number): void {
+  /** Reports a finished game, best or not: it may still be this week's best, or a win for the challenge. */
+  played(board: BoardId | null, score: number, won: boolean): void {
     const { family } = this.app.save;
-    if (!family || score <= 0) return;
+    const listed = board !== null && score > 0;
+    if (!family || (!listed && !won)) return;
     const at = this.app.now();
-    this.app.update({ family: { ...family, scores: addScore(family.scores, { board, score, at }) } });
+    const scores = listed ? addScore(family.scores, { board, score, at }) : family.scores;
+    this.app.update({ family: { ...family, scores, wins: won ? addWin(family.wins, weekOf(at)) : family.wins } });
     void this.sync();
   }
 
@@ -201,6 +205,28 @@ export class FamilyClient {
     return rows.filter((row) => row.score > 0).sort((a, b) => b.score - a.score);
   }
 
+  /** How the family is doing this week, or null if there's no telling. */
+  get challenge(): { goal: number; total: number; done: boolean; rows: { nick: string; count: number; mine: boolean }[] } | null {
+    const view = this.current;
+    const week = weekOf(this.app.now());
+    if (!view?.challenge || view.week !== week) return null;
+    const { goal, wins, won } = view.challenge;
+    const rows = view.members.map((member) => {
+      const mine = member.id === view.me;
+      const known = wins.find((w) => w.member === member.id)?.count ?? 0;
+      // Count what hasn't been delivered yet.
+      const waiting = mine ? this.app.save.family!.wins.find((w) => w.week === week)?.count ?? 0 : 0;
+      return { nick: member.nick, count: Math.max(known, waiting), mine };
+    }).sort((a, b) => b.count - a.count);
+    return { goal, total: rows.reduce((sum, row) => sum + row.count, 0), done: won.includes(week), rows };
+  }
+
+  /** A week won by the family that hasn't been celebrated here yet. */
+  nextTriumph(): number | null {
+    const { family, wonWeeks } = this.app.save;
+    return this.current?.challenge?.won.find((week) => week >= family!.since && !wonWeeks.includes(week)) ?? null;
+  }
+
   /** Each relative's pet can be played with and given something once a day. */
   canVisit(to: Member, kind: VisitKind): boolean {
     return this.app.save.family?.visited[visitKey(to, kind)] !== today(this.app.now());
@@ -221,6 +247,12 @@ export class FamilyClient {
   }
 }
 
+/** A week already won before joining is the others' doing. */
+const firstWeek = ({ week, challenge }: FamilyView) => (challenge?.won.includes(week) ? week + 1 : week);
+function addWin(wins: WinReport[], week: number): WinReport[] {
+  const count = (wins.find((w) => w.week === week)?.count ?? 0) + 1;
+  return [...wins.filter((w) => w.week !== week).slice(-3), { week, count }];
+}
 const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' ? 'play' : 'gift'}`;
 /** Changes at midnight, wherever the phone is. */
 const today = (now: number) => Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);

@@ -222,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -300,7 +300,10 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [sent, tomorrow, alone, offline, m.holiday.home, m.holiday.away]) fits(text, 21);
   const { keys: wardrobeKeys, names, how, title, ...wardrobe } = m.wardrobe;
   for (const text of [...Object.values(wardrobe), ...Object.values(wardrobeKeys), ...Object.values(how), title]) fits(text, 23);
-  for (const text of Object.values(names)) fits(`${text} 6/6`, 23);
+  for (const text of Object.values(names)) fits(`${text} 10/10`, 23);
+  const { keys: challengeKeys, goal, left, progress, ...challenge } = m.challenge;
+  for (const text of [...Object.values(challengeKeys), ...Object.values(challenge), ...Object.values(m.triumph), goal(200), left(1), left(7), progress(999, 200)]) fits(text, 23);
+  fits(`${challenge.menu} 999/200`, 19);
   for (const text of [m.holiday.title, m.holiday.leaving, ...m.holiday.help, ...Object.values(m.holiday.keys)]) fits(text, 23);
   for (const id of ['left-right', 'rps'] as const) fits(`${games[id].title} ${m.play.streak}`, 23);
   for (const text of [m.result.win, m.result.lose]) fits(text, 11); // double size

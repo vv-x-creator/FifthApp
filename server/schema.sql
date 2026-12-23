@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS phones (
   seen INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS phones_by_member ON phones (member);
--- Notifications to come. Reminders have a key starting with plan:, visits one starting with visit:.
+-- Notifications to come. Keys start with plan: for reminders, visit: for visits and challenge: for a week won.
 CREATE TABLE IF NOT EXISTS notes (
   phone TEXT NOT NULL,
   key TEXT NOT NULL,
@@ -63,4 +63,18 @@ CREATE INDEX IF NOT EXISTS notes_by_due ON notes (due);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+-- Games won per member and week, and the family's goal for each week. Done is when it was reached.
+CREATE TABLE IF NOT EXISTS wins (
+  member TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (member, week)
+);
+CREATE TABLE IF NOT EXISTS challenges (
+  family TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  goal INTEGER NOT NULL,
+  done INTEGER,
+  PRIMARY KEY (family, week)
 );

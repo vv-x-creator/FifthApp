@@ -10,10 +10,11 @@ import { GIFT_SPRITES, HEART } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
-import { tidyOutfits } from '../outfits';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
-import { cheer, isAlive, newEgg, type Pet } from '../sim/pet';
+import { cheer, isAlive, type Pet } from '../sim/pet';
+import { ChallengeScene } from './challenge';
 import type { FamilyClient } from './client';
+import { guestPet } from './guest';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
 
 const FLOOR = 79;
@@ -23,8 +24,6 @@ const WALK_MS = 1300;
 const PLAY_MS = 2600;
 const UNWRAPPED_MS = WALK_MS + PRESENT.end;
 
-/** A relative's pet, cheerful whatever its day has been like. */
-const guestPet = ({ card }: Member): Pet => ({ ...newEgg(0, 0), ...card, worn: tidyOutfits(card.worn), happy: 80 });
 const petTitle = (member: Member) => member.card.name || formName(member.card);
 
 export function openFamily(app: App, family: FamilyClient, back: () => void, index = 0): void {
@@ -35,6 +34,18 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   app.go(new ListScene(app, words.title, back, [
     { label: words.scores, run: () => { app.beep('confirm'); app.go(new RankingScene(app, family, again(0))); } },
     { label: words.visit, run: () => openRelatives(app, family, again(1)) },
+    {
+      label: t().challenge.menu,
+      note: () => (family.challenge ? `${family.challenge.total}/${family.challenge.goal}` : ''),
+      run: () => {
+        if (!family.challenge) {
+          app.say(words.offline);
+          return app.beep('refuse');
+        }
+        app.beep('confirm');
+        app.go(new ChallengeScene(app, family, again(2)));
+      },
+    },
     { label: words.invite, run: () => app.openFamily() },
   ], index));
 }

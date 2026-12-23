@@ -2,6 +2,7 @@ import { setLanguage, t } from '../i18n';
 import type { FamilyClient } from '../family/client';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId } from '../family/protocol';
+import { TriumphScene } from '../family/challenge';
 import { MailScene } from '../family/scenes';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
@@ -215,8 +216,8 @@ export class App {
     return this.family?.isFirst(id as BoardId, score) ?? false;
   }
 
-  recordScore(gameId: string, score: number): boolean {
-    if (BOARDS.includes(gameId as BoardId)) this.family?.scored(gameId as BoardId, score);
+  recordScore(gameId: string, score: number, won = false): boolean {
+    this.family?.played(BOARDS.includes(gameId as BoardId) ? gameId as BoardId : null, score, won);
     const best = this.save.highScores[gameId] ?? 0;
     if (score <= best) return false;
     this.update({ highScores: { ...this.save.highScores, [gameId]: score } });
@@ -228,13 +229,15 @@ export class App {
     this.home();
   }
 
-  /** Relatives who came by and new outfits are shown one at a time, when nothing else is going on. */
+  /** Relatives who came by, a goal reached together and new outfits are shown one at a time, when nothing else is going on. */
   private showNews(): void {
     // The beach is a fine place to put on sunglasses, but visitors wait at home.
     const relaxing = this.scene instanceof HolidayScene && this.scene.settled && !this.notice;
     if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
     const next = relaxing ? null : this.family?.nextMail();
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
+    const week = relaxing ? null : this.family?.nextTriumph() ?? null;
+    if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
     const item = nextOutfit(this.save, this.now());
     if (item) this.go(new NewOutfitScene(this, item));
   }

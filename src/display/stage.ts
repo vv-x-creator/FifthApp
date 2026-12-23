@@ -1,5 +1,5 @@
 import type { Pet } from '../sim/pet';
-import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, LEAVE, noise, PRESENT, RECORD, RETURN, STAND, type Moment } from './moments';
+import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, LEAVE, noise, PRESENT, RECORD, RETURN, STAND, TRIUMPH, type Moment } from './moments';
 import { drawPet, petPixels, spritePixels, textPixels, type Pixel } from './pet-view';
 import { Screen, WIDTH } from './screen';
 import { BOX, CROWN, LID, PLANE } from './sprites';
@@ -56,6 +56,7 @@ export class Stage {
     if (moment.kind === 'farewell') this.farewell(layout, moment.time, moment.pet);
     else if (moment.kind === 'record') this.record(layout, moment);
     else if (moment.kind === 'present') this.present(layout, moment);
+    else if (moment.kind === 'triumph') this.triumph(layout, moment);
     else if ('before' in moment) this.grow(layout, moment);
     else this.trip(layout, moment);
   }
@@ -426,6 +427,42 @@ export class Stage {
     const unit = Math.min((layout.width * 0.88) / (words.length * 4), layout.height * 0.009);
     const size = unit * spring(shown) * lit;
     if (size > 0) this.paint(textPixels(words), layout.width / 2, y, size, CREAM, INK);
+  }
+
+  // --- The family's challenge ----------------------------------------------
+
+  private triumph(layout: Layout, moment: Extract<Moment, { kind: 'triumph' }>): void {
+    const { time, pet, guests, title, words } = moment;
+    const { width, height, colors } = layout;
+    this.moveShell('record', time, time, TRIUMPH.landed);
+    const lit = Math.min(clamp(time / 300), clamp((TRIUMPH.landed - time) / 500));
+    this.dim(layout, lit * 0.85, colors.dark);
+    this.rays(layout, lit, time, 0.5);
+    this.burst(layout, time);
+    this.confetti(layout, time, TRIUMPH.words, TRIUMPH.end);
+    TRIUMPH.fireworks.forEach((at, i) => {
+      this.firework(layout, time - at, width * [0.2, 0.8, 0.5, 0.25, 0.75][i % 5]!, height * (0.1 + noise(i + 90) * 0.25), i);
+    });
+    if (time < TRIUMPH.landed) this.leap(layout, time, pet, TRIUMPH, 0.45, 0.26);
+    // Relatives run in from both sides, in rows of up to four, and hop out of step.
+    const perRow = Math.min(4, Math.max(2, Math.ceil(guests.length / 2)));
+    const leave = clamp((time - TRIUMPH.top) / 600) ** 2;
+    guests.forEach((guest, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, guests.length - row * perRow);
+      const side = i % 2 ? 1 : -1;
+      const here = easeOut(clamp((time - TRIUMPH.guests - i * 130) / 700));
+      if (here <= 0) return;
+      const spot = width * (((i % perRow) + 0.5) / inRow);
+      const size = Math.min(width / perRow / 22, height * 0.0085);
+      const hop = Math.abs(Math.sin(time / 190 + i * 1.3)) * size * 5;
+      const x = spot + side * width * ((1 - here) + leave);
+      this.paint(petPixels(guest, { mood: 'happy', look: here < 1 ? -side : 0 }), x, height * (guests.length > perRow ? 0.77 : 0.82) + row * height * 0.17 - hop, size, INK, CREAM);
+    });
+    this.dust(layout, time - TRIUMPH.landed);
+    this.headline(layout, title, height * 0.09, clamp((time - 250) / 450), lit);
+    this.headline(layout, words, height * 0.16, clamp((time - TRIUMPH.words) / 400), lit);
+    this.dim(layout, clamp(1 - time / 450) * 0.7, CREAM);
   }
 
   // --- Holidays ------------------------------------------------------------

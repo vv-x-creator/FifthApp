@@ -15,7 +15,7 @@ const FORGET_AFTER = 45 * 24 * HOUR;
 const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
-interface Note { phone: string; key: string; kind: ReminderKind | VisitKind | 'hello'; who: string; due: number; tries: number }
+interface Note { phone: string; key: string; kind: ReminderKind | VisitKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
 
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
 async function serverKeys(db: Database): Promise<ServerKeys> {
@@ -64,9 +64,9 @@ export function forgetPhone(db: Database, id: string): Statement[] {
   return [db.prepare('DELETE FROM notes WHERE phone = ?').bind(id), db.prepare('DELETE FROM phones WHERE id = ?').bind(id)];
 }
 
-/** The player is in the game, so they'll see their visitors there. */
-export const dropVisits = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE key LIKE 'visit:%' AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+/** The player is in the game, so they'll see their visitors and prizes there. */
+export const dropNews = (db: Database, member: string) =>
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -85,10 +85,22 @@ export async function tellAboutVisits(db: Database, sender: string, now: number)
   }));
 }
 
+/** Plans a note for everyone else if this member just completed the family's challenge. */
+export async function tellAboutChallenge(db: Database, me: { id: string; family: string }, now: number): Promise<void> {
+  const { results } = await db.prepare(
+    `SELECT phones.id AS phone, phones."offset" AS "offset", challenges.week AS week
+     FROM challenges JOIN members ON members.family = challenges.family JOIN phones ON phones.member = members.id
+     WHERE challenges.family = ? AND challenges.done = ? AND members.id <> ?`,
+  ).bind(me.family, now, me.id).all<{ phone: string; offset: number; week: number }>();
+  if (!results.length) return;
+  await db.batch(results.map(({ phone, offset, week }) =>
+    addNote(db, { phone, key: `challenge:${week}`, kind: 'challenge', who: '', due: afterNight(now, offset), tries: 0 })));
+}
+
 /** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
 async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
   const words = MESSAGES[phone.language].push;
-  const body = who ? words.visit[kind as VisitKind](who) : words[kind as ReminderKind | 'hello'];
+  const body = who ? words.visit[kind as VisitKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
   try {
     const reply = await (env.send ?? fetch)(phone.endpoint, {
       method: 'POST',
@@ -99,7 +111,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `visit-${who}` : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: who ? `visit-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;

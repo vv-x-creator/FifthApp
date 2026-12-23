@@ -71,3 +71,4 @@ export const LOSE_HAPPY = 8;
 /** Joy from a relative's visit or gift. Nothing a relative does can harm a pet or change what it becomes. */
 export const VISIT_HAPPY = 10;
 export const GIFT_HAPPY = 10;
+export const CHALLENGE_HAPPY = 30;
