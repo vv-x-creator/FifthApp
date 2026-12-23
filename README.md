@@ -44,7 +44,7 @@ All balance numbers are in `src/sim/config.ts`.
 ## Code
 
 - `src/sim`: the pet's rules, with no browser code. Works out what happened while the app was closed.
-- `src/display`: the 96x96 one-bit screen, font and sprites.
+- `src/display`: the 96x96 one-bit screen, font and sprites. `stage.ts` draws hatching, growing up and dying over the whole page, timed by `moments.ts`.
 - `src/games`: one module per minigame, all using the interface in `types.ts`. Add new ones to `index.ts`, and their texts to `i18n.ts`.
 - `src/app`: menus, saving, sound, and the pages before the game (`start.ts`).
 - `src/i18n.ts`: every text, in Finnish and English.

@@ -48,6 +48,7 @@ const EN = {
     line: (age: number, generation: number) => `AGE ${age}  GEN ${generation}`,
   },
   swish: 'SWISH',
+  farewell: 'GOODBYE',
   away: {
     title: 'WHILE YOU WERE AWAY',
     duration: (d: number, h: number, m: number) => (d ? `${d}D ${h}H` : h ? `${h}H ${m}M` : `${m}M`),
@@ -212,6 +213,7 @@ const FI: Messages = {
     line: (age, generation) => `IKÄ ${age} PV  NRO ${generation}`,
   },
   swish: 'SUIH',
+  farewell: 'HYVÄSTI',
   away: {
     title: 'POISSA OLLESSASI',
     duration: (d, h, m) => (d ? `${d} PV ${h} H` : h ? `${h} H ${m} MIN` : `${m} MIN`),

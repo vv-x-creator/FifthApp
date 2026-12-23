@@ -1,6 +1,6 @@
 import type { Pet } from '../sim/pet';
 import { BODIES, EGG, GRAVE, type Body } from './sprites';
-import type { Screen } from './screen';
+import { HEIGHT, Screen, WIDTH } from './screen';
 
 export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
 
@@ -65,4 +65,26 @@ function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void
   } else if (mood === 'sad' || mood === 'angry') {
     dot(mid - 1, mouth + 1); dot(mid, mouth, 2); dot(mid + 2, mouth + 1);
   } else if (mood !== 'sick') dot(mid, mouth, 2);
+}
+
+/** Remembers which pixels were drawn at all, so a pet can be lifted off its background. */
+class Cutout extends Screen {
+  readonly drawn = new Uint8Array(WIDTH * HEIGHT);
+  override set(x: number, y: number, on = true): void {
+    super.set(x, y, on);
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) this.drawn[y * WIDTH + x] = 1;
+  }
+}
+
+/** Every pixel of a pet, measured from the middle of its feet. */
+export function petPixels(pet: Pet, pose: PetPose = {}): { x: number; y: number; ink: boolean }[] {
+  const cutout = new Cutout();
+  drawPet(cutout, pet, 48, 60, pose);
+  const pixels: { x: number; y: number; ink: boolean }[] = [];
+  cutout.drawn.forEach((drawn, i) => {
+    if (drawn) pixels.push({ x: (i % WIDTH) - 48, y: Math.floor(i / WIDTH) - 60, ink: cutout.pixels[i] === 1 });
+  });
+  return pixels;
 }
