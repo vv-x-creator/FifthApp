@@ -5,8 +5,9 @@ import { BOARDS, type BoardId } from '../family/protocol';
 import { MailScene } from '../family/scenes';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
-import { act, advance, isAlive, needsAttention, type Action, type HourOf, type Pet } from '../sim/pet';
+import { act, advance, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
 import { awayReport } from './away';
+import { HolidayScene } from './holiday';
 import { nextGeneration, remember, type Save } from './save';
 import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
@@ -47,6 +48,7 @@ export class App {
   constructor(private readonly deps: AppDeps) {
     this.save = deps.save;
     this.scene = new HomeScene(this);
+    if (this.onHoliday) this.home();
     this.catchUp();
   }
 
@@ -117,7 +119,29 @@ export class App {
   }
 
   home(): void {
-    this.go(new HomeScene(this));
+    this.go(this.onHoliday ? new HolidayScene(this) : new HomeScene(this));
+  }
+
+  get onHoliday(): boolean {
+    return this.save.holiday !== null;
+  }
+
+  startHoliday(): void {
+    this.update({ holiday: this.now() });
+    this.tellServer();
+  }
+
+  endHoliday(): void {
+    if (!this.onHoliday) return;
+    this.update({ pet: resume(this.pet, this.now()), holiday: null });
+    this.home();
+    this.tellServer();
+  }
+
+  /** Relatives see who is away, and reminders stop or start again. */
+  private tellServer(): void {
+    void this.family?.sync();
+    void this.notifier?.update();
   }
 
   say(text: string): void {
@@ -211,6 +235,7 @@ export class App {
   }
 
   private catchUp(): void {
+    if (this.onHoliday) return;
     const before = this.pet;
     const after = advance(before, this.now(), this.deps.hourOf);
     if (after === before) return;

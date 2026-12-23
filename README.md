@@ -53,6 +53,11 @@ All balance numbers are in `src/sim/config.ts`.
 
 Saves on players' phones must keep working: give every new saved field a default in `parseSave` (`src/app/save.ts`).
 
+## Holiday
+
+MORE > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
+home. There's no limit to how long or how often, but nobody can play with a pet that's away.
+
 ## Family server
 
 The game works fully without it, and hides the family menu unless `VITE_FAMILY_URL` is set when building. To try it here:

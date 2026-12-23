@@ -68,6 +68,11 @@ const EN = {
     gone: "You're no longer in this family.",
     'bad-request': 'Something went wrong. Close the game, open it again and retry.',
   },
+  holiday: {
+    title: 'HOLIDAY', away: 'ON HOLIDAY', leaving: 'HAVE A NICE TRIP!', home: 'HOME AGAIN!',
+    help: ['THE PET GOES TO', 'THE BEACH. ITS TIME', 'STANDS STILL UNTIL', 'YOU CALL IT HOME.'],
+    keys: { help: 'B GO  C BACK', away: 'A MORE  B COME HOME', sure: 'B YES, HOME  C NO' },
+  },
   /** Notifications. The title is the pet's name. */
   push: {
     hello: "Notifications are on. I'll call you when I need you!",
@@ -149,6 +154,9 @@ const EN = {
     about: (name: string, stage: string, age: string, grows: string) => `${name && `${name}. `}Stage ${stage}, age ${age}, grows: ${grows}.`,
     help: (title: string, help: string) => `${title}. ${help}. Press B to start.`,
     helpStreak: ' Press A to play until your first loss.',
+    holidayHelp: (help: string) => `Holiday. ${help} Press B to go.`,
+    holiday: (name: string, days: string) => `${name || 'Your pet'} is on holiday at the beach, ${days}. B: call it home.`,
+    holidaySure: 'Press B again to confirm.',
     visit: (pet: string, nick: string) => `${pet} is visiting, from ${nick}. A: play together. B: give a gift. C: say goodbye.`,
     playing: (title: string) => `Playing ${title}.`,
     result: (won: boolean, score: number, best: boolean) => `${won ? 'You win' : 'You lose'}. Score ${score}.${best ? ' New best!' : ''}`,
@@ -305,6 +313,11 @@ const FI: Messages = {
     gone: 'Et ole enää tässä perheessä.',
     'bad-request': 'Jokin meni vikaan. Sulje peli, avaa se uudelleen ja yritä sitten.',
   },
+  holiday: {
+    title: 'LOMA', away: 'LOMALLA', leaving: 'HYVÄÄ MATKAA!', home: 'KOTONA TAAS!',
+    help: ['LEMMIKKI LÄHTEE', 'RANNALLE. SEN AIKA', 'PYSÄHTYY, KUNNES', 'KUTSUT SEN KOTIIN.'],
+    keys: { help: 'B MATKAAN  C TAKAISIN', away: 'A LISÄÄ  B KOTIIN', sure: 'B JOO, KOTIIN  C EI' },
+  },
   push: {
     hello: 'Ilmoitukset ovat päällä. Kutsun sinua, kun tarvitsen jotain!',
     hatched: 'Kuoriuduin! Tule tervehtimään.',
@@ -384,6 +397,9 @@ const FI: Messages = {
     about: (name, stage, age, grows) => `${name && `${name}. `}Vaihe ${stage}, ikä ${age}, kasvaa: ${grows}.`,
     help: (title, help) => `${title}. ${help}. Aloita painamalla B.`,
     helpStreak: ' Paina A, jos haluat pelata ensimmäiseen tappioon asti.',
+    holidayHelp: (help) => `Loma. ${help} Lähde matkaan painamalla B.`,
+    holiday: (name, days) => `${name || 'Lemmikkisi'} on lomalla rannalla, ${days}. B: kutsu kotiin.`,
+    holidaySure: 'Vahvista painamalla B uudelleen.',
     visit: (pet, nick) => `${pet} on kylässä, omistaja ${nick}. A: leiki. B: anna lahja. C: hyvästele.`,
     playing: (title) => `Peli käynnissä: ${title}.`,
     result: (won, score, best) => `${won ? 'Voitit' : 'Hävisit'}. Pisteet ${score}.${best ? ' Uusi ennätys!' : ''}`,

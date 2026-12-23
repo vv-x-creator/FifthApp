@@ -299,5 +299,9 @@ export function rewardPlay(pet: Pet, won: boolean): Pet {
   };
 }
 
+/** Carries on from where the pet was left, as if the time since had never passed. */
+export const resume = (pet: Pet, now: number): Pet =>
+  ({ ...pet, lastTick: now, sleep: pet.sleep === 'night' ? 'awake' : pet.sleep, awakeUntil: now + C.STAY_UP_MINUTES * C.MINUTE });
+
 /** Joy that comes from others, such as a relative's visit. */
 export const cheer = (pet: Pet, joy: number): Pet => (isAlive(pet) ? { ...pet, happy: clamp(pet.happy + joy) } : pet);

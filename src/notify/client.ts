@@ -142,7 +142,7 @@ export class Notifier {
   private async report(push: PushAddress, hello = false): Promise<boolean> {
     const { pet, language, family } = this.app.save;
     const offset = new Date(this.app.now()).getTimezoneOffset();
-    const request: PhoneRequest = { push, language, name: pet.name, offset, plan: forecast(pet, offset) };
+    const request: PhoneRequest = { push, language, name: pet.name, offset, plan: this.app.onHoliday ? [] : forecast(pet, offset) };
     const summary = JSON.stringify([request, family?.id]);
     if (!hello && summary === this.sent) return true;
     const reply = await this.post('/phone', { ...request, ...(hello && { hello }) }, family?.token);
