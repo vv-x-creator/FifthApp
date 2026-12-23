@@ -15,6 +15,7 @@ import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
 import type { FamilyClient } from './client';
 import { guestPet } from './guest';
+import { PartyScene, raiseGlasses } from './party';
 import { openSitters } from './stay';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
 
@@ -158,11 +159,12 @@ class VisitScene implements Scene {
       app.beep('click');
       return this.back();
     }
-    if (!family.canVisit(member, button === 'A' ? 'play' : 'flower')) {
+    const tomorrow = () => {
       app.say(t().family.tomorrow);
-      return app.beep('refuse');
-    }
+      app.beep('refuse');
+    };
     if (button === 'A') {
+      if (!family.canVisit(member, 'play')) return tomorrow();
       family.visit(member, 'play');
       app.setPet(cheer(app.pet, VISIT_HAPPY));
       app.beep('good');
@@ -170,15 +172,26 @@ class VisitScene implements Scene {
       return;
     }
     app.beep('confirm');
-    app.go(new ListScene(app, t().family.gift, () => app.go(this), GIFTS.map((gift) => ({
+    app.go(new ListScene(app, t().family.gift, () => app.go(this), [...GIFTS.map((gift) => ({
       label: t().family.gifts[gift],
       run: () => {
+        if (!family.canVisit(member, gift)) return tomorrow();
         family.visit(member, gift);
         app.go(this);
         app.say(t().family.sent);
         app.beep('good');
       },
-    }))));
+    })), {
+      label: t().party.title,
+      run: () => {
+        if (!family.canVisit(member, 'party')) return tomorrow();
+        app.beep('confirm');
+        raiseGlasses(app, () => app.go(this), (strong) => {
+          family.visit(member, 'party');
+          app.go(new PartyScene(app, guestPet(member), strong, () => app.go(this)));
+        });
+      },
+    }]));
   }
 
   tick(ms: number): void {
@@ -207,13 +220,18 @@ export class MailScene implements Scene {
     // Taken at once, so that closing the app can't deliver it twice.
     family.take(mail);
     app.setPet(cheer(app.pet, GIFT_HAPPY));
-    if (mail.kind !== 'play') app.update({ gotGift: true });
+    if (this.gift) app.update({ gotGift: true });
     app.beep('good');
+  }
+
+  private get gift(): Gift | null {
+    const { kind } = this.mail;
+    return kind === 'play' || kind === 'party' ? null : kind;
   }
 
   /** A gift is unwrapped over the whole page once the guest has arrived. */
   private get wrapped(): boolean {
-    return this.app.bigMoments && this.mail.kind !== 'play' && this.time < UNWRAPPED_MS;
+    return this.app.bigMoments && this.gift !== null && this.time < UNWRAPPED_MS;
   }
 
   get moment(): Moment | undefined {
@@ -225,7 +243,10 @@ export class MailScene implements Scene {
   press(): void {
     if (this.time <= 800) return;
     if (this.wrapped) this.time = UNWRAPPED_MS;
-    else this.app.home();
+    else if (this.mail.kind === 'party') {
+      const { app, from } = this;
+      raiseGlasses(app, () => app.home(), (strong) => app.go(new PartyScene(app, guestPet(from), strong, () => app.home())));
+    } else this.app.home();
   }
 
   tick(ms: number): void {
@@ -239,7 +260,7 @@ export class MailScene implements Scene {
     s.centered(t().family.mail[kind], 15);
     drawTogether(s, this.app.pet, guestPet(this.from), this.time, kind === 'play' && this.time > WALK_MS);
     if (this.wrapped) return;
-    if (kind !== 'play') {
+    if (this.gift) {
       const drop = Math.min(1, Math.max(0, (this.time - WALK_MS) / 300));
       const x = WIDTH + 1 - (WIDTH + 1 - 43) * Math.min(1, this.time / WALK_MS);
       s.sprite(GIFT_SPRITES[kind as Gift], x, FLOOR - 24 + drop * 15);

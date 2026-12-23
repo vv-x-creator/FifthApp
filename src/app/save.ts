@@ -80,7 +80,12 @@ export interface Save {
   cared: boolean;
   /** Whether the player has said they are an adult, or null if not asked yet. */
   adult: boolean | null;
+  /** Play money for the bar. */
+  coins: number;
+  /** The day and month adult life last interrupted, or 0. */
+  life: { day: number; month: number };
 }
+const FIRST_COINS = 20;
 
 /** The parts of localStorage we use, so tests can pass a fake. */
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -88,7 +93,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 } };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -181,6 +186,8 @@ export function parseSave(text: string | null): Save | null {
       hangover: 0,
       chocolate: 0,
       upset: 0,
+      caffeine: 0,
+      toy: 0,
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
       ...(data.pet as Partial<Pet>),
@@ -206,6 +213,8 @@ export function parseSave(text: string | null): Save | null {
       stay: holiday !== null && isTaken(data.stay?.id) && typeof data.stay.nick === 'string' ? { id: data.stay.id, nick: data.stay.nick } : null,
       cared: data.cared === true,
       adult: typeof data.adult === 'boolean' ? data.adult : null,
+      coins: Number.isSafeInteger(data.coins) && data.coins! >= 0 ? data.coins! : FIRST_COINS,
+      life: Number.isInteger(data.life?.day) && Number.isInteger(data.life?.month) ? { day: data.life!.day, month: data.life!.month } : { day: 0, month: 0 },
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
       wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],

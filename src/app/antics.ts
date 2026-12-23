@@ -1,12 +1,13 @@
 import { noise } from '../display/moments';
 import { drawPet, moodOf } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
-import { BUBBLE, BUTTERFLY, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
+import { BUBBLE, BUTTERFLY, CUP, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
+import { drawToy } from './adult-life';
 import { drawParty } from './party';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
-export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look';
+export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy';
 
 const WALK_MS = 9000;
 export const ANTIC_MS = 3500;
@@ -19,13 +20,16 @@ export function rhythm(time: number): { walked: number; round: number; since: nu
 }
 
 /** Needs come first, one after another. A content pet just enjoys itself. */
-export function pickAntic(pet: Pet, round: number): Antic {
+export function pickAntic(pet: Pet, round: number, morning: 'monday' | 'coffee' | null = null): Antic {
   const needs: Antic[] = [];
   if (pet.hunger < 25) needs.push('hungry');
   if (pet.happy < 25) needs.push('bored');
   if (pet.energy < 25) needs.push('yawn');
   if (pet.hygiene < 25) needs.push('flies');
-  const wishes: Antic[] = needs.length ? needs : pet.happy > 60 ? ['dance', 'chase', 'spin'] : ['look', 'chase'];
+  const joys: Antic[] = pet.happy > 60 ? ['dance', 'chase', 'spin'] : ['look', 'chase'];
+  if (pet.toy) joys.push('toy');
+  if (morning) joys.unshift('coffee');
+  const wishes: Antic[] = needs.length ? needs : morning === 'monday' ? ['coffee', 'yawn'] : joys;
   return wishes[round % wishes.length]!;
 }
 
@@ -40,7 +44,7 @@ function think(s: Screen, x: number, thought: Sprite, since: number): void {
 }
 
 /** An animal's everyday life: pacing, antics, sleeping, and what it leaves behind. */
-export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winter: boolean): void {
+export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winter: boolean, morning: 'monday' | 'coffee' | null = null): void {
   for (let i = 0; i < pet.poops; i++) s.sprite(POOP, 85 - (i % 2) * 12, floor - 8 - Math.floor(i / 2) * 9);
   const beat = Math.floor(time / 500);
   const asleep = pet.sleep !== 'awake';
@@ -53,9 +57,9 @@ export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winte
   const stomp = Math.floor(time / 160) % 2 ? 3 : 0;
   const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
   if (since !== null && !asleep && !fussing && !pet.sick) {
-    return drawAntic(s, pet, pickAntic(pet, round), x, floor, since, winter);
+    return drawAntic(s, pet, pickAntic(pet, round, morning), x, floor, since, winter);
   }
-  drawPet(s, pet, x, floor - (asleep ? 0 : fussing ? stomp : beat % 2), { look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
+  drawPet(s, pet, x, floor - (asleep ? 0 : fussing ? stomp : beat % 2), { ...(morning === 'monday' && !asleep && !pet.sick && { mood: 'sad' }), look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
   if (asleep) {
     s.sprite(ZED, 54, 48 - (beat % 2));
     if (beat % 4 > 1) s.sprite(ZED, 63, 38);
@@ -98,6 +102,11 @@ export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: n
         s.rect(x + Math.cos(angle) * (17 + i * 2), 52 + Math.sin(angle * 1.7) * 9, 2, 1);
       }
       return;
+    case 'coffee':
+      drawPet(s, pet, x, floor, { mood: 'neutral', look: 1, scale: 2 });
+      return think(s, x, CUP, since);
+    case 'toy':
+      return drawToy(s, pet, x, floor, since);
     case 'hungry':
     case 'bored':
       drawPet(s, pet, x, floor, { mood: 'sad', look: 1, scale: 2 });

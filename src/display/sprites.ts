@@ -340,6 +340,29 @@ export const CHOCOLATE: Sprite = ['########', '#o#oo#o#', '########', '#o#oo#o#'
 /** Drinks. 'x' is where the drink itself goes. */
 export const MUG: Sprite = ['#######..', '#xxxxx##.', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx##.', '#######..'];
 export const GLASS: Sprite = ['#.....#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '.#xxx#.', '..###..', '...#...', '...#...', '.#####.'];
+/** Beer foams over, whatever the light. */
+export const BEER: Sprite = ['.##.##...', '#oo#oo##.', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx##.', '#######..'];
+export const FLUTE: Sprite = ['#...#', '#xxx#', '#xxx#', '#xxx#', '#xxx#', '.#x#.', '..#..', '..#..', '.###.'];
+export const SNAPS: Sprite = ['#...#', '#xxx#', '#xxx#', '.#x#.', '..#..', '.###.'];
+export const CUP: Sprite = ['#######..', '#xxxxx##.', '#xxxxx#.#', '#xxxxx##.', '.#xxx#...', '#########'];
+// Food of the season.
+export const PUDDING: Sprite = ['..........', '...oooo...', '.oo####oo.', '##########', '#oooooooo#', '.#oooooo#.', '..######..'];
+export const DOUGHNUT: Sprite = ['..#####..', '.#o#o#o#.', '#o#####o#', '##o...o##', '#o#####o#', '.#o#o#o#.', '..#####..'];
+export const SAUSAGE: Sprite = ['.......##.', '......#oo#', '.....#o#o#', '....#o#o#.', '...#o#o#..', '..#o#o#...', '.#oo#o#...', '.#oo##....', '..##......'];
+export const CRAYFISH: Sprite = ['##.....##', '#.#...#.#', '.##...##.', '..#.#.#..', '#.#####.#', '.#######.', '#.#####.#', '...###...', '..#####..'];
+export const HOT_DOG: Sprite = ['..........', '.########.', '#oooooooo#', '##########', '#o##o##o##', '##########', '#oooooooo#', '.########.'];
+// Adult life.
+export const ALARM: Sprite = ['##.....##', '#..###..#', '..#ooo#..', '.#oo#oo#.', '#ooo#ooo#', '#ooo##oo#', '#ooooooo#', '.#ooooo#.', '..#####..', '.#.....#.'];
+export const ENVELOPE: Sprite = ['############', '##oooooooo##', '#o#oooooo#o#', '#oo#oooo#oo#', '#ooo####ooo#', '#oooooooooo#', '#oooooooooo#', '############'];
+export const MOTORBIKE: Sprite = [
+  '.................##.....', '..................##....', '..#######......#####....', '..########..#######.....', '...################.....', '.....#######o#####......',
+  '..####.#####o####.####..', '.#oooo#.########.#oooo#.', '#oo##oo#.######.#oo##oo#', '#oo##oo#........#oo##oo#', '.#oooo#..........#oooo#.', '..####............####..',
+];
+export const GUITAR: Sprite = ['.................##', '................###', '..###..........##..', '.#####.......##....', '########..###......', '###o######.........', '##ooo####..........', '###o#####..........', '.#######...........', '..#####............'];
+export const BOAT: Sprite = [
+  '............#...........', '............##..........', '............####........', '............#...........', '............#...........', '########################',
+  '.#oooooooooooooooooooo#.', '..#oo##oo##oo##oo##oo#..', '...##################...', '....################....',
+];
 export const WATER: Sprite = ['#.....#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#######'];
 export const BOLT: Sprite = ['..##', '.##.', '####', '.##.', '##..', '#...'];
 export const LADLE: Sprite = ['......##..', '.....#....', '#...#.....', '#####.....', '.###......'];

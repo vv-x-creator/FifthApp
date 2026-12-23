@@ -8,7 +8,8 @@ import { MailScene } from '../family/scenes';
 import { sway } from '../display/dizzy';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
-import { act, advance, advanceInCare, drunkenness, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
+import { act, advance, advanceInCare, drunkenness, isAlive, needsAttention, resume, withoutTreats, type Action, type HourOf, type Pet } from '../sim/pet';
+import { nextTrouble } from './adult-life';
 import { awayReport } from './away';
 import { HolidayScene } from './holiday';
 import { Interlude } from './interlude';
@@ -157,7 +158,7 @@ export class App {
     let { pet } = this;
     if (stay?.status === 'returned' || stay?.status === 'ended') {
       // It slept off any party there.
-      pet = { ...pet, ...stay.needs, drunk: 0, hangover: 0, chocolate: 0, upset: stay.needs.sick ? pet.upset : 0 };
+      pet = { ...withoutTreats(pet), toy: pet.toy, ...stay.needs, upset: stay.needs.sick ? pet.upset : 0 };
       if (stay.status === 'ended') pet = { ...advanceInCare(pet, Math.min(now, stay.at), this.deps.hourOf), tantrum: this.pet.tantrum };
     }
     this.update({ pet: resume(pet, now), holiday: null, stay: null });
@@ -199,8 +200,9 @@ export class App {
 
   /** Turns adult mode on or off, without a word: children shouldn't learn that it exists. Off, it leaves no trace. */
   setAdult(adult: boolean): void {
-    const pet = adult ? this.pet : { ...this.pet, drunk: 0, hangover: 0, chocolate: 0 };
-    this.update({ adult, pet });
+    const pet = adult ? this.pet : withoutTreats(this.pet);
+    // Adult life starts over, and not at once.
+    this.update({ adult, pet, life: { day: 0, month: 0 } });
   }
 
   openName(): void {
@@ -223,7 +225,8 @@ export class App {
   restore(save: Save): void {
     this.grewFrom = null;
     // Whose phone this is decides about adult mode.
-    this.update({ ...save, language: this.save.language, adult: this.save.adult ?? save.adult });
+    const adult = this.save.adult ?? save.adult;
+    this.update({ ...save, language: this.save.language, adult, pet: adult ? save.pet : withoutTreats(save.pet) });
     this.home();
   }
 
@@ -279,7 +282,9 @@ export class App {
     const week = relaxing ? null : this.family?.nextTriumph() ?? null;
     if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
     const item = nextOutfit(this.save, this.now());
-    if (item) this.go(new NewOutfitScene(this, item));
+    if (item) return this.go(new NewOutfitScene(this, item));
+    const trouble = relaxing ? null : nextTrouble(this);
+    if (trouble) this.go(trouble);
   }
 
   private showGrowth(before: Pet, done: () => void): void {

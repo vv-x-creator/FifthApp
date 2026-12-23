@@ -84,6 +84,16 @@ it('delivers a visit once, until it is taken', async () => {
   expect((await sync(a.token)).inbox).toEqual([]);
 });
 
+it('tells older games of a party as an ordinary visit, since they would refuse it', async () => {
+  const a = await create('ÄITI');
+  const b = (await join(a.view.code, 'VILLE')).body;
+  await sync(b.token, { visits: [{ id: 'visit-0001', to: a.view.me, kind: 'party' }] });
+  expect((await sync(a.token)).inbox).toMatchObject([{ kind: 'play' }]);
+  const view = await sync(a.token, { parties: true });
+  expect(view.inbox).toMatchObject([{ kind: 'party' }]);
+  expect(isView(view)).toBe(true);
+});
+
 it('keeps visits inside the family and within limits', async () => {
   const a = await create('ÄITI');
   const stranger = await create('OUTO');

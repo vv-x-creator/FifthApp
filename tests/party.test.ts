@@ -37,8 +37,8 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}, now = CHRISTM
 it('offers treats in adult mode only, and drinks to grown-ups only', () => {
   expect(play({ adult: null }).menu()).toEqual(['MEAL', 'SNACK']);
   expect(play({ adult: false }).menu()).toEqual(['MEAL', 'SNACK']);
-  expect(play().menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'MULLED WINE']);
-  expect(play({}, {}, SUMMER).menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'WINE']);
+  expect(play().menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'MULLED WINE', 'COFFEE']);
+  expect(play({}, {}, SUMMER).menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'WINE', 'COFFEE']);
   expect(play({}, { stage: 'teen', form: null, teenForm: 'wild', ageMinutes: 4000 }).menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE']);
   expect(play({}, { hangover: 60 }).menu()).toContain('WATER');
   expect(play({}, { stage: 'egg', form: null }).menu()).toEqual(['MEAL', 'SNACK']);

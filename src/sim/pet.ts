@@ -52,6 +52,10 @@ export interface Pet {
   chocolate: number;
   /** Minutes until a sickness from too many treats passes by itself. */
   upset: number;
+  /** What's left of its coffee, 0-100. */
+  caffeine: number;
+  /** What it bought in its midlife crisis, or 0. See adult-life.ts. */
+  toy: number;
   /** What it has on. Only for looks. */
   worn: Outfit[];
   seed: number;
@@ -69,7 +73,7 @@ export function newEgg(now: number, seed: number): Pet {
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, worn: [], seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, worn: [], seed: seed | 0,
   };
 }
 
@@ -77,6 +81,10 @@ export type Drunkenness = 'sober' | 'tipsy' | 'drunk' | 'out';
 export const drunkenness = ({ drunk }: Pet): Drunkenness =>
   drunk >= C.OUT_AT ? 'out' : drunk >= C.DRUNK_AT ? 'drunk' : drunk >= C.TIPSY_AT ? 'tipsy' : 'sober';
 export const isHungover = (p: Pet) => p.hangover > 0 && p.drunk <= 0;
+
+export const isJittery = (p: Pet) => p.caffeine >= C.JITTERY_AT;
+/** Everything only adults give a pet, gone without a trace. */
+export const withoutTreats = (pet: Pet): Pet => ({ ...pet, drunk: 0, hangover: 0, chocolate: 0, caffeine: 0, toy: 0 });
 
 export const isAlive = (p: Pet) => p.stage !== 'egg' && p.stage !== 'dead';
 export const averageCare = (p: Pet) => (p.careMinutes ? p.careTotal / p.careMinutes : 50);
@@ -157,6 +165,7 @@ function updateTreats(p: Pet): void {
   if (p.drunk > 0) p.drunk = clamp(p.drunk - C.SOBERING / 60);
   else if (p.hangover > 0 && p.sleep !== 'night') p.hangover--;
   if (p.chocolate > 0) p.chocolate = Math.max(0, p.chocolate - 1 / (C.CHOCOLATE_HOURS * 60));
+  if (p.caffeine > 0) p.caffeine = clamp(p.caffeine - C.COFFEE_FADES / 60);
   if (p.upset > 0 && --p.upset === 0) p.sick = false;
 }
 
@@ -242,7 +251,7 @@ function die(p: Pet, cause: 'age' | 'neglect'): void {
 
 // --- Actions -------------------------------------------------------------
 
-export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold' | 'chocolate' | 'drink' | 'water' | 'sauna';
+export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold' | 'chocolate' | 'drink' | 'water' | 'sauna' | 'feast' | 'coffee';
 /** Why a pet won't do something. i18n.ts has the words shown for each. */
 export type Refusal =
   | 'STILL AN EGG' | 'GONE' | 'ALREADY CLEAN' | 'TOO TIRED' | 'NOT SLEEPY' | 'ASLEEP' | 'NOT HUNGRY' | 'TOO FULL'
@@ -273,6 +282,7 @@ export function act(pet: Pet, action: Action): Outcome {
       });
     }
     // awakeUntil is cleared so that a nap at night becomes a proper night's sleep.
+    if (isJittery(pet) && pet.awakeUntil <= pet.lastTick) return refuse('NOT SLEEPY');
     return pet.energy > 85 && pet.awakeUntil <= pet.lastTick
       ? refuse('NOT SLEEPY')
       : accept({ sleep: 'nap', awakeUntil: 0, tantrum: 0 });
@@ -329,6 +339,17 @@ export function act(pet: Pet, action: Action): Outcome {
         ...(out && { sleep: 'nap', awakeUntil: 0 }),
       });
     }
+    case 'feast':
+      return pet.hunger > 97 ? refuse('TOO FULL') : accept({ hunger: clamp(pet.hunger + C.FEAST_HUNGER), happy: clamp(pet.happy + C.FEAST_HAPPY), tantrum: 0 });
+    case 'coffee':
+      if (pet.stage !== 'adult') return refuse('TOO YOUNG');
+      if (pet.sick) return refuse('TOO SICK');
+      return accept({
+        caffeine: clamp(pet.caffeine + C.COFFEE),
+        energy: clamp(pet.energy + C.COFFEE_ENERGY),
+        happy: clamp(pet.happy + C.COFFEE_HAPPY),
+        hangover: Math.max(0, pet.hangover - (isHungover(pet) ? C.COFFEE_CURES : 0)),
+      });
     case 'sauna':
       if (pet.sick) return refuse('TOO SICK');
       if (pet.energy < 15) return refuse('TOO TIRED');
