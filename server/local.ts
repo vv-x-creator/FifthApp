@@ -1,10 +1,19 @@
 // Runs the family server on this computer, forgetting everything when it stops: node server/local.ts
 import { createServer } from 'node:http';
 import { memoryDatabase } from './sqlite.ts';
-import { handle } from './worker.ts';
+import { deliver } from './notify.ts';
+import { handle, type Env } from './worker.ts';
 
 const port = Number(process.env.PORT ?? 4174);
-const env = { DB: memoryDatabase() };
+const env: Env = {
+  DB: memoryDatabase(),
+  // Notifications aren't really sent from here.
+  send: async (to) => {
+    console.log(`Notification for ${String(to).slice(0, 60)}`);
+    return new Response(null, { status: 201 });
+  },
+};
+setInterval(() => void deliver(env), 60_000);
 createServer(async (request, response) => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk as Buffer);

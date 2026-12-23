@@ -11,6 +11,9 @@ import { HEIGHT, Screen, WIDTH } from './display/screen';
 import { Stage } from './display/stage';
 import { FamilyClient } from './family/client';
 import { setUpFamily } from './family/dialog';
+import { Notifier } from './notify/client';
+import { setUpNotify } from './notify/dialog';
+import { isAlive } from './sim/pet';
 import type { Button } from './games/types';
 import { getLanguage, setLanguage, translatePage } from './i18n';
 
@@ -58,6 +61,7 @@ const app = new App({
   bigMoments: () => !calm.matches,
   openBackup: () => backup.open(),
   openFamily: () => familyWindow?.open(),
+  openNotify: () => notifyWindow?.open(),
   openName: () => name.open(),
   openShare: () => share.open(),
 });
@@ -69,6 +73,21 @@ const familyWindow = app.family && setUpFamily(app, app.family);
 void app.family?.sync();
 setInterval(() => { if (!document.hidden) void app.family?.sync(); }, 5 * 60_000);
 addEventListener('online', () => { void app.family?.sync(); });
+if (familyUrl && speed === 1) app.notifier = new Notifier(app, familyUrl, store, 'pet-notify');
+const notifyWindow = app.notifier && setUpNotify(app, app.notifier);
+/** Whatever has been told is on the screen now. */
+async function clearNotifications(): Promise<void> {
+  const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+  for (const shown of await worker?.getNotifications?.() ?? []) shown.close();
+}
+void clearNotifications();
+void app.notifier?.update();
+setInterval(() => {
+  if (document.hidden) return;
+  void app.notifier?.update();
+  // Suggested once, when there's a pet to care for and nothing else is going on.
+  if (app.notifier?.shouldOffer() && app.idle && isAlive(app.pet) && !document.querySelector('dialog[open]')) notifyWindow?.open();
+}, 20_000);
 const name = setUpName(app);
 const share = setUpShare(app);
 
@@ -122,12 +141,27 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
   });
 }
 
+// A press can open a window right under the finger. The end of that same tap must not press what's in it.
+const onToy = (event: Event) => (event.target as Element).closest?.('button[data-button]') != null;
+let beganOnToy = false;
+addEventListener('pointerdown', (event) => { beganOnToy = onToy(event); }, true);
+addEventListener('click', (event) => {
+  if (!beganOnToy || event.detail === 0 || onToy(event)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+
 // Touch screens only allow audio from the end of a tap, not its start.
 for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => beeper.unlock());
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) beeper.release();
-  else void app.family?.sync();
+  if (document.hidden) {
+    beeper.release();
+    void app.notifier?.update();
+  } else {
+    void app.family?.sync();
+    void clearNotifications();
+  }
 });
 
 addEventListener('keydown', (event) => {

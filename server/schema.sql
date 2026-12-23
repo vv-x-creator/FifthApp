@@ -36,3 +36,31 @@ CREATE TABLE IF NOT EXISTS tries (
   day INTEGER NOT NULL,
   count INTEGER NOT NULL
 );
+-- Phones that want notifications. The id is a hash of the address.
+CREATE TABLE IF NOT EXISTS phones (
+  id TEXT PRIMARY KEY,
+  endpoint TEXT NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  language TEXT NOT NULL,
+  name TEXT NOT NULL,
+  "offset" INTEGER NOT NULL,
+  member TEXT,
+  seen INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS phones_by_member ON phones (member);
+-- Notifications to come. Reminders have a key starting with plan:, visits one starting with visit:.
+CREATE TABLE IF NOT EXISTS notes (
+  phone TEXT NOT NULL,
+  key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  who TEXT NOT NULL,
+  due INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (phone, key)
+);
+CREATE INDEX IF NOT EXISTS notes_by_due ON notes (due);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

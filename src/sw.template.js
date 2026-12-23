@@ -26,3 +26,16 @@ self.addEventListener('fetch', (event) => {
       : caches.match(request, MATCH).then((hit) => hit ?? fetch(request)),
   );
 });
+
+self.addEventListener('push', (event) => {
+  const { title = 'Tamagotcha', body = '', tag = 'pet' } = event.data?.json() ?? {};
+  event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: true, icon: './icon-192.png' }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((open) => (open.length ? open[0].focus() : self.clients.openWindow('./'))),
+  );
+});

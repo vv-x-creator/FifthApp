@@ -233,6 +233,11 @@ function openSettings(app: App, back: () => void, index = 0): void {
       },
     },
     { label: words.backup, run: () => app.openBackup() },
+    ...(app.notifier ? [{
+      label: words.notify,
+      note: () => (app.notifier!.on ? words.on : words.off),
+      run: () => app.openNotify(),
+    }] : []),
   ], index));
 }
 
