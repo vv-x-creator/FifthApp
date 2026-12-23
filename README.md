@@ -47,3 +47,8 @@ npm run build  # static site in dist/
 ```
 
 The browser tests need `npx playwright install chromium`, or `CHROMIUM_PATH` set to an installed Chromium.
+
+## Publish
+
+Every push to `main` tests, builds and publishes the app to GitHub Pages (`.github/workflows/pages.yml`).
+This needs **Settings > Pages > Source** set to **GitHub Actions** once.
