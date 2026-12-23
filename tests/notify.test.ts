@@ -69,7 +69,8 @@ describe('forecast', () => {
 
   it('mentions each need once, never at night, and stops at the end', () => {
     for (let seed = 0; seed < 50; seed++) {
-      const plan = forecast(grown({ seed }), offset);
+      // Young enough that old age doesn't come first.
+      const plan = forecast(grown({ seed, ageMinutes: 4 * 1440 }), offset);
       const kinds = plan.map((r) => r.kind);
       expect(new Set(kinds).size).toBe(kinds.length);
       expect(kinds).toContain('danger');

@@ -140,9 +140,9 @@ describe('discipline', () => {
 });
 
 describe('neglect', () => {
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('a day away is survivable, a long absence is not (seed %i)', (seed) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('two days away are survivable, a long absence is not (seed %i)', (seed) => {
     const p = hatch(seed);
-    expect(isAlive(adv(p, D))).toBe(true);
+    expect(isAlive(adv(p, 2 * D))).toBe(true);
     expect(adv(p, 5 * D)).toMatchObject({ stage: 'dead', causeOfDeath: 'neglect' });
   });
 
