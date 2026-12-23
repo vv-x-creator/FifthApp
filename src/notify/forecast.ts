@@ -1,6 +1,6 @@
-import { DAY, HOUR, MINUTE } from '../sim/config';
-import { advance, advanceInCare, localHour, needsAttention, type HourOf, type Pet } from '../sim/pet';
-import { afterNight, type GuestReminder, type Reminder, type ReminderKind } from './protocol';
+import { DAY, HOUR, MINUTE, TEXTS_AT } from '../sim/config';
+import { advance, advanceInCare, isHungover, localHour, needsAttention, type HourOf, type Pet } from '../sim/pet';
+import { afterNight, TEXTS, type GuestReminder, type Reminder, type ReminderKind, type TextReminder } from './protocol';
 
 const AHEAD = 11 * DAY; // longer than any life
 /** Lesser needs wait until this long after another reminder: the player has just been told to look. */
@@ -57,4 +57,24 @@ export function forecastGuest(pet: Pet, nick: string, offset: number, hourOf: Ho
     if (needsAttention(now)) return [{ kind: 'guest', at: afterNight(now.lastTick, offset), who: pet.name || nick }];
   }
   return [];
+}
+
+/** What a pet that has been drinking has to say. At night it keeps that to itself. */
+export function forecastTexts(pet: Pet, offset: number, hourOf: HourOf = localHour): TextReminder[] {
+  const texts: TextReminder[] = [];
+  let now = pet;
+  for (let minute = 0; minute < DAY && (now.drunk > 0 || (now.hangover > 0 && !texts.some(({ kind }) => kind === 'hungover'))); minute++) {
+    const next = advance(now, now.lastTick + MINUTE, hourOf);
+    if (next.stage === 'dead') break;
+    const at = next.lastTick;
+    // The time picks the text, so that planning again changes nothing.
+    const say = (kind: TextReminder['kind']) => { if (afterNight(at, offset) === at) texts.push({ kind, at, which: Math.floor(at / MINUTE) % TEXTS }); };
+    const sore = (p: Pet) => isHungover(p) && p.sleep === 'awake';
+    if (next.sleep === 'awake' && TEXTS_AT.some((level) => now.drunk > level && next.drunk <= level)) say('drunk');
+    if (sore(next) && !sore(now)) say('hungover');
+    // Already sore when last looked at: that was on the screen.
+    if (sore(now) && minute === 0) break;
+    now = next;
+  }
+  return texts;
 }

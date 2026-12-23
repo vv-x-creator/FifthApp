@@ -15,6 +15,7 @@ import { CareScene } from '../family/stay';
 import { HolidayHelpScene } from './holiday';
 import { BigMoment } from './interlude';
 import { treats } from './party';
+import { SaunaScene } from './sauna';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
@@ -229,6 +230,9 @@ export function openMore(app: App, back: () => void, index = 0): void {
     ...(app.onHoliday ? [] : [{
       label: t().holiday.title,
       run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(app.family ? 6 : 5))); },
+    }, {
+      label: t().sauna.title,
+      run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); },
     }]),
   ], index));
 }

@@ -242,7 +242,7 @@ function die(p: Pet, cause: 'age' | 'neglect'): void {
 
 // --- Actions -------------------------------------------------------------
 
-export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold' | 'chocolate' | 'drink' | 'water';
+export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold' | 'chocolate' | 'drink' | 'water' | 'sauna';
 /** Why a pet won't do something. i18n.ts has the words shown for each. */
 export type Refusal =
   | 'STILL AN EGG' | 'GONE' | 'ALREADY CLEAN' | 'TOO TIRED' | 'NOT SLEEPY' | 'ASLEEP' | 'NOT HUNGRY' | 'TOO FULL'
@@ -329,6 +329,10 @@ export function act(pet: Pet, action: Action): Outcome {
         ...(out && { sleep: 'nap', awakeUntil: 0 }),
       });
     }
+    case 'sauna':
+      if (pet.sick) return refuse('TOO SICK');
+      if (pet.energy < 15) return refuse('TOO TIRED');
+      return accept({ energy: clamp(pet.energy - C.SAUNA_ENERGY), tantrum: 0 });
     case 'water':
       return accept({ drunk: clamp(pet.drunk - C.WATER_SOBERS), hangover: Math.max(0, pet.hangover - C.WATER_CURES) });
     case 'play':
@@ -352,6 +356,17 @@ export function rewardPlay(pet: Pet, won: boolean): Pet {
     ...pet,
     happy: clamp(pet.happy + joy),
     wins: pet.wins + (won ? 1 : 0),
+  };
+}
+
+/** The better the sauna was, from 0 to 1, the better it does. The energy was already spent by the 'sauna' action. */
+export function afterSauna(pet: Pet, comfort: number): Pet {
+  if (!isAlive(pet)) return pet;
+  return {
+    ...pet,
+    happy: clamp(pet.happy + comfort * C.SAUNA_HAPPY),
+    hygiene: clamp(pet.hygiene + comfort * 100),
+    hangover: isHungover(pet) ? Math.max(0, pet.hangover - Math.round(comfort * C.SAUNA_CURES)) : pet.hangover,
   };
 }
 

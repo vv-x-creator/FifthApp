@@ -457,6 +457,22 @@ test('asks the age once, and gives grown-ups more to play with', async ({ browse
   await expect(status(child)).toHaveText('Valikko RUOKI: ATERIA');
 });
 
+test('takes the pet to the sauna and into the water', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { date: '2026-07-01T12:00:00Z' });
+  for (const key of 'AAAAAAAAB' + 'AAAAAAAB') await button(page, key).tap();
+  await expect(status(page)).toHaveText('SAUNA: saisi olla lämpimämpi. A LÖYLYÄ C ULOS');
+  for (let i = 0; i < 2; i++) {
+    await button(page, 'A').tap();
+    await page.waitForTimeout(700);
+  }
+  await expect(status(page)).toContainText('juuri sopiva');
+  await page.waitForTimeout(2000);
+  await button(page, 'C').tap();
+  await expect(status(page)).toHaveText('JÄRVEEN!');
+  await expect(status(page)).toContainText('LUNA (aikuinen)');
+  expect((await savedPet(page)).happy).toBeGreaterThan(51);
+});
+
 test('unwraps the Santa hat at Christmas and wears it from then on', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA', { outfits: [], date: '2026-12-24T12:00:00Z' });
   await expect(status(page)).toContainText('Uutta päälle pantavaa: TONTTULAKKI');

@@ -94,6 +94,11 @@ const EN = {
     gone: "You're no longer in this family.",
     'bad-request': 'Something went wrong. Close the game, open it again and retry.',
   },
+  sauna: {
+    title: 'SAUNA', keys: 'A THROW WATER  C OUT', keysBeer: 'A WATER  B BEER  C OUT', hiss: 'TSSSS!',
+    state: { cool: 'could be warmer', cosy: 'just right', hot: 'very hot' },
+    lake: 'INTO THE LAKE!', ice: 'INTO THE ICY WATER!', after: 'AAAH!', tooHot: 'TOO MUCH STEAM!', perfect: 'WHAT A SAUNA!',
+  },
   holiday: {
     title: 'HOLIDAY', away: 'ON HOLIDAY', leaving: 'HAVE A NICE TRIP!', home: 'HOME AGAIN!',
     help: ['THE PET GOES TO', 'THE BEACH. ITS TIME', 'STANDS STILL UNTIL', 'YOU CALL IT HOME.'],
@@ -112,6 +117,25 @@ const EN = {
   },
   /** Notifications. The title is the pet's name. */
   push: {
+    /** Not news, just talk. */
+    drunk: [
+      'I love you. Do we have any pizza?',
+      'Hey! Hey! Guess what! ...I forgot.',
+      "You're my best friend. Don't tell the plant.",
+      "I texted my ex. I don't have an ex. Who was that?",
+      'Is the floor moving, or is it just me?',
+      'I can dance now. I always could, but now I CAN.',
+      'I bought a boat. Do we have money for a boat?',
+      "Everyone's so quiet. Oh, it's just me here.",
+      'I should start a band. You can carry the drums.',
+      "I'm not drunk. You're blurry.",
+    ],
+    hungover: [
+      'Who turned the sun up so loud?',
+      'Never again. Until next time.',
+      'Please breathe more quietly.',
+      'I need water. And silence. And a new head.',
+    ],
     hello: "Notifications are on. I'll call you when I need you!",
     hatched: 'I hatched! Come and say hello.',
     grown: "I've grown! Come and see.",
@@ -386,6 +410,11 @@ const FI: Messages = {
     gone: 'Et ole enää tässä perheessä.',
     'bad-request': 'Jokin meni vikaan. Sulje peli, avaa se uudelleen ja yritä sitten.',
   },
+  sauna: {
+    title: 'SAUNA', keys: 'A LÖYLYÄ  C ULOS', keysBeer: 'A LÖYLYÄ B OLUT C ULOS', hiss: 'TSSSS!',
+    state: { cool: 'saisi olla lämpimämpi', cosy: 'juuri sopiva', hot: 'todella kuuma' },
+    lake: 'JÄRVEEN!', ice: 'AVANTOON!', after: 'AAAH!', tooHot: 'LIIAN KOVAT LÖYLYT!', perfect: 'OLIPA LÖYLYT!',
+  },
   holiday: {
     title: 'LOMA', away: 'LOMALLA', leaving: 'HYVÄÄ MATKAA!', home: 'KOTONA TAAS!',
     help: ['LEMMIKKI LÄHTEE', 'RANNALLE. SEN AIKA', 'PYSÄHTYY, KUNNES', 'KUTSUT SEN KOTIIN.'],
@@ -403,6 +432,24 @@ const FI: Messages = {
     },
   },
   push: {
+    drunk: [
+      'Rakastan sua. Onko meillä pitsaa?',
+      'Hei! Hei! Arvaa mitä! ...Unohdin.',
+      'Oot mun paras ystävä. Älä kerro huonekasville.',
+      'Laitoin viestin eksälle. Mulla ei ole eksää. Kuka se oli?',
+      'Liikkuuko lattia, vai oonko se minä?',
+      'Osaan nyt tanssia. Osasin ennenkin, mutta nyt OSAAN.',
+      'Ostin veneen. Onko meillä rahaa veneeseen?',
+      'Kaikki on niin hiljaa. Ai niin, täällä on vain minä.',
+      'Mun pitäis perustaa bändi. Sä saat kantaa rummut.',
+      'En oo humalassa. Sä oot epätarkka.',
+    ],
+    hungover: [
+      'Kuka käänsi auringon noin kovalle?',
+      'Ei enää ikinä. Ennen ensi kertaa.',
+      'Voisitko hengittää hiljempaa?',
+      'Tarvitsen vettä. Ja hiljaisuutta. Ja uuden pään.',
+    ],
     hello: 'Ilmoitukset ovat päällä. Kutsun sinua, kun tarvitsen jotain!',
     hatched: 'Kuoriuduin! Tule tervehtimään.',
     grown: 'Olen kasvanut! Tule katsomaan.',

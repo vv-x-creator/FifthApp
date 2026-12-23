@@ -9,8 +9,8 @@ import { newSave } from '../src/app/save';
 import { FamilyClient } from '../src/family/client';
 import { MESSAGES } from '../src/i18n';
 import { Notifier, type PushBrowser } from '../src/notify/client';
-import { forecast } from '../src/notify/forecast';
-import { afterNight, isPushAddress } from '../src/notify/protocol';
+import { forecast, forecastTexts } from '../src/notify/forecast';
+import { afterNight, isPushAddress, isReminder, TEXTS } from '../src/notify/protocol';
 import { advance, newEgg, type Pet } from '../src/sim/pet';
 
 const HOUR = 3_600_000;
@@ -97,6 +97,36 @@ describe('forecast', () => {
     expect(afterNight(at(22), helsinki)).toBe(at(32));
     expect(afterNight(at(3, 20), helsinki)).toBe(at(8));
     expect(afterNight(at(8), helsinki)).toBe(at(8));
+  });
+});
+
+describe('drunk texts', () => {
+  const at = (h: number) => new Date(2026, 5, 3, h).getTime();
+  it('come a few times while it sobers up, and once with the headache', () => {
+    expect(forecastTexts(grown(), offset)).toEqual([]);
+    expect(forecastTexts(grown({ drunk: 30 }), offset).map((t) => [t.kind, (t.at - NOON) / 60_000])).toEqual([['drunk', 16], ['drunk', 55]]);
+    const party = forecastTexts(grown({ drunk: 60, hangover: 180 }), offset);
+    expect(party.map((t) => t.kind)).toEqual(['drunk', 'drunk', 'drunk', 'hungover']);
+    expect(party.every(isReminder)).toBe(true);
+    // Fast asleep at first.
+    expect(forecastTexts(grown({ drunk: 90, hangover: 360, sleep: 'nap', energy: 100 }), offset).map((t) => t.kind)).toEqual(['drunk', 'drunk', 'hungover']);
+  });
+  it('stay the same however often they are planned', () => {
+    const pet = grown({ drunk: 60, hangover: 180 });
+    const plan = forecastTexts(pet, offset);
+    for (const minutes of [1, 7, 20]) expect(forecastTexts(advance(pet, NOON + minutes * 60_000), offset)).toEqual(plan);
+  });
+  it('never come at night', () => {
+    const night = grown({ drunk: 60, hangover: 180, lastTick: at(21) + 45 * 60_000, awakeUntil: at(24) });
+    const texts = forecastTexts(night, offset);
+    expect(texts.map((t) => [t.kind, new Date(t.at).getHours()])).toEqual([['hungover', 8]]);
+  });
+  it('have as many words as there are numbers', () => {
+    for (const { push } of Object.values(MESSAGES)) {
+      expect(push.drunk).toHaveLength(TEXTS);
+      expect(new Set([...push.drunk, ...push.hungover]).size).toBe(TEXTS + push.hungover.length);
+    }
+    for (const which of [-1, TEXTS, 1.5, '1', undefined]) expect(isReminder({ kind: 'drunk', at: NOON, which })).toBe(false);
   });
 });
 
@@ -272,6 +302,21 @@ describe('from phone to phone', () => {
     await luna.family.sync();
     await pass(5 * 60_000);
     expect(shown).toHaveLength(1);
+  });
+
+  it('sends what a tipsy pet has to say to its own player only', async () => {
+    const { luna, pulla } = await relatives();
+    await luna.notifier.turnOn();
+    shown = [];
+    luna.app.update({ adult: true });
+    luna.app.do('drink');
+    await luna.notifier.update();
+    await pass(HOUR);
+    const texts = shown.filter((n) => (MESSAGES.fi.push.drunk as string[]).includes(n.body));
+    expect(texts).toHaveLength(2);
+    expect(texts.every((n) => n.phone === 'luna' && n.title === 'LUNA' && n.tag === 'text')).toBe(true);
+    expect(shown.filter((n) => n.phone === 'pulla')).toEqual([]);
+    expect(JSON.stringify(pulla.family.view)).not.toContain('drunk');
   });
 
   it('tells about pets in care, on both sides', async () => {
