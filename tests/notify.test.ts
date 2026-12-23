@@ -1,5 +1,5 @@
 import { webcrypto } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliver } from '../server/notify';
 import { authorization, encrypt, fromBase64Url, newServerKeys, toBase64Url } from '../server/push';
 import { memoryDatabase } from '../server/sqlite';
@@ -219,12 +219,13 @@ describe('from phone to phone', () => {
     const luna = await phone('luna', { hunger: 30 });
     await luna.notifier.turnOn();
     shown = [];
+    const planned = async () => (await env.DB.prepare('SELECT * FROM notes').all()).results.length;
     luna.app.startHoliday();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(async () => expect(await planned()).toBe(0));
     await pass(3 * 24 * HOUR);
     expect(shown).toEqual([]);
     luna.app.endHoliday();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(async () => expect(await planned()).toBeGreaterThan(0));
     await pass(2 * HOUR);
     expect(shown.map((n) => n.body)).toEqual([MESSAGES.fi.push.hungry]);
   });

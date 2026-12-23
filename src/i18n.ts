@@ -1,3 +1,4 @@
+import type { Outfit } from './outfits';
 import type { AdultForm, Refusal, Stage, TeenForm } from './sim/pet';
 
 /**
@@ -72,6 +73,15 @@ const EN = {
     title: 'HOLIDAY', away: 'ON HOLIDAY', leaving: 'HAVE A NICE TRIP!', home: 'HOME AGAIN!',
     help: ['THE PET GOES TO', 'THE BEACH. ITS TIME', 'STANDS STILL UNTIL', 'YOU CALL IT HOME.'],
     keys: { help: 'B GO  C BACK', away: 'A MORE  B COME HOME', sure: 'B YES, HOME  C NO' },
+  },
+  wardrobe: {
+    title: 'OUTFITS', fresh: 'SOMETHING TO WEAR!', freshKeys: 'B PUT ON  C NOT NOW', on: 'WEARING IT', off: 'IN THE CLOSET', locked: 'NOT EARNED YET',
+    keys: { putOn: 'A NEXT B PUT ON C BACK', takeOff: 'A NEXT B OFF  C BACK', locked: 'A NEXT  C BACK' },
+    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF' } as Record<Outfit, string>,
+    how: {
+      santa: 'PLAY AT CHRISTMAS', bow: 'PLAY 3 KINDS OF GAMES', tophat: 'GET A STREAK OF 5', crown: 'RAISE 4 ALBUM FORMS',
+      shades: 'SEND PET ON HOLIDAY', scarf: 'GET A GIFT FROM FAMILY',
+    } as Record<Outfit, string>,
   },
   /** Notifications. The title is the pet's name. */
   push: {
@@ -157,6 +167,7 @@ const EN = {
     holidayHelp: (help: string) => `Holiday. ${help} Press B to go.`,
     holiday: (name: string, days: string) => `${name || 'Your pet'} is on holiday at the beach, ${days}. B: call it home.`,
     holidaySure: 'Press B again to confirm.',
+    newOutfit: (name: string) => `Something new to wear: ${name}. B: put it on. C: not now.`,
     visit: (pet: string, nick: string) => `${pet} is visiting, from ${nick}. A: play together. B: give a gift. C: say goodbye.`,
     playing: (title: string) => `Playing ${title}.`,
     result: (won: boolean, score: number, best: boolean) => `${won ? 'You win' : 'You lose'}. Score ${score}.${best ? ' New best!' : ''}`,
@@ -318,6 +329,15 @@ const FI: Messages = {
     help: ['LEMMIKKI LÄHTEE', 'RANNALLE. SEN AIKA', 'PYSÄHTYY, KUNNES', 'KUTSUT SEN KOTIIN.'],
     keys: { help: 'B MATKAAN  C TAKAISIN', away: 'A LISÄÄ  B KOTIIN', sure: 'B JOO, KOTIIN  C EI' },
   },
+  wardrobe: {
+    title: 'ASUT', fresh: 'UUTTA PÄÄLLE!', freshKeys: 'B PUE  C EI NYT', on: 'PÄÄLLÄ', off: 'KAAPISSA', locked: 'EI VIELÄ ANSAITTU',
+    keys: { putOn: 'A SELAA  B PUE  C POIS', takeOff: 'A SELAA B RIISU C POIS', locked: 'A SELAA  C POIS' },
+    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI' },
+    how: {
+      santa: 'PELAA JOULUN AIKAAN', bow: 'PELAA 3 ERI PELIÄ', tophat: 'TEE 5 VOITON PUTKI', crown: 'KERÄÄ 4 ALBUMIKUVAA',
+      shades: 'VIE LEMMIKKI LOMALLE', scarf: 'SAA LAHJA PERHEELTÄ',
+    },
+  },
   push: {
     hello: 'Ilmoitukset ovat päällä. Kutsun sinua, kun tarvitsen jotain!',
     hatched: 'Kuoriuduin! Tule tervehtimään.',
@@ -400,6 +420,7 @@ const FI: Messages = {
     holidayHelp: (help) => `Loma. ${help} Lähde matkaan painamalla B.`,
     holiday: (name, days) => `${name || 'Lemmikkisi'} on lomalla rannalla, ${days}. B: kutsu kotiin.`,
     holidaySure: 'Vahvista painamalla B uudelleen.',
+    newOutfit: (name) => `Uutta päälle pantavaa: ${name}. B: pue. C: ei nyt.`,
     visit: (pet, nick) => `${pet} on kylässä, omistaja ${nick}. A: leiki. B: anna lahja. C: hyvästele.`,
     playing: (title) => `Peli käynnissä: ${title}.`,
     result: (won, score, best) => `${won ? 'Voitit' : 'Hävisit'}. Pisteet ${score}.${best ? ' Uusi ennätys!' : ''}`,

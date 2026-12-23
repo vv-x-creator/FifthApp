@@ -58,6 +58,12 @@ Saves on players' phones must keep working: give every new saved field a default
 MORE > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
 home. There's no limit to how long or how often, but nobody can play with a pet that's away.
 
+## Outfits
+
+`src/outfits.ts` lists what can be worn, and `src/app/wardrobe.ts` how each is earned. That's worked out from the save alone, so
+old deeds count, and a new outfit only needs a line in each, a drawing and its words. The Santa hat is given to everyone who
+plays between 1 December and 6 January. Outfits belong to the player and pass on to the next pet.
+
 ## Family server
 
 The game works fully without it, and hides the family menu unless `VITE_FAMILY_URL` is set when building. To try it here:

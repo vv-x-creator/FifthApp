@@ -58,6 +58,11 @@ export class HolidayScene implements Scene {
     return this.leaving && this.time < LEAVE_MS;
   }
 
+  /** Arrived, and not about to leave. */
+  get settled(): boolean {
+    return !this.onTheWay && this.sure === 0;
+  }
+
   press(button: Button): void {
     const { app } = this;
     if (this.onTheWay) return;

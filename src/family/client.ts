@@ -11,7 +11,7 @@ export type Trouble = FamilyError | 'offline';
 const TIMEOUT_MS = 12_000;
 
 export const cardOf = ({ pet, holiday }: Save): PetCard =>
-  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }) });
+  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }) });
 
 /**
  * Keeps in touch with the family server. The game never waits for it: scores and visits are kept in

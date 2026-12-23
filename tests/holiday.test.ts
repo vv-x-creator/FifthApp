@@ -14,12 +14,13 @@ afterEach(() => setLanguage('fi'));
 
 function play(changes: Partial<Pet> = {}, given?: Save, start = NOON) {
   const save = given ?? newSave(NOON, 'en');
+  if (!given) save.outfits = ['shades']; // so that the beach has nothing new
   if (!given) save.pet = { ...save.pet, name: 'LUNA', stage: 'teen', teenForm: 'tidy', ageMinutes: 3 * 1440, pace: 1, hunger: 60, happy: 60, energy: 90, ...changes };
   const state = { now: start, saved: null as string | null };
   const app = new App({ save, now: () => state.now, persist: (s) => { state.saved = JSON.stringify(s); }, beep: () => {} });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
-  return { app, state, press, wait, leave: () => { press('AAAAAAAAB' + 'AAAA' + 'B' + 'B'); wait(2400); } };
+  return { app, state, press, wait, leave: () => { press('AAAAAAAAB' + 'AAAAA' + 'B' + 'B'); wait(2300); } };
 }
 
 it('keeps a pet exactly as it was, however long the holiday', () => {
@@ -98,7 +99,7 @@ it('opens the menu during a holiday and returns to the beach', () => {
   game.leave();
   game.press('A');
   expect(game.app.describe()).toContain('ALBUM');
-  game.press('AAAA'); // no fifth item: back to the first
+  game.press('AAAAA'); // nowhere to go from here: back to the first
   expect(game.app.describe()).toContain('ALBUM');
   game.press('C');
   expect(game.app.describe()).toContain('on holiday');
@@ -114,7 +115,7 @@ it('shows relatives who is away, and holds visitors until the pet is home', () =
   const files = new Map([['view', JSON.stringify(view)]]);
   const store = { getItem: (k: string) => files.get(k) ?? null, setItem: () => {} };
   game.app.family = new FamilyClient(game.app, 'https://x.test', store, 'view', (async () => { throw new TypeError('offline'); }) as typeof fetch);
-  game.press('AAAAAAAAB' + 'AAAAA' + 'BB'); // one further down, below the family
+  game.press('AAAAAAAAB' + 'AAAAAA' + 'BB'); // one further down, below the family
   game.app.update({ family: { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {} } });
   expect(cardOf(game.app.save).away).toBe(true);
   game.wait(3000);

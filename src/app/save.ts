@@ -1,5 +1,6 @@
 import { hasGlyph } from '../display/font';
 import { isScore, isTaken, isVisit, weekOf, type ScoreReport, type VisitReport } from '../family/protocol';
+import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type Language } from '../i18n';
 import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 
@@ -58,6 +59,10 @@ export interface Save {
   family: Membership | null;
   /** When the pet left on holiday, or null if it's home. Its time stands still until it returns. */
   holiday: number | null;
+  /** Everything earned to wear. */
+  outfits: Outfit[];
+  /** Whether a relative has ever brought something. */
+  gotGift: boolean;
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -66,12 +71,12 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false };
 }
 
 /** Starts the next pet, keeping scores and settings. */
 export function nextGeneration(save: Save, now: number): Save {
-  return { ...save, pet: newEgg(now, randomSeed()), generation: save.generation + 1, holiday: null };
+  return { ...save, pet: { ...newEgg(now, randomSeed()), worn: save.pet.worn }, generation: save.generation + 1, holiday: null };
 }
 
 /** Adds what the album should know about the current pet. Call once when it dies. */
@@ -151,12 +156,14 @@ export function parseSave(text: string | null): Save | null {
       tantrum: 0,
       pace: 1,
       teenForm: null,
+      worn: [],
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
       ...(data.pet as Partial<Pet>),
     };
     if (!isPet(pet)) return null;
     pet.name = cleanName(pet.name);
+    pet.worn = tidyOutfits(pet.worn);
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     return {
       version: 1,
@@ -171,6 +178,8 @@ export function parseSave(text: string | null): Save | null {
         .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
       family: parseFamily(data.family),
       holiday: Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null,
+      outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
+      gotGift: data.gotGift === true,
     };
   } catch {
     return null;

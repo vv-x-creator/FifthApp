@@ -6,11 +6,13 @@ export interface Body {
   eyeX: number;
   eyeY: number;
   gap: number;
+  /** Where a hat's lowest row goes: usually the top of the head, between any ears. */
+  hatY: number;
 }
 
 export const BODIES = {
   baby: {
-    eyeX: 3, eyeY: 3, gap: 3,
+    eyeX: 3, eyeY: 3, gap: 3, hatY: 1,
     sprite: [
       '...####...',
       '..#oooo#..',
@@ -24,7 +26,7 @@ export const BODIES = {
     ],
   },
   child: {
-    eyeX: 4, eyeY: 5, gap: 5,
+    eyeX: 4, eyeY: 5, gap: 5, hatY: 3,
     sprite: [
       '..##......##..',
       '.#oo#....#oo#.',
@@ -42,7 +44,7 @@ export const BODIES = {
     ],
   },
   teen: {
-    eyeX: 5, eyeY: 6, gap: 3,
+    eyeX: 5, eyeY: 6, gap: 3, hatY: 4,
     sprite: [
       '......###.....',
       '......#.#.....',
@@ -63,7 +65,7 @@ export const BODIES = {
     ],
   },
   wild: {
-    eyeX: 5, eyeY: 6, gap: 3,
+    eyeX: 5, eyeY: 6, gap: 3, hatY: 3,
     sprite: [
       '..#..#..#..#..',
       '..##.##.##.#..',
@@ -84,7 +86,7 @@ export const BODIES = {
     ],
   },
   gloomy: {
-    eyeX: 5, eyeY: 7, gap: 3,
+    eyeX: 5, eyeY: 7, gap: 3, hatY: 3,
     sprite: [
       '..............',
       '.....####.....',
@@ -105,7 +107,7 @@ export const BODIES = {
     ],
   },
   rebel: {
-    eyeX: 5, eyeY: 7, gap: 5,
+    eyeX: 5, eyeY: 7, gap: 5, hatY: 4,
     sprite: [
       '.......##.......',
       '.....##.###.....',
@@ -126,7 +128,7 @@ export const BODIES = {
     ],
   },
   good: {
-    eyeX: 5, eyeY: 7, gap: 5,
+    eyeX: 5, eyeY: 7, gap: 5, hatY: 5,
     sprite: [
       '...##......##...',
       '..#oo#....#oo#..',
@@ -147,7 +149,7 @@ export const BODIES = {
     ],
   },
   ok: {
-    eyeX: 5, eyeY: 5, gap: 5,
+    eyeX: 5, eyeY: 5, gap: 5, hatY: 3,
     sprite: [
       '......#..#......',
       '.......##.......',
@@ -168,7 +170,7 @@ export const BODIES = {
     ],
   },
   bad: {
-    eyeX: 5, eyeY: 6, gap: 5,
+    eyeX: 5, eyeY: 6, gap: 5, hatY: 2,
     sprite: [
       '.#....#..#....#.',
       '.##..##..##..##.',
@@ -188,7 +190,7 @@ export const BODIES = {
     ],
   },
   sporty: {
-    eyeX: 5, eyeY: 7, gap: 5,
+    eyeX: 5, eyeY: 7, gap: 5, hatY: 2,
     sprite: [
       '.....######.....',
       '...##oooooo##...',
@@ -209,7 +211,7 @@ export const BODIES = {
     ],
   },
   round: {
-    eyeX: 6, eyeY: 5, gap: 5,
+    eyeX: 6, eyeY: 5, gap: 5, hatY: 1,
     sprite: [
       '......######......',
       '...###oooooo###...',
@@ -312,6 +314,12 @@ export const PALM: Sprite = [
   '....##..##....', '..##o####o##..', '.#oooo##oooo#.', '#oo###oo###oo#', '###.#oooo#.###', '#..#oo##oo#..#', '...#o#o##o#...', '...##.#o###...', '......#o#.....',
   '......#o#.....', '.....#oo#.....', '.....#o#......', '.....#o#......', '.....#oo#.....', '....#ooo#.....', '....#####.....',
 ];
+export const HATS = {
+  santa: ['...####.....', '..######.##.', '.########oo#', '.########oo#', '.##########.', '############', '#oooooooooo#', '############'],
+  bow: ['##......##', '#o##..##o#', '#oo####oo#', '#oo####oo#', '#o##..##o#', '##......##'],
+  tophat: ['..########..', '..########..', '..########..', '..########..', '..#oooooo#..', '..########..', '############'],
+  crown: ['#...##...#', '##.####.##', '##########', '#o##oo##o#', '##########'],
+} satisfies Record<string, Sprite>;
 export const GIFT_SPRITES = {
   flower: ['..#.#.#..', '.#o###o#.', '..#####..', '.#o###o#.', '..#.#.#..', '....#....', '.##.#.##.', '..#####..', '....#....'],
   cake: ['....#....', '....#....', '..#####..', '.#ooooo#.', '#########', '#o#o#o#o#', '#ooooooo#', '#ooooooo#', '#########'],

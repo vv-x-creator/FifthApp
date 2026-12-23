@@ -60,7 +60,7 @@ export class RpsSession implements GameSession {
   draw(s: Screen): void {
     const words = t().play;
     const right = `${this.ctx.pet.name || words.pet} ${this.theirs}`;
-    if (this.streak) s.centered(`${words.streak} ${this.mine}`, 4);
+    if (this.streak) s.text(`${words.streak} ${this.mine}`, 2, 4); // beside the pet, which may wear a hat
     else s.text(`${words.you} ${this.mine}`, 2, 4);
     if (!this.streak) s.text(right, WIDTH - 1 - right.length * 4, 4);
     if (!this.shown) {
