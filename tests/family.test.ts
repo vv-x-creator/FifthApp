@@ -138,6 +138,74 @@ it('visits a relative, plays and leaves a gift, once a day', async () => {
   expect(a.family.canVisit(a.family.relatives[0]!, 'play')).toBe(true);
 });
 
+it('parties with a relative, each phone pouring for its own pet', async () => {
+  const [a, b] = await twoPhones();
+  a.app.update({ adult: true });
+  b.app.update({ adult: false });
+  openVisit(a);
+  a.wait(1500);
+  a.press('BAAAB');
+  expect(a.app.describe()).toBe('WHAT TO DRINK? menu: WINE');
+  a.press('C');
+  expect(a.family.canVisit(a.family.relatives[0]!, 'party')).toBe(true); // changed one's mind
+  a.press('BAAABB');
+  expect(a.app.describe()).toBe('CHEERS!');
+  a.wait(5000);
+  expect(a.app.describe()).toBe('WHAT A PARTY!');
+  expect(a.app.pet).toMatchObject({ drunk: 60, happy: 90 });
+  a.wait(4000);
+  a.press('A');
+  a.press('BAAAB');
+  expect(a.app.describe()).toBe('AGAIN TOMORROW');
+  a.press('A');
+  a.press('AB');
+  expect(a.app.describe()).toBe('GIFT SENT!'); // a gift is still possible
+  await settle();
+
+  // A child's pet has juice, and nothing asks or tells.
+  await b.family.sync();
+  b.wait(32);
+  expect(b.app.describe()).toBe("ÄITI: LET'S PARTY!");
+  b.wait(1500);
+  b.press('A');
+  expect(b.app.describe()).toBe('CHEERS!');
+  b.wait(1000);
+  b.press('A'); // even if it's cut short
+  expect(b.app.pet).toMatchObject({ drunk: 0, happy: 70 });
+  expect(b.app.save.gotGift).toBe(false);
+  expect(JSON.stringify([a.family.view, b.family.view])).not.toMatch(/adult":|drunk|wine/);
+});
+
+it('gives an adult the choice when the party comes to them, and never pours for the young, sick or sleeping', async () => {
+  const cases = [[{}, true], [{ stage: 'teen', form: null, teenForm: 'wild', ageMinutes: 4320 }, false], [{ sick: true }, false]] as [Partial<Pet>, boolean][];
+  for (const [pet, asked] of cases) {
+    env = { DB: memoryDatabase() };
+    const [a, b] = await twoPhones(phone('LUNA'), phone('PULLA', pet));
+    b.app.update({ adult: true });
+    a.family.visit(a.family.relatives[0]!, 'party');
+    await settle();
+    await b.family.sync();
+    b.wait(1500);
+    b.press('A');
+    expect(b.app.describe()).toBe(asked ? 'WHAT TO DRINK? menu: WINE' : 'CHEERS!');
+    b.press('AB');
+    b.wait(9000);
+    expect(b.app.pet.drunk).toBe(0); // chose juice
+  }
+});
+
+it('counts down at New Year, and lights up the page', async () => {
+  clock = new Date(2026, 11, 31, 20).getTime();
+  const [a] = await twoPhones(phone('LUNA', { lastTick: clock }), phone('PULLA', { lastTick: clock }));
+  a.app.update({ outfits: ['santa'] });
+  openVisit(a);
+  a.press('BAAAB');
+  a.wait(8000);
+  expect(a.app.describe()).toBe('HAPPY NEW YEAR!');
+  a.wait(6000);
+  expect(a.app.describe()).toContain('PULLA is visiting');
+});
+
 it('never delivers a gift twice, even if the app closes before telling the server', async () => {
   const [a, b] = await twoPhones();
   a.family.visit(a.family.relatives[0]!, 'flower');

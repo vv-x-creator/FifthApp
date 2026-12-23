@@ -222,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0 }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0 }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -305,6 +305,16 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(stayKeys), ...stayHelp, ...Object.values(stay), caring(0), caring(1), caring(99), asks('ÄÄÄÄÄÄÄÄÄÄ'), guest('ÄÄÄÄÄÄÄÄÄÄ'), report('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 23);
   for (const text of Object.values(stayRows)) fits(text, 9);
   fits(sentBack, 21);
+  for (const text of Object.values(m.party)) fits(text, 23);
+  fits(m.party.cheers, 11);
+  const { keys: barKeys, rules, sign, coins, bet, won, ...bar } = m.bar;
+  for (const text of [...Object.values(barKeys), ...rules, sign(9999), coins(9999), ...Object.values(bar)]) fits(text, 23);
+  for (const text of [bet(25), won(50), bar.lost, bar.bust]) fits(text, 17);
+  fits(bar.broke, 21);
+  const { wants, price, have, coins: pay, ...life } = m.life;
+  for (const text of [...Object.values(wants), pay(-999), ...Object.values(life)]) fits(text, 23);
+  for (const text of [price(30), have(9999)]) fits(text, 12);
+  for (const text of [life.tooDear, life.tomorrow]) fits(text, 21);
   const { state: _state, ...sauna } = m.sauna;
   for (const text of Object.values(sauna)) fits(text, 23);
   fits(sauna.perfect, 21);

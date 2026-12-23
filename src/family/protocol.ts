@@ -11,7 +11,8 @@ export type BoardId = (typeof BOARDS)[number];
 
 export const GIFTS = ['flower', 'cake', 'ball'] as const;
 export type Gift = (typeof GIFTS)[number];
-export type VisitKind = 'play' | Gift;
+export type VisitKind = 'play' | 'party' | Gift;
+const VISITS: readonly unknown[] = ['play', 'party', ...GIFTS] satisfies VisitKind[];
 
 const STAGES: readonly string[] = ['egg', 'baby', 'child', 'teen', 'adult', 'dead'] satisfies Stage[];
 const TEENS: readonly unknown[] = [null, 'tidy', 'wild', 'gloomy'] satisfies (TeenForm | null)[];
@@ -88,7 +89,7 @@ export interface FamilyView {
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[] }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean }
 export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
@@ -120,7 +121,7 @@ export const isScore = (value: unknown): value is ScoreReport =>
   && (value.at === null || Number.isFinite(value.at));
 
 export const isVisit = (value: unknown): value is VisitReport =>
-  isObject(value) && isId(value.id) && isId(value.to) && (value.kind === 'play' || GIFTS.includes(value.kind as Gift));
+  isObject(value) && isId(value.id) && isId(value.to) && VISITS.includes(value.kind);
 
 export const isTaken = isId;
 
@@ -162,5 +163,5 @@ export function isView(value: unknown): value is FamilyView {
     && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
       && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))
     && Array.isArray(inbox) && inbox.every((m) => isObject(m) && isId(m.id) && isId(m.from)
-      && (m.kind === 'play' || GIFTS.includes(m.kind as Gift)));
+      && VISITS.includes(m.kind));
 }

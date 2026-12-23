@@ -104,3 +104,17 @@ export const SAUNA_CURES = 90;
 export const SAUNA_ENERGY = 10;
 /** A drunk pet sends a message each time it has sobered up to one of these. */
 export const TEXTS_AT = [75, 50, 25, 12];
+
+/** Food of the season, for everyone. */
+export const FEAST_HUNGER = 15;
+export const FEAST_HAPPY = 12;
+/** A cup of coffee, how fast it wears off per hour, and when it has been too much. */
+export const COFFEE = 30;
+export const COFFEE_FADES = 12;
+export const JITTERY_AT = 80;
+export const COFFEE_ENERGY = 15;
+export const COFFEE_HAPPY = 3;
+export const COFFEE_CURES = 30;
+/** When a pet starts to wonder whether this is all there is. */
+export const CRISIS_AT = 6 * DAY;
+export const CRISIS_HAPPY = 40;

@@ -40,12 +40,14 @@ const EN = {
     more: 'MORE', album: 'ALBUM', name: 'NAME', share: 'SHARE', settings: 'SETTINGS', notify: 'REMINDERS',
     sound: 'SOUND', on: 'ON', off: 'OFF', shell: 'SHELL', language: 'LANGUAGE', backup: 'BACKUP',
     age: 'AGE', chocolate: 'CHOCOLATE', glogi: 'MULLED WINE', wine: 'WINE', water: 'WATER',
+    coffee: 'COFFEE', beer: 'BEER', sparkling: 'SPARKLING WINE', snaps: 'SNAPS', juice: 'JUICE',
+    hotdog: 'HOT DOG', pudding: 'EASTER PUDDING', doughnut: 'DOUGHNUT', sausage: 'GRILLED SAUSAGE', crayfish: 'CRAYFISH',
   },
   shells: { red: 'RED', blue: 'BLUE', mint: 'MINT', grape: 'GRAPE', smoke: 'SMOKE' },
   notices: {
     spoiled: 'SPOILED IT!', whenOlder: 'WHEN OLDER', better: 'ALL BETTER!', wake: 'WAKEY WAKEY', night: 'NIGHT NIGHT',
     lesson: 'LESSON LEARNED', unfair: 'WHAT DID I DO?',
-    tooMuch: 'TOO MUCH CHOCOLATE', tipsy: 'FEELING JOLLY', drunk: 'THE WORLD IS SPINNING', out: 'OUT LIKE A LIGHT',
+    tooMuch: 'TOO MUCH CHOCOLATE', tipsy: 'FEELING JOLLY', drunk: 'THE WORLD IS SPINNING', out: 'OUT LIKE A LIGHT', jittery: 'WAY TOO MUCH COFFEE',
   },
   dead: {
     age: 'A LONG, FULL LIFE', neglect: 'IT NEEDED YOU', newEgg: 'B: NEW EGG',
@@ -59,8 +61,8 @@ const EN = {
     title: 'FAMILY', scores: 'SCORES', visit: 'VISIT', invite: 'INVITE',
     week: 'THIS WEEK', ever: 'ALL TIME', empty: 'NO SCORES YET', keys: 'A GAME  B TIME  C BACK',
     offline: 'NO CONNECTION', alone: 'INVITE FAMILY FIRST', tomorrow: 'AGAIN TOMORROW',
-    visitKeys: 'A PLAY  B GIFT  C BYE', gift: 'GIFT', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!',
-    mail: { play: 'CAME TO PLAY', flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
+    visitKeys: 'A PLAY  B BRING  C BYE', gift: 'BRING WHAT?', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!',
+    mail: { play: 'CAME TO PLAY', party: "LET'S PARTY!", flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
   },
   /** The family's shared goal for the week. */
   challenge: {
@@ -98,6 +100,21 @@ const EN = {
     title: 'SAUNA', keys: 'A THROW WATER  C OUT', keysBeer: 'A WATER  B BEER  C OUT', hiss: 'TSSSS!',
     state: { cool: 'could be warmer', cosy: 'just right', hot: 'very hot' },
     lake: 'INTO THE LAKE!', ice: 'INTO THE ICY WATER!', after: 'AAAH!', tooHot: 'TOO MUCH STEAM!', perfect: 'WHAT A SAUNA!',
+  },
+  /** Clinking glasses with a relative's pet. */
+  party: { title: 'PARTY', which: 'WHAT TO DRINK?', cheers: 'CHEERS!', dancing: 'WHAT A PARTY!', newYear: 'HAPPY NEW YEAR!' },
+  bar: {
+    title: 'BAR', sign: (n: number) => `BAR: ${n} COINS`, coins: (n: number) => `COINS ${n}`, broke: 'NOT ENOUGH COINS',
+    aim: 'ANY BUTTON: STOP', ventti: 'VENTTI', rules: ['CLOSEST TO 21 WINS.', 'J 11  Q 12  K 13', 'ACE IS 1 OR 14'],
+    bet: (n: number) => `BET ${n}`, bank: 'BANK', you: 'YOU', won: (n: number) => `YOU WON ${n}!`, lost: 'BANK WINS', bust: 'TOO MUCH!',
+    keys: { bet: 'A BET  B DEAL  C BACK', play: 'A CARD  B STAY' },
+  },
+  life: {
+    monday: 'MONDAY. AGAIN.', mondayKeys: 'B COFFEE  C NO THANKS',
+    taxes: 'TAXES', refund: 'TAX REFUND', coins: (n: number) => `${n > 0 ? '+' : ''}${n} COINS`,
+    crisis: 'MIDLIFE CRISIS!', wants: { motorbike: 'NEEDS A MOTORBIKE', guitar: 'NEEDS A GUITAR', boat: 'NEEDS A BOAT' },
+    price: (n: number) => `PRICE ${n}`, have: (n: number) => `YOURS ${n}`, crisisKeys: 'B BUY IT  C NOT TODAY',
+    bought: 'YOUNG AGAIN!', tooDear: 'NOT ENOUGH COINS', tomorrow: 'MAYBE TOMORROW',
   },
   holiday: {
     title: 'HOLIDAY', away: 'ON HOLIDAY', leaving: 'HAVE A NICE TRIP!', home: 'HOME AGAIN!',
@@ -148,6 +165,7 @@ const EN = {
     /** About someone, by name: visitors, relatives who ask or answer, and pets in care. */
     named: {
       play: (nick: string) => `${nick} came to play.`,
+      party: (nick: string) => `${nick} is here to party!`,
       flower: (nick: string) => `${nick} brought me a flower!`,
       cake: (nick: string) => `${nick} brought me a cake!`,
       ball: (nick: string) => `${nick} brought me a ball!`,
@@ -192,6 +210,7 @@ const EN = {
     catch: { title: 'CATCH', help: ['CATCH THE FOOD,', 'DODGE THE POOP!', 'A: LEFT  C: RIGHT', '10 WINS'] },
     jump: { title: 'JUMP', help: ['JUMP OVER THE', 'CACTUSES!', 'ANY BUTTON: JUMP', '8 WINS'] },
     memory: { title: 'MEMORY', help: ['REPEAT THE BEEPS', 'IN ORDER', 'USE A, B AND C', '5 WINS'] },
+    darts: { title: 'DARTS', help: ['STOP THE AIM TWICE:', 'SIDEWAYS, THEN UP/DOWN', '5 DARTS, ANY BUTTON', '100 POINTS WINS'] },
   },
   play: {
     right: 'RIGHT', yes: 'YES!', nope: 'NOPE', slow: 'TOO SLOW', which: 'WHICH?', watch: 'WATCH', yourTurn: 'YOUR TURN',
@@ -358,12 +377,14 @@ const FI: Messages = {
     more: 'LISÄÄ', album: 'ALBUMI', name: 'NIMI', share: 'JAA', settings: 'ASETUKSET', notify: 'ILMOITUKSET',
     sound: 'ÄÄNET', on: 'PÄÄLLÄ', off: 'POIS', shell: 'KUORI', language: 'KIELI', backup: 'VARMUUSKOPIO',
     age: 'IKÄ', chocolate: 'SUKLAA', glogi: 'GLÖGI', wine: 'VIINI', water: 'VESI',
+    coffee: 'KAHVI', beer: 'OLUT', sparkling: 'KUOHUVIINI', snaps: 'SNAPSI', juice: 'MEHU',
+    hotdog: 'NAKKISÄMPYLÄ', pudding: 'MÄMMI', doughnut: 'MUNKKI', sausage: 'GRILLIMAKKARA', crayfish: 'RAVUT',
   },
   shells: { red: 'PUNAINEN', blue: 'SININEN', mint: 'MINTTU', grape: 'VIOLETTI', smoke: 'HARMAA' },
   notices: {
     spoiled: 'MENI PILALLE!', whenOlder: 'VASTA ISOMPANA', better: 'PARANI!', wake: 'HERÄTYS!', night: 'HYVÄÄ YÖTÄ',
     lesson: 'OTTI OPIKSEEN', unfair: 'MITÄ MINÄ TEIN?',
-    tooMuch: 'LIIKAA SUKLAATA', tipsy: 'HILPEÄ OLO', drunk: 'MAAILMA PYÖRII', out: 'SAMMUI SIIHEN',
+    tooMuch: 'LIIKAA SUKLAATA', tipsy: 'HILPEÄ OLO', drunk: 'MAAILMA PYÖRII', out: 'SAMMUI SIIHEN', jittery: 'LIIKAA KAHVIA',
   },
   dead: {
     age: 'PITKÄ JA HYVÄ ELÄMÄ', neglect: 'SE TARVITSI SINUA', newEgg: 'B: UUSI MUNA',
@@ -377,8 +398,8 @@ const FI: Messages = {
     title: 'PERHE', scores: 'TULOKSET', visit: 'KYLÄILE', invite: 'KUTSU',
     week: 'TÄMÄ VIIKKO', ever: 'KAIKKI AJAT', empty: 'EI VIELÄ TULOKSIA', keys: 'A PELI  B AIKA  C POIS',
     offline: 'EI YHTEYTTÄ', alone: 'KUTSU ENSIN PERHE', tomorrow: 'HUOMENNA UUDESTAAN',
-    visitKeys: 'A LEIKI  B LAHJA  C HEI', gift: 'LAHJA', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!',
-    mail: { play: 'KÄVI LEIKKIMÄSSÄ', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
+    visitKeys: 'A LEIKI  B TUO  C HEI', gift: 'MITÄ TUOT?', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!',
+    mail: { play: 'KÄVI LEIKKIMÄSSÄ', party: 'NYT JUHLITAAN!', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
   },
   challenge: {
     menu: 'HAASTE', title: 'VIIKON HAASTE', done: 'TAVOITE SAAVUTETTU!', prize: 'PALKINTO: UUSI ASU',
@@ -414,6 +435,20 @@ const FI: Messages = {
     title: 'SAUNA', keys: 'A LÖYLYÄ  C ULOS', keysBeer: 'A LÖYLYÄ B OLUT C ULOS', hiss: 'TSSSS!',
     state: { cool: 'saisi olla lämpimämpi', cosy: 'juuri sopiva', hot: 'todella kuuma' },
     lake: 'JÄRVEEN!', ice: 'AVANTOON!', after: 'AAAH!', tooHot: 'LIIAN KOVAT LÖYLYT!', perfect: 'OLIPA LÖYLYT!',
+  },
+  party: { title: 'JUHLAT', which: 'MITÄ JUODAAN?', cheers: 'KIPPIS!', dancing: 'OLIPA JUHLAT!', newYear: 'HYVÄÄ UUTTA VUOTTA!' },
+  bar: {
+    title: 'BAARI', sign: (n) => `BAARI: ${n} KOLIKKOA`, coins: (n) => `KOLIKOT ${n}`, broke: 'KOLIKOT EIVÄT RIITÄ',
+    aim: 'PYSÄYTÄ NAPILLA', ventti: 'VENTTI', rules: ['LÄHIMPÄNÄ 21 VOITTAA', 'J 11  Q 12  K 13', 'ÄSSÄ ON 1 TAI 14'],
+    bet: (n) => `PANOS ${n}`, bank: 'PANKKI', you: 'SINÄ', won: (n) => `VOITIT ${n}!`, lost: 'PANKKI VOITTAA', bust: 'MENI YLI!',
+    keys: { bet: 'A PANOS  B JAA  C POIS', play: 'A KORTTI  B JÄÄ' },
+  },
+  life: {
+    monday: 'MAANANTAI. TAAS.', mondayKeys: 'B KAHVIA  C EI KIITOS',
+    taxes: 'VEROT', refund: 'VERONPALAUTUS', coins: (n) => `${n > 0 ? '+' : ''}${n} KOLIKKOA`,
+    crisis: 'KESKI-IÄN KRIISI!', wants: { motorbike: 'TARVITSEE PRÄTKÄN', guitar: 'TARVITSEE KITARAN', boat: 'TARVITSEE VENEEN' },
+    price: (n) => `HINTA ${n}`, have: (n) => `SINULLA ${n}`, crisisKeys: 'B OSTA  C EI TÄNÄÄN',
+    bought: 'TAAS NUORI!', tooDear: 'KOLIKOT EIVÄT RIITÄ', tomorrow: 'EHKÄ HUOMENNA',
   },
   holiday: {
     title: 'LOMA', away: 'LOMALLA', leaving: 'HYVÄÄ MATKAA!', home: 'KOTONA TAAS!',
@@ -461,6 +496,7 @@ const FI: Messages = {
     challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
     named: {
       play: (nick) => `${nick} kävi leikkimässä.`,
+      party: (nick) => `${nick} tuli juhlimaan!`,
       flower: (nick) => `${nick} toi minulle kukan!`,
       cake: (nick) => `${nick} toi minulle kakun!`,
       ball: (nick) => `${nick} toi minulle pallon!`,
@@ -505,6 +541,7 @@ const FI: Messages = {
     catch: { title: 'NAPPAA', help: ['NAPPAA RUOAT,', 'VÄISTÄ KAKAT!', 'A: VASEN  C: OIKEA', 'VOITTO: 10 RUOKAA'] },
     jump: { title: 'HYPPY', help: ['HYPPÄÄ KAKTUSTEN YLI!', 'MIKÄ TAHANSA NAPPI', 'VOITTO: 8 KAKTUSTA'] },
     memory: { title: 'MUISTI', help: ['TOISTA ÄÄNET', 'SAMASSA JÄRJESTYKSESSÄ', 'NAPIT A, B JA C', 'VOITTO: 5 KIERROSTA'] },
+    darts: { title: 'TIKKA', help: ['PYSÄYTÄ TÄHTÄIN ENSIN', 'SIVU-, SITTEN PYSTY-', 'SUUNNASSA. 5 TIKKAA.', '100 PISTETTÄ VOITTAA'] },
   },
   play: {
     right: 'OIKEIN', yes: 'JES!', nope: 'EIPÄS', slow: 'LIIAN HIDAS', which: 'KUMPI?', watch: 'KATSO', yourTurn: 'SINUN VUOROSI',

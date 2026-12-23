@@ -13,7 +13,10 @@ import { drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { CareScene } from '../family/stay';
 import { HolidayHelpScene } from './holiday';
+import { barIsOpen, openBar } from './bar';
+import { morning } from './adult-life';
 import { BigMoment } from './interlude';
+import { seasonalFood } from './seasons';
 import { treats } from './party';
 import { SaunaScene } from './sauna';
 import { isChristmas, WardrobeScene } from './wardrobe';
@@ -85,8 +88,9 @@ export class HomeScene implements Scene {
     const { app } = this;
     const back = () => app.go(new HomeScene(app, this.selected));
     switch (item) {
-      case 'feed':
+      case 'feed': {
         app.beep('confirm');
+        const feast = seasonalFood(app.now());
         return app.go(new ListScene(app, t().list.feed, back, [
           { label: t().list.meal, run: () => app.do('meal') && app.go(new EatScene(app, MEAL, back)) },
           {
@@ -98,11 +102,13 @@ export class HomeScene implements Scene {
               if (fussing) app.say(t().notices.spoiled);
             },
           },
+          ...(feast && isAlive(app.pet) ? [{ label: t().list[feast.word], run: () => { if (app.do('feast')) app.go(new EatScene(app, feast.plate, back)); } }] : []),
           ...treats(app, back),
         ]));
+      }
       case 'play': {
         app.beep('confirm');
-        return app.go(new ListScene(app, t().list.play, back, GAMES.map((game) =>
+        return app.go(new ListScene(app, t().list.play, back, [...GAMES.map((game) =>
           isUnlocked(game, app.pet.stage)
             ? {
                 label: t().games[game.id].title,
@@ -110,7 +116,7 @@ export class HomeScene implements Scene {
                 run: () => app.go(new HelpScene(app, game, back)),
               }
             : { label: '????', run: () => { app.say(t().notices.whenOlder); app.beep('refuse'); } },
-        )));
+        ), ...(barIsOpen(app) ? [{ label: t().bar.title, run: () => { app.beep('confirm'); openBar(app, back); } }] : [])]));
       }
       case 'clean': {
         const { poops } = app.pet;
@@ -170,7 +176,7 @@ export class HomeScene implements Scene {
       drawPet(s, guest.pet, 85, FLOOR);
       if (needsAttention(guest.pet) && beat % 2) s.sprite(ICONS.attention, 80, 45);
     }
-    drawLife(s, pet, this.time, FLOOR, winter);
+    drawLife(s, pet, this.time, FLOOR, winter, morning(this.app));
   }
 
   describe(): string {
@@ -614,7 +620,7 @@ class StatsScene implements Scene {
   }
 }
 
-class HelpScene implements Scene {
+export class HelpScene implements Scene {
   constructor(private readonly app: App, private readonly game: MiniGame, private readonly back: () => void) {}
 
   press(button: Button): void {
@@ -646,7 +652,7 @@ class HelpScene implements Scene {
 }
 
 /** A game or its endless version. */
-interface Mode { id: GameId | BoardId; start: MiniGame['start'] }
+interface Mode { id: GameId | BoardId; start: MiniGame['start']; pays?: number }
 
 class GameScene implements Scene {
   readonly busy = true;
@@ -680,7 +686,9 @@ class GameScene implements Scene {
     const first = this.app.isFamilyBest(this.mode.id, result.score);
     const record = this.app.recordScore(this.mode.id, result.score, result.won);
     this.app.setPet(rewardPlay(this.app.pet, result.won));
-    const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back));
+    const paid = result.won ? this.mode.pays ?? 0 : 0;
+    if (paid) this.app.update({ coins: this.app.save.coins + paid });
+    const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back, paid));
     // A first try is always a record, so it has to be a win to count as one worth celebrating.
     if (record && (previous > 0 || result.won)) {
       this.app.go(new RecordScene(this.app, this.mode.id, previous, result.score, first, showResult));
@@ -707,6 +715,7 @@ class ResultScene implements Scene {
     private readonly won: boolean,
     private readonly record: boolean,
     private readonly back: () => void,
+    private readonly paid = 0,
   ) {}
 
   press(): void {
@@ -730,6 +739,7 @@ class ResultScene implements Scene {
 
   /** Every win takes the family closer to its goal. */
   private get progress(): string {
+    if (this.paid) return t().life.coins(this.paid);
     const challenge = this.won ? this.app.family?.challenge : null;
     return challenge ? t().challenge.progress(challenge.total, challenge.goal) : '';
   }

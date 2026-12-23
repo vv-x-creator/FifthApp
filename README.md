@@ -64,6 +64,24 @@ and food shorten. None of this harms its health, and relatives never see it: `dr
 are left out of everything the family gets. The player's own reminders do include
 a few silly messages from a drunk pet (`forecastTexts`). The rules are in `src/sim/pet.ts`, the rest in `src/app/party.ts`.
 
+A grown-up pet in adult mode also has a bar (PLAY > BAR), a taste for coffee, and an adult's troubles: Mondays, taxes on the first
+visit of a month (a refund in December) and a midlife crisis at six days old. Coins are play money, kept in the save: they can't be
+bought. Ventti gives the bank a small edge, less when it has been drinking, and darts always pay for a win, so nobody is stuck
+without. Neither game is on the family's score lists or the shared picture, because that would tell children about them. Nothing
+interrupts on the first day after the age question, for the same reason. See `src/app/bar.ts` and `src/app/adult-life.ts`.
+
+## Feasts
+
+`src/app/seasons.ts` knows New Year, Easter, Vappu, Midsummer and the crayfish season. Each has its own food for every pet, and a
+drink in adult mode. To add one, give it dates, a food and a drink.
+
+## Parties
+
+When visiting a relative's pet, B > PARTY throws a party, once a day per relative. From 30 December to 1 January it has a countdown
+and fireworks. The server only passes on that there was a party. Each phone pours for its own pet: an adult is asked what to drink,
+everyone else has juice without a question, so nobody learns from a party who is an adult. Older versions of the game are told of
+an ordinary visit instead.
+
 ## Sauna
 
 MORE > SAUNA is for every pet. Throwing water raises the heat, and it cools by itself. Fifteen seconds between the two marks makes a

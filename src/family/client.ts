@@ -122,7 +122,7 @@ export class FamilyClient {
     const sent = this.app.save.family;
     if (!sent) return;
     const { scores, visits, taken, wins, stays } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays };
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, parties: true };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
 
     const { family } = this.app.save;
@@ -374,7 +374,7 @@ function addWin(wins: WinReport[], week: number): WinReport[] {
   const count = (wins.find((w) => w.week === week)?.count ?? 0) + 1;
   return [...wins.filter((w) => w.week !== week).slice(-3), { week, count }];
 }
-const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' ? 'play' : 'gift'}`;
+const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' || kind === 'party' ? kind : 'gift'}`;
 /** Changes at midnight, wherever the phone is. */
 const today = (now: number) => Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
 /** Not a secret, only unlikely to repeat. */

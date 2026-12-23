@@ -340,6 +340,35 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   expect((await savedPet(äiti)).hunger).toBeGreaterThan(90);
 });
 
+test('two relatives see the New Year in together, with fireworks over the page', async ({ browser }) => {
+  const date = '2026-12-31T20:00:00Z';
+  const [äiti, ville] = [await grownPet(browser, 'LUNA', { adult: true, date }), await grownPet(browser, 'PULLA', { date })];
+  const form = async (page: Page, nick: string, code: string | null) => {
+    for (const key of 'AAAAAAAABAAAAB') await button(page, key).tap();
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    const invite = await page.locator('#family-invite').textContent();
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+    return invite;
+  };
+  await form(ville, 'Ville', await form(äiti, 'Äiti', null));
+  for (const key of 'BABB' + 'BAAAB') await button(ville, key).tap();
+  await expect(status(ville)).toHaveText('KIPPIS!'); // a child's pet has juice, without a question
+  await expect(status(ville)).toHaveText('HYVÄÄ UUTTA VUOTTA!', { timeout: 15_000 });
+  await ville.waitForTimeout(1200);
+  if (process.env.SHOT) await ville.screenshot({ path: process.env.SHOT });
+
+  await äiti.reload();
+  await expect(status(äiti)).toHaveText('VILLE: NYT JUHLITAAN!');
+  await äiti.waitForTimeout(1000);
+  await button(äiti, 'A').tap();
+  await expect(status(äiti)).toHaveText('Valikko MITÄ JUODAAN?: KUOHUVIINI');
+  await button(äiti, 'B').tap();
+  await expect(status(äiti)).toHaveText('MAAILMA PYÖRII', { timeout: 20_000 });
+});
+
 test('turns on notifications, and shows one that arrives', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA');
   const context = page.context();
@@ -426,7 +455,9 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
 });
 
 test('asks the age once, and gives grown-ups more to play with', async ({ browser }) => {
-  const page = await grownPet(browser, 'LUNA', { adult: null });
+  // An ordinary day: feasts add rows to the menu.
+  const date = '2026-12-20T12:00:00Z';
+  const page = await grownPet(browser, 'LUNA', { adult: null, date });
   await expect(page.locator('#age')).toBeVisible();
   await page.locator('#age-input').fill('ikä');
   await page.locator('#age button').tap();
@@ -451,10 +482,25 @@ test('asks the age once, and gives grown-ups more to play with', async ({ browse
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await expect(status(page)).toContainText('leiki');
 
-  const child = await grownPet(browser, 'PULLA', { adult: null });
+  const child = await grownPet(browser, 'PULLA', { adult: null, date });
   await answerAge(child, '17');
   for (const key of 'AB' + 'AA') await button(child, key).tap(); // back at the first of two rows
   await expect(status(child)).toHaveText('Valikko RUOKI: ATERIA');
+});
+
+test('spends an evening at the bar', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { adult: true, date: '2026-10-13T18:00:00Z' });
+  for (const key of 'AAB' + 'AAAAAA' + 'B') await button(page, key).tap();
+  await expect(status(page)).toHaveText('Valikko BAARI: 20 KOLIKKOA: TIKKA 0');
+  for (const key of 'AB') await button(page, key).tap();
+  await expect(status(page)).toContainText('KOLIKOT 20, PANOS 5');
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText(/SINÄ \d+, PANKKI \d+/);
+  await expect(async () => {
+    await button(page, 'B').tap();
+    await expect(status(page)).toContainText(/VOITIT|VOITTAA|YLI/, { timeout: 300 });
+  }).toPass();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).coins)).not.toBe(20);
 });
 
 test('takes the pet to the sauna and into the water', async ({ browser }) => {

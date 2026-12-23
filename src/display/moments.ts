@@ -8,6 +8,8 @@ export type Moment =
   | { kind: 'record'; time: number; pet: Pet; previous: number; score: number; title: string; words: string }
   | { kind: 'present'; time: number; item: Sprite; to: { x: number; y: number; scale: number }; title: string; words: string }
   | { kind: 'triumph'; time: number; pet: Pet; guests: Pet[]; title: string; words: string }
+  /** New Year's Eve: over everything, for as long as the party lasts. */
+  | { kind: 'fireworks'; time: number }
   | { kind: 'leave' | 'return'; time: number; pet: Pet; words: string };
 
 /** Milliseconds from the start. The pixel screen and the page share these to stay in step. */

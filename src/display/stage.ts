@@ -57,6 +57,7 @@ export class Stage {
     else if (moment.kind === 'record') this.record(layout, moment);
     else if (moment.kind === 'present') this.present(layout, moment);
     else if (moment.kind === 'triumph') this.triumph(layout, moment);
+    else if (moment.kind === 'fireworks') this.fireworks(layout, moment.time);
     else if ('before' in moment) this.grow(layout, moment);
     else this.trip(layout, moment);
   }
@@ -346,6 +347,13 @@ export class Stage {
       g.fillRect(x, y - tall / 2, cell * 3, tall);
       g.globalAlpha = 1;
     }
+  }
+
+  /** New Year's Eve: the sky over the toy, one after another until the party ends. */
+  private fireworks(layout: Layout, time: number): void {
+    const { width, height } = layout;
+    this.dim(layout, 0.6 * Math.min(clamp(time / 500), clamp((5100 - time) / 700)), '#0b1030');
+    for (let i = 0; i < 12; i++) this.firework(layout, time - i * 360, width * (0.12 + noise(i + 30) * 0.76), height * (0.08 + noise(i + 60) * 0.3), i);
   }
 
   private firework(layout: Layout, since: number, x: number, y: number, seed: number): void {

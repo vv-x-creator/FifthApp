@@ -273,10 +273,10 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
   await tellAboutChallenge(db, me, now);
   if (stays.length) await tellAboutStays(db, me.id, stays, now);
   if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
-  return { view: await look(db, me, now) };
+  return { view: await look(db, me, now, body.parties === true) };
 }
 
-async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
+async function look(db: Database, me: Me, now: number, parties = false): Promise<FamilyView> {
   const week = weekOf(now);
   const members = await db.prepare('SELECT id, nick, card FROM members WHERE family = ? ORDER BY nick').bind(me.family)
     .all<{ id: string; nick: string; card: string }>();
@@ -303,7 +303,7 @@ async function look(db: Database, me: Me, now: number): Promise<FamilyView> {
     code: me.code, me: me.id, week,
     members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
     scores: scores.results.map((s) => ({ ...s })),
-    inbox: inbox.results.map((m) => ({ ...m })),
+    inbox: inbox.results.map((m) => ({ ...m, kind: m.kind === 'party' && !parties ? 'play' : m.kind })),
     stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
     ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
   };

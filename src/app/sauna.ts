@@ -2,7 +2,7 @@ import { sway } from '../display/dizzy';
 import { noise } from '../display/moments';
 import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { HEART, LADLE, MUG, STAR } from '../display/sprites';
+import { HEART, LADLE, BEER, STAR } from '../display/sprites';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { afterSauna, drunkenness } from '../sim/pet';
@@ -105,7 +105,7 @@ export class SaunaScene implements Scene {
     }
     if (sipping) {
       const y = 45 - (Math.floor(time / 250) % 2) * 2;
-      s.sprite(MUG, 46, y);
+      s.sprite(BEER, 46, y);
       s.rect(47, y + 1 + Math.min(4, Math.floor((time - this.sipped) / 400)), 5, 1);
       for (let i = 0; i < 6; i++) s.set(47 + (i * 2) % 5, y + 5 - (i % 3)); // bubbles
     }
