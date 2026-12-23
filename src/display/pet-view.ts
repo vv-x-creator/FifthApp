@@ -1,0 +1,61 @@
+import type { Pet } from '../sim/pet';
+import { BODIES, EGG, GRAVE, type Body } from './sprites';
+import type { Screen } from './screen';
+
+export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating';
+
+export function bodyOf(pet: Pet): Body | null {
+  if (pet.stage === 'egg' || pet.stage === 'dead') return null;
+  return BODIES[pet.stage === 'adult' ? (pet.form ?? 'ok') : pet.stage];
+}
+
+export function moodOf(pet: Pet): Mood {
+  if (pet.sleep !== 'awake') return 'asleep';
+  if (pet.sick) return 'sick';
+  if (pet.hunger < 25 || pet.happy < 25 || pet.energy < 15) return 'sad';
+  return pet.happy > 75 ? 'happy' : 'neutral';
+}
+
+export interface PetPose {
+  mood?: Mood;
+  /** Turns the face left (-1) or right (1). */
+  look?: number;
+  scale?: number;
+}
+
+/** Draws the pet standing on `floor`, centred on `x`. */
+export function drawPet(s: Screen, pet: Pet, x: number, floor: number, pose: PetPose = {}): void {
+  const { mood = moodOf(pet), look = 0, scale = 1 } = pose;
+  const body = bodyOf(pet);
+  const sprite = body?.sprite ?? (pet.stage === 'egg' ? EGG : GRAVE);
+  const left = Math.round(x - (sprite[0]!.length * scale) / 2);
+  const top = Math.round(floor - sprite.length * scale);
+  s.sprite(sprite, left, top, scale);
+  if (!body) return;
+  // Narrow faces turn less, and spread their eyes when sick, so features never touch.
+  const narrow = body.gap < 4;
+  const sick = mood === 'sick';
+  const turn = sick ? 0 : look * (narrow ? 1 : 2);
+  const gap = body.gap + (sick && narrow ? 1 : 0);
+  drawFace(body.eyeX + turn, body.eyeY, gap, mood, (fx, fy, w = 1, h = 1) =>
+    s.rect(left + fx * scale, top + fy * scale, w * scale, h * scale));
+}
+
+type Dot = (x: number, y: number, w?: number, h?: number) => void;
+
+function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void {
+  for (const eye of [x, x + gap]) {
+    if (mood === 'asleep') dot(eye - 1, y + 1, 2);
+    else if (mood === 'sick') {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] as const) dot(eye + dx, y + dy);
+    } else dot(eye, y, 1, 2);
+  }
+  const mid = x + Math.floor(gap / 2);
+  const mouth = y + 3;
+  if (mood === 'eating') dot(mid, mouth, 2, 2);
+  else if (mood === 'happy') {
+    dot(mid - 1, mouth); dot(mid, mouth + 1, 2); dot(mid + 2, mouth);
+  } else if (mood === 'sad') {
+    dot(mid - 1, mouth + 1); dot(mid, mouth, 2); dot(mid + 2, mouth + 1);
+  } else if (mood !== 'sick') dot(mid, mouth, 2);
+}

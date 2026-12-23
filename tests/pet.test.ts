@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import * as C from '../src/sim/config';
+import { act, advance, isAlive, newEgg, rewardPlay, type Pet } from '../src/sim/pet';
+
+const H = 60 * C.MINUTE;
+const D = 24 * H;
+const START = 9 * H; // 09:00 UTC on day zero
+const hour = (ms: number) => Math.floor(ms / H) % 24;
+const adv = (p: Pet, ms: number) => advance(p, p.lastTick + ms, hour);
+const hatch = (seed = 1) => adv(newEgg(START, seed), C.EGG_MINUTES * C.MINUTE);
+const ok = (p: Pet, a: Parameters<typeof act>[1]) => {
+  const r = act(p, a);
+  expect(r.refused).toBeNull();
+  return r.pet;
+};
+
+/** Looks in every `hours` hours and does whatever is needed. */
+function raise(hours: number, seed: number, until = 12 * D): Pet[] {
+  const seen: Pet[] = [];
+  let p = newEgg(START, seed);
+  while (p.stage !== 'dead' && p.lastTick < START + until) {
+    p = adv(p, hours * H);
+    for (const a of ['clean', 'medicine', 'meal', 'meal'] as const) p = act(p, a).pet;
+    for (let i = 0; i < 3 && p.happy < 80; i++) {
+      const r = act(p, 'play');
+      if (!r.refused) p = rewardPlay(r.pet, true);
+    }
+    if (p.energy < 40 && p.sleep === 'awake') p = act(p, 'sleep').pet;
+    seen.push(p);
+  }
+  return seen;
+}
+
+describe('time', () => {
+  it('gives the same result in one jump as in many small steps', () => {
+    const start = hatch();
+    let stepped = start;
+    for (let t = start.lastTick; t <= start.lastTick + 30 * H; t += 7_000) stepped = advance(stepped, t, hour);
+    expect(stepped).toEqual(advance(start, stepped.lastTick, hour));
+  });
+
+  it('does not mutate its input', () => {
+    const p = Object.freeze(hatch());
+    expect(adv(p, 5 * H)).not.toBe(p);
+  });
+
+  it('keeps going if the clock moves backwards', () => {
+    const p = advance(hatch(), START - 5 * D, hour);
+    expect(isAlive(p)).toBe(true);
+    expect(adv(p, H).ageMinutes).toBe(p.ageMinutes + 60);
+  });
+});
+
+describe('life cycle', () => {
+  it('hatches, then grows through every stage on schedule', () => {
+    expect(adv(newEgg(START, 1), 4 * C.MINUTE).stage).toBe('egg');
+    expect(hatch().stage).toBe('baby');
+    const stages = new Set(raise(2, 1).map((p) => p.stage));
+    expect([...stages]).toEqual(['baby', 'child', 'teen', 'adult', 'dead']);
+  });
+
+  it.each([1, 2, 3, 4, 5])('good care gives the good form and a long life (seed %i)', (seed) => {
+    const end = raise(3, seed).at(-1)!;
+    expect(end).toMatchObject({ stage: 'dead', causeOfDeath: 'age', form: 'good' });
+    expect(end.ageMinutes).toBeGreaterThan(9 * C.DAY);
+    expect(end.ageMinutes).toBeLessThanOrEqual(10 * C.DAY);
+  });
+
+  it('every adult form is reachable', () => {
+    const teen: Pet = { ...hatch(), stage: 'teen', ageMinutes: C.ADULT_AT - 1, careMinutes: 1e6 };
+    const formAt = (care: number) => adv({ ...teen, careTotal: care * 1e6 }, C.MINUTE).form;
+    expect([90, 50, 20].map(formAt)).toEqual(['good', 'ok', 'bad']);
+  });
+});
+
+describe('neglect', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('a day away is survivable, a long absence is not (seed %i)', (seed) => {
+    const p = hatch(seed);
+    expect(isAlive(adv(p, D))).toBe(true);
+    expect(adv(p, 5 * D)).toMatchObject({ stage: 'dead', causeOfDeath: 'neglect' });
+  });
+
+  it('a dead pet stays dead', () => {
+    const dead = adv(hatch(), 6 * D);
+    expect(adv(dead, D).ageMinutes).toBe(dead.ageMinutes);
+    expect(act(dead, 'meal').refused).toBeTruthy();
+  });
+});
+
+describe('night', () => {
+  const evening = () => adv(hatch(), 13 * H + 30 * C.MINUTE);
+
+  it('pauses needs while asleep and wakes in the morning', () => {
+    const p = evening();
+    expect(p.sleep).toBe('night');
+    const later = adv({ ...p, sick: true }, 6 * H);
+    expect(later).toMatchObject({ hunger: p.hunger, happy: p.happy, health: p.health, hygiene: p.hygiene });
+    expect(adv(p, 12 * H).sleep).toBe('awake');
+  });
+
+  it('can be woken for a while, then drops off again', () => {
+    const woken = ok(evening(), 'sleep');
+    expect(adv(woken, 20 * C.MINUTE).sleep).toBe('awake');
+    expect(adv(woken, 40 * C.MINUTE).sleep).toBe('night');
+  });
+
+  it('a pet hatched at night stays up long enough to meet you', () => {
+    const p = adv(newEgg(23 * H, 1), 10 * C.MINUTE);
+    expect(p).toMatchObject({ stage: 'baby', sleep: 'awake' });
+  });
+});
+
+describe('actions', () => {
+  it('feeds until full', () => {
+    const p = { ...hatch(), hunger: 10 };
+    expect(ok(p, 'meal').hunger).toBe(45);
+    expect(act({ ...p, hunger: 95 }, 'meal').refused).toBe('NOT HUNGRY');
+  });
+
+  it('snacks please but never raise or destroy health', () => {
+    const p = { ...hatch(), hunger: 10 };
+    expect(ok({ ...p, health: 50 }, 'snack').health).toBe(46);
+    expect(ok({ ...p, health: 5 }, 'snack').health).toBe(5);
+  });
+
+  it('cleans and cures', () => {
+    expect(ok({ ...hatch(), poops: 3, hygiene: 5 }, 'clean')).toMatchObject({ poops: 0, hygiene: 100 });
+    expect(ok({ ...hatch(), sick: true }, 'medicine').sick).toBe(false);
+    expect(act(hatch(), 'medicine').refused).toBe('NOT SICK');
+  });
+
+  it('naps until rested', () => {
+    const p = ok({ ...hatch(), energy: 30 }, 'sleep');
+    expect(act(p, 'meal').refused).toBe('ASLEEP');
+    expect(adv(p, 3 * H).sleep).toBe('awake');
+  });
+
+  it('refuses to play when sick, tired, hungry or asleep', () => {
+    const p = hatch();
+    expect(act({ ...p, sick: true }, 'play').refused).toBe('TOO SICK');
+    expect(act({ ...p, energy: 5 }, 'play').refused).toBe('TOO TIRED');
+    expect(act({ ...p, hunger: 5 }, 'play').refused).toBe('TOO HUNGRY');
+    expect(act({ ...p, sleep: 'nap' }, 'play').refused).toBe('ASLEEP');
+  });
+
+  it('winning pleases more than losing', () => {
+    const p = { ...hatch(), happy: 20 };
+    expect(rewardPlay(p, true).happy).toBeGreaterThan(rewardPlay(p, false).happy);
+  });
+});

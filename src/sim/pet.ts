@@ -1,0 +1,220 @@
+import * as C from './config';
+import { nextRandom } from './rng';
+
+export type Stage = 'egg' | 'baby' | 'child' | 'teen' | 'adult' | 'dead';
+export type AdultForm = 'good' | 'ok' | 'bad';
+export type Sleep = 'awake' | 'nap' | 'night';
+
+export interface Pet {
+  stage: Stage;
+  /** Set on reaching adulthood. */
+  form: AdultForm | null;
+  /** Wall-clock time up to which this pet has been simulated. */
+  lastTick: number;
+  eggMinutes: number;
+  ageMinutes: number;
+  hunger: number;
+  happy: number;
+  energy: number;
+  hygiene: number;
+  health: number;
+  poops: number;
+  poopIn: number;
+  sick: boolean;
+  sleep: Sleep;
+  /** The pet won't fall asleep for the night before this time. */
+  awakeUntil: number;
+  careTotal: number;
+  careMinutes: number;
+  causeOfDeath: 'age' | 'neglect' | null;
+  seed: number;
+}
+
+/** Local hour of day for a timestamp. Injectable so tests don't depend on time zones. */
+export type HourOf = (ms: number) => number;
+export const localHour: HourOf = (ms) => new Date(ms).getHours();
+
+const clamp = (n: number) => Math.max(0, Math.min(100, n));
+
+export function newEgg(now: number, seed: number): Pet {
+  return {
+    stage: 'egg', form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
+    hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
+    poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
+    careTotal: 0, careMinutes: 0, causeOfDeath: null, seed: seed | 0,
+  };
+}
+
+export const isAlive = (p: Pet) => p.stage !== 'egg' && p.stage !== 'dead';
+export const averageCare = (p: Pet) => (p.careMinutes ? p.careTotal / p.careMinutes : 50);
+export const ageInDays = (p: Pet) => Math.floor(p.ageMinutes / C.DAY);
+
+export function needsAttention(p: Pet): boolean {
+  if (!isAlive(p) || p.sleep === 'night') return false;
+  return p.sick || p.hunger < 25 || p.happy < 25 || p.hygiene < 30 || p.energy < 15;
+}
+
+/** Brings a pet up to date, one simulated minute at a time. Never mutates its input. */
+export function advance(pet: Pet, now: number, hourOf: HourOf = localHour): Pet {
+  // The device clock went backwards: carry on from the new time instead of freezing.
+  if (now < pet.lastTick - C.MINUTE) {
+    return { ...pet, lastTick: now, awakeUntil: Math.min(pet.awakeUntil, now + C.STAY_UP_MINUTES * C.MINUTE) };
+  }
+  if (now - pet.lastTick < C.MINUTE) return pet;
+  if (pet.stage === 'dead') return { ...pet, lastTick: now };
+  const p = { ...pet };
+  while (now - p.lastTick >= C.MINUTE && p.stage !== 'dead') {
+    p.lastTick += C.MINUTE;
+    tickMinute(p, hourOf(p.lastTick));
+  }
+  if (p.stage === 'dead') p.lastTick = now;
+  return p;
+}
+
+function random(p: Pet): number {
+  const r = nextRandom(p.seed);
+  p.seed = r.seed;
+  return r.value;
+}
+
+function tickMinute(p: Pet, hour: number): void {
+  if (p.stage === 'egg') {
+    if (++p.eggMinutes >= C.EGG_MINUTES) {
+      p.stage = 'baby';
+      p.awakeUntil = p.lastTick + C.STAY_UP_MINUTES * C.MINUTE;
+    }
+    return;
+  }
+
+  p.ageMinutes++;
+  updateSleep(p, hour);
+  if (p.sleep === 'night') p.energy = clamp(p.energy + C.NIGHT_ENERGY / 60);
+  else updateNeeds(p);
+  updateStage(p);
+}
+
+function updateSleep(p: Pet, hour: number): void {
+  const night = hour >= C.NIGHT_START || hour < C.NIGHT_END;
+  if (night) {
+    if (p.lastTick >= p.awakeUntil) p.sleep = 'night';
+  } else if (p.sleep === 'night') {
+    p.sleep = 'awake';
+  }
+  if (p.sleep === 'nap' && p.energy >= 100) p.sleep = 'awake';
+  if (p.sleep === 'awake' && p.energy <= 0) p.sleep = 'nap';
+}
+
+function updateNeeds(p: Pet): void {
+  if (p.stage === 'egg' || p.stage === 'dead') return;
+  const rate = C.DECAY[p.stage];
+  const napping = p.sleep === 'nap';
+  const factor = (napping ? C.NAP_DECAY_FACTOR : 1) / 60;
+
+  p.hunger = clamp(p.hunger - rate.hunger * factor);
+  p.happy = clamp(p.happy - rate.happy * factor);
+  p.energy = clamp(p.energy + (napping ? C.NAP_ENERGY / 60 : -rate.energy / 60));
+  p.hygiene = clamp(p.hygiene - (C.HYGIENE_DECAY + C.HYGIENE_DECAY_PER_POOP * p.poops) * factor);
+
+  if (--p.poopIn <= 0) {
+    p.poops = Math.min(C.MAX_POOPS, p.poops + 1);
+    p.poopIn = C.POOP_MINUTES_MIN + Math.floor(random(p) * C.POOP_MINUTES_SPREAD);
+  }
+
+  const sickChance = C.SICK_BASE
+    + (p.hygiene < 30 ? C.SICK_DIRTY : 0)
+    + (p.hunger <= 0 ? C.SICK_STARVING : 0);
+  if (random(p) < sickChance / 60) p.sick = true;
+
+  const harm = (p.hunger <= 0 ? C.HARM.starving : 0)
+    + (p.sick ? C.HARM.sick : 0)
+    + (p.hygiene <= 0 ? C.HARM.filthy : 0)
+    + (p.happy <= 0 ? C.HARM.miserable : 0);
+  p.health = clamp(p.health + (harm > 0 ? -harm : C.HEALTH_RECOVERY) / 60);
+
+  p.careTotal += (p.hunger + p.happy + p.hygiene + p.health) / 4;
+  p.careMinutes++;
+}
+
+function updateStage(p: Pet): void {
+  if (p.health <= 0) return die(p, 'neglect');
+  const care = averageCare(p);
+  if (p.ageMinutes >= C.LIFESPAN_MIN + (C.LIFESPAN_BONUS * care) / 100) return die(p, 'age');
+  if (p.stage === 'baby' && p.ageMinutes >= C.CHILD_AT) p.stage = 'child';
+  else if (p.stage === 'child' && p.ageMinutes >= C.TEEN_AT) p.stage = 'teen';
+  else if (p.stage === 'teen' && p.ageMinutes >= C.ADULT_AT) {
+    p.stage = 'adult';
+    p.form = care >= C.GOOD_CARE ? 'good' : care >= C.OK_CARE ? 'ok' : 'bad';
+  }
+}
+
+function die(p: Pet, cause: 'age' | 'neglect'): void {
+  p.stage = 'dead';
+  p.causeOfDeath = cause;
+  p.sleep = 'awake';
+}
+
+// --- Actions -------------------------------------------------------------
+
+export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play';
+export type Outcome = { pet: Pet; refused: null } | { pet: Pet; refused: string };
+
+/** Applies a player action, or explains in a few words why the pet refuses. */
+export function act(pet: Pet, action: Action): Outcome {
+  const refuse = (refused: string): Outcome => ({ pet, refused });
+  const accept = (changes: Partial<Pet>): Outcome => ({ pet: { ...pet, ...changes }, refused: null });
+
+  if (pet.stage === 'egg') return refuse('STILL AN EGG');
+  if (pet.stage === 'dead') return refuse('GONE');
+
+  // Cleaning up around a sleeping pet is fine; so is waking it.
+  if (action === 'clean') {
+    if (pet.poops === 0 && pet.hygiene > 90) return refuse('ALREADY CLEAN');
+    return accept({ poops: 0, hygiene: 100 });
+  }
+  if (action === 'sleep') {
+    if (pet.sleep === 'nap') return pet.energy < 5 ? refuse('TOO TIRED') : accept({ sleep: 'awake' });
+    if (pet.sleep === 'night') {
+      return accept({
+        sleep: 'awake',
+        happy: clamp(pet.happy - 5),
+        awakeUntil: pet.lastTick + C.STAY_UP_MINUTES * C.MINUTE,
+      });
+    }
+    // awakeUntil is cleared so that a nap at night becomes a proper night's sleep.
+    return pet.energy > 85 && pet.awakeUntil <= pet.lastTick
+      ? refuse('NOT SLEEPY')
+      : accept({ sleep: 'nap', awakeUntil: 0 });
+  }
+
+  if (pet.sleep !== 'awake') return refuse('ASLEEP');
+  switch (action) {
+    case 'meal':
+      return pet.hunger > 90 ? refuse('NOT HUNGRY') : accept({ hunger: clamp(pet.hunger + 35) });
+    case 'snack':
+      if (pet.hunger > 97) return refuse('TOO FULL');
+      return accept({
+        hunger: clamp(pet.hunger + 8),
+        happy: clamp(pet.happy + 10),
+        // Junk food wears health down but can't kill by itself.
+        health: Math.min(pet.health, Math.max(10, pet.health - 4)),
+      });
+    case 'medicine':
+      return pet.sick
+        ? accept({ sick: false, health: clamp(pet.health + 20), happy: clamp(pet.happy - 5) })
+        : refuse('NOT SICK');
+    case 'play':
+      if (pet.sick) return refuse('TOO SICK');
+      if (pet.energy < 15) return refuse('TOO TIRED');
+      if (pet.hunger < 10) return refuse('TOO HUNGRY');
+      return accept({
+        energy: clamp(pet.energy - C.PLAY_ENERGY),
+        hunger: clamp(pet.hunger - C.PLAY_HUNGER),
+      });
+  }
+}
+
+/** Joy from a finished game. The cost was already paid by the 'play' action. */
+export function rewardPlay(pet: Pet, won: boolean): Pet {
+  if (!isAlive(pet)) return pet;
+  return { ...pet, happy: clamp(pet.happy + (won ? C.WIN_HAPPY : C.LOSE_HAPPY)) };
+}

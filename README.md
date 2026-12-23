@@ -1,1 +1,49 @@
 # FifthApp
+
+A pocket pixel pet in the style of the 90s keychain toys. Hatch an egg, look after what comes out, and
+play minigames with it. It runs in the browser, installs to a phone's home screen, and works offline.
+There is no account or server: the pet is saved on the device.
+
+## Run it
+
+```sh
+npm install
+npm run dev
+```
+
+Add `?speed=60` to the address to raise a separate test pet at 60 times normal speed (a minute per second).
+
+## Controls
+
+| Button | Keys | Does |
+|---|---|---|
+| A | Left arrow, A, 1 | Next |
+| B | Down arrow, Enter, Space, B, 2 | Confirm |
+| C | Right arrow, Escape, C, 3 | Back |
+
+## Rules
+
+- The egg hatches after 5 minutes. The pet is a baby for 2 hours, a child until day 2, a teen until day 4, then an adult.
+- It lives 7 to 10 days. Good care gives a longer life and decides which of three adults it becomes.
+- It sleeps from 22:00 to 08:00, and its needs pause.
+- It can die of neglect, but not from a single day away.
+- Minigames: Left/Right (from baby), Catch (from child), Jump and Memory (from teen).
+
+All balance numbers are in `src/sim/config.ts`.
+
+## Code
+
+- `src/sim`: the pet's rules, with no browser code. Works out what happened while the app was closed.
+- `src/display`: the 96x96 one-bit screen, font and sprites.
+- `src/games`: one module per minigame, all using the interface in `types.ts`. Add new ones to `index.ts`.
+- `src/app`: menus, saving and sound.
+
+## Test
+
+```sh
+npm test       # rules, minigames and menus
+npm run e2e    # real browser, including offline
+npm run build  # static site in dist/
+```
+
+The browser tests need `npx playwright install chromium`, or `CHROMIUM_PATH` set to an installed Chromium.
