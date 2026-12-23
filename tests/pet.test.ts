@@ -61,7 +61,8 @@ describe('life cycle', () => {
 
   it.each([1, 2, 3, 4, 5])('good care gives the good form and a long life (seed %i)', (seed) => {
     const end = raise(3, seed).at(-1)!;
-    expect(end).toMatchObject({ stage: 'dead', causeOfDeath: 'age', form: 'good' });
+    expect(end).toMatchObject({ stage: 'dead', causeOfDeath: 'age' });
+    expect(['good', 'sporty', 'round']).toContain(end.form);
     expect(end.ageMinutes).toBeGreaterThan(9 * C.DAY);
     expect(end.ageMinutes).toBeLessThanOrEqual(10 * C.DAY);
   });
@@ -70,6 +71,11 @@ describe('life cycle', () => {
     const teen: Pet = { ...hatch(), stage: 'teen', ageMinutes: C.ADULT_AT - 1, careMinutes: 1e6 };
     const formAt = (care: number) => adv({ ...teen, careTotal: care * 1e6 }, C.MINUTE).form;
     expect([90, 50, 20].map(formAt)).toEqual(['good', 'ok', 'bad']);
+    const special = (care: number, extra: Partial<Pet>) =>
+      adv({ ...teen, careTotal: care * 1e6, ...extra }, C.MINUTE).form;
+    expect(special(90, { wins: C.SPORTY_WINS })).toBe('sporty');
+    expect(special(50, { snacks: C.ROUND_SNACKS })).toBe('round');
+    expect(special(20, { wins: 99, snacks: 99 })).toBe('bad');
   });
 });
 
@@ -141,6 +147,12 @@ describe('actions', () => {
     expect(act({ ...p, energy: 5 }, 'play').refused).toBe('TOO TIRED');
     expect(act({ ...p, hunger: 5 }, 'play').refused).toBe('TOO HUNGRY');
     expect(act({ ...p, sleep: 'nap' }, 'play').refused).toBe('ASLEEP');
+  });
+
+  it('counts wins and snacks', () => {
+    expect(rewardPlay(hatch(), true).wins).toBe(1);
+    expect(rewardPlay(hatch(), false).wins).toBe(0);
+    expect(ok(hatch(), 'snack').snacks).toBe(1);
   });
 
   it('winning pleases more than losing', () => {

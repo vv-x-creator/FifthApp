@@ -1,5 +1,6 @@
 import './style.css';
 import { App } from './app/app';
+import { setUpBackup } from './app/backup';
 import { loadSave, parseSave, writeSave } from './app/save';
 import { Beeper } from './app/sound';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
@@ -29,7 +30,9 @@ const app = new App({
   now,
   persist: (s) => writeSave(localStorageOrNothing(), saveKey, s),
   beep: beeper.play,
+  openBackup: () => backup.open(),
 });
+const backup = setUpBackup(app);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -46,6 +49,8 @@ function paint(): void {
   screen.pixels.forEach((on, i) => {
     if (on) g.fillRect((i % WIDTH) * PIXEL, Math.floor(i / WIDTH) * PIXEL, PIXEL - 0.5, PIXEL - 0.5);
   });
+  const { shell } = app.save;
+  if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
   const text = app.describe();
   if (status.textContent !== text) status.textContent = text;
 }
@@ -60,8 +65,14 @@ function frame(time: number): void {
 }
 requestAnimationFrame(frame);
 
+let askedToPersist = false;
 function press(button: Button): void {
   beeper.unlock();
+  if (!askedToPersist) {
+    askedToPersist = true;
+    // Asks the browser not to clear the pet when space runs low.
+    void navigator.storage?.persist?.().catch(() => {});
+  }
   app.press(button);
 }
 
@@ -77,6 +88,7 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
 }
 
 addEventListener('keydown', (event) => {
+  if (backup.isOpen()) return;
   const button = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
   if (!button || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();

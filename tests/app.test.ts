@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { App } from '../src/app/app';
-import { loadSave, newSave, parseSave, type Save } from '../src/app/save';
+import { fromCode, loadSave, newSave, parseSave, toCode, type Save } from '../src/app/save';
 import { GLYPHS } from '../src/display/font';
 import { Screen } from '../src/display/screen';
 import { GAMES } from '../src/games';
@@ -27,6 +27,68 @@ it('feeds a meal through the menu and saves it', () => {
   expect(stored().pet.hunger).toBe(55);
   wait(2500);
   expect(app.describe()).toContain('Selected: feed');
+});
+
+it('sums up a long absence, but not a short one', () => {
+  const { app, clock, press, wait } = setup({ hunger: 40, poopIn: 60 });
+  clock.now = 20 * MIN;
+  wait(16);
+  expect(app.describe()).toContain('Your teen');
+  clock.now = 380 * MIN;
+  wait(16);
+  expect(app.describe()).toMatch(/away, 6H 0M: .*IS HUNGRY.*MADE \d POOP/);
+  press('A');
+  expect(app.describe()).toContain('Your teen');
+});
+
+it('shows growth first and the absence after', () => {
+  const { app, clock, wait } = setup({ stage: 'baby', ageMinutes: 1 });
+  clock.now = 180 * MIN;
+  wait(16);
+  expect(app.describe()).toBe('It grew up!');
+  wait(4000);
+  expect(app.describe()).toContain('While you were away');
+});
+
+it('remembers forms and past pets in the album', () => {
+  const { app, clock, press, wait } = setup({ stage: 'teen', ageMinutes: 4 * 1440 - 1, careMinutes: 1e6, careTotal: 9e7 });
+  clock.now = MIN;
+  wait(16);
+  expect(app.save.forms).toEqual(['good']);
+  clock.now = 7 * 1440 * MIN;
+  wait(16);
+  expect(app.save.past).toMatchObject([{ generation: 1, stage: 'adult', form: 'good' }]);
+  press('B');
+  press('AAAAAAABB');
+  expect(app.describe()).toBe('ALBUM 1/5: HOPPER, RAISED WITH CARE');
+  press('A');
+  expect(app.describe()).toContain('???');
+  press('AAAA');
+  expect(app.describe()).toContain('PAST PET NO.1: HOPPER');
+  wait(16);
+  press('A');
+  expect(app.describe()).toContain('ALBUM 1/5');
+});
+
+it('changes sound and shell from the menu', () => {
+  const { app, press, stored } = setup();
+  press('AAAAAAABAB');
+  expect(app.describe()).toBe('MORE menu: SOUND OFF');
+  press('AB');
+  expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
+});
+
+it('round-trips a backup code and rejects broken ones', () => {
+  const save: Save = { ...newSave(5), forms: ['round'], shell: 'mint' };
+  const code = toCode(save);
+  expect(fromCode(` ${code.slice(0, 40)}\n${code.slice(40)} `)).toEqual(save);
+  for (const bad of ['', 'hello', 'PET1-', 'PET1-%%%', code.slice(0, -30)]) expect(fromCode(bad)).toBeNull();
+});
+
+it('still loads saves from the first version', () => {
+  const { shell: _s, forms: _f, past: _p, pet, ...rest } = newSave(5);
+  const { snacks: _n, wins: _w, ...oldPet } = pet;
+  expect(parseSave(JSON.stringify({ ...rest, pet: { ...oldPet, hunger: 33 } }))?.pet).toMatchObject({ hunger: 33, wins: 0 });
 });
 
 it('explains a refusal', () => {

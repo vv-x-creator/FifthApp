@@ -1,8 +1,9 @@
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
 import { act, advance, isAlive, needsAttention, type Action, type HourOf, type Pet } from '../sim/pet';
-import { nextGeneration, type Save } from './save';
-import { GrowScene, HomeScene, type Scene } from './scenes';
+import { awayReport } from './away';
+import { nextGeneration, remember, type Save } from './save';
+import { AwayScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
 
 export interface AppDeps {
@@ -11,6 +12,8 @@ export interface AppDeps {
   persist: (save: Save) => void;
   beep: (name: SoundName) => void;
   hourOf?: HourOf;
+  /** Opens the backup window, which needs real text fields. */
+  openBackup?: () => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
@@ -88,6 +91,16 @@ export class App {
     this.deps.persist(this.save);
   }
 
+  openBackup(): void {
+    this.deps.openBackup?.();
+  }
+
+  /** Replaces everything with a backup. The pet then catches up on the time since. */
+  restore(save: Save): void {
+    this.update(save);
+    this.home();
+  }
+
   /** Takes over a save written by another tab. */
   adopt(save: Save): void {
     this.save = save;
@@ -123,17 +136,24 @@ export class App {
     const before = this.pet;
     const after = advance(before, this.now(), this.deps.hourOf);
     if (after === before) return;
-    this.setPet(after);
+    const { forms } = this.save;
+    const newForm = after.form && !forms.includes(after.form);
+    this.update({ pet: after, forms: newForm ? [...forms, after.form!] : forms });
 
+    const report = isAlive(before) && isAlive(after) ? awayReport(before, after) : null;
+    const greet = () => (report ? this.go(new AwayScene(this, report)) : this.home());
     if (after.stage !== before.stage) {
       // A game in progress finishes first, unless the pet has died.
       if (after.stage === 'dead') {
+        this.update(remember(this.save));
         this.beep('death');
         this.home();
       } else if (!this.scene.busy) {
         this.beep('grow');
-        this.go(new GrowScene(this, before, after));
+        this.go(new GrowScene(before, after, greet));
       }
+    } else if (report && !this.scene.busy) {
+      greet();
     }
     const calling = isAlive(after) && needsAttention(after);
     if (calling && !this.wasCalling && !this.scene.busy) this.beep('alert');

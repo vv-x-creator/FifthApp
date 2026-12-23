@@ -5,6 +5,7 @@ const executablePath = process.env.CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: 'e2e',
+  fullyParallel: true,
   use: {
     ...devices['Pixel 7'],
     baseURL: 'http://localhost:4173',

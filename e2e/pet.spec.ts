@@ -25,9 +25,13 @@ test('an egg hatches, eats, and is remembered after a reload', async ({ page }) 
   await button(page, 'B').tap();
   expect((await savedPet(page)).hunger).toBeGreaterThan(before + 30);
 
+  await page.goto('about:blank'); // really closed, not just in the background
   await page.clock.fastForward('03:00:00');
-  await page.reload();
+  await page.goto('/');
   await page.clock.runFor(4000);
+  await expect(status(page)).toContainText('While you were away');
+  await button(page, 'A').tap();
+  await page.clock.runFor(100);
   await expect(status(page)).toContainText('Your child is');
 });
 
@@ -40,6 +44,33 @@ test('one tap is one press, and the keyboard works too', async ({ page }) => {
   await button(page, 'C').focus();
   await page.keyboard.press('Escape');
   await expect(status(page)).not.toContainText('Selected');
+});
+
+test('a backup restores the pet in a different browser', async ({ page, browser }) => {
+  const openBackup = async (p: Page) => {
+    for (const key of 'AAAAAAABAAAB') await button(p, key).tap();
+    await expect(p.getByRole('dialog')).toBeVisible();
+  };
+  await page.goto('/');
+  for (const key of 'AAAAAAABAABCC') await button(page, key).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-shell', 'blue');
+  await openBackup(page);
+  const code = await page.locator('#backup-code').inputValue();
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto('http://localhost:4173');
+  for (let i = 0; i < 7; i++) await other.keyboard.press('1');
+  for (const key of ['2', '1', '1', '1', '2']) await other.keyboard.press(key);
+  await other.locator('#restore-code').fill('nonsense');
+  await other.locator('#restore').click();
+  await expect(other.getByRole('alert')).toContainText("doesn't work");
+  await other.locator('#restore-code').fill(code);
+  await other.locator('#restore').click();
+  await expect(other.locator('body')).toHaveAttribute('data-shell', 'red');
+  await other.getByRole('button', { name: 'Yes, replace my pet' }).click();
+  await expect(other.locator('body')).toHaveAttribute('data-shell', 'blue');
+  await expect(other.getByRole('dialog')).toBeHidden();
+  expect((await savedPet(other)).seed).toBe((await savedPet(page)).seed);
 });
 
 test('works offline after one visit', async ({ page, context }) => {

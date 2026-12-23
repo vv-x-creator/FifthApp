@@ -2,7 +2,8 @@ import * as C from './config';
 import { nextRandom } from './rng';
 
 export type Stage = 'egg' | 'baby' | 'child' | 'teen' | 'adult' | 'dead';
-export type AdultForm = 'good' | 'ok' | 'bad';
+export const FORMS = ['good', 'ok', 'bad', 'sporty', 'round'] as const;
+export type AdultForm = (typeof FORMS)[number];
 export type Sleep = 'awake' | 'nap' | 'night';
 
 export interface Pet {
@@ -26,6 +27,9 @@ export interface Pet {
   awakeUntil: number;
   careTotal: number;
   careMinutes: number;
+  /** Lifetime counts that shape which adult it becomes. */
+  snacks: number;
+  wins: number;
   causeOfDeath: 'age' | 'neglect' | null;
   seed: number;
 }
@@ -41,12 +45,18 @@ export function newEgg(now: number, seed: number): Pet {
     stage: 'egg', form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, causeOfDeath: null, seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, causeOfDeath: null, seed: seed | 0,
   };
 }
 
 export const isAlive = (p: Pet) => p.stage !== 'egg' && p.stage !== 'dead';
 export const averageCare = (p: Pet) => (p.careMinutes ? p.careTotal / p.careMinutes : 50);
+/** The growth stage a pet of this age has reached, which also works after its death. */
+export function stageAtAge(p: Pet): 'baby' | 'child' | 'teen' | 'adult' {
+  if (p.ageMinutes >= C.ADULT_AT) return 'adult';
+  if (p.ageMinutes >= C.TEEN_AT) return 'teen';
+  return p.ageMinutes >= C.CHILD_AT ? 'child' : 'baby';
+}
 export const ageInDays = (p: Pet) => Math.floor(p.ageMinutes / C.DAY);
 
 export function needsAttention(p: Pet): boolean {
@@ -143,8 +153,15 @@ function updateStage(p: Pet): void {
   else if (p.stage === 'child' && p.ageMinutes >= C.TEEN_AT) p.stage = 'teen';
   else if (p.stage === 'teen' && p.ageMinutes >= C.ADULT_AT) {
     p.stage = 'adult';
-    p.form = care >= C.GOOD_CARE ? 'good' : care >= C.OK_CARE ? 'ok' : 'bad';
+    p.form = adultForm(p, care);
   }
+}
+
+function adultForm(p: Pet, care: number): AdultForm {
+  if (care < C.OK_CARE) return 'bad';
+  if (p.snacks >= C.ROUND_SNACKS) return 'round';
+  if (care < C.GOOD_CARE) return 'ok';
+  return p.wins >= C.SPORTY_WINS ? 'sporty' : 'good';
 }
 
 function die(p: Pet, cause: 'age' | 'neglect'): void {
@@ -195,6 +212,7 @@ export function act(pet: Pet, action: Action): Outcome {
       return accept({
         hunger: clamp(pet.hunger + 8),
         happy: clamp(pet.happy + 10),
+        snacks: pet.snacks + 1,
         // Junk food wears health down but can't kill by itself.
         health: Math.min(pet.health, Math.max(10, pet.health - 4)),
       });
@@ -216,5 +234,9 @@ export function act(pet: Pet, action: Action): Outcome {
 /** Joy from a finished game. The cost was already paid by the 'play' action. */
 export function rewardPlay(pet: Pet, won: boolean): Pet {
   if (!isAlive(pet)) return pet;
-  return { ...pet, happy: clamp(pet.happy + (won ? C.WIN_HAPPY : C.LOSE_HAPPY)) };
+  return {
+    ...pet,
+    happy: clamp(pet.happy + (won ? C.WIN_HAPPY : C.LOSE_HAPPY)),
+    wins: pet.wins + (won ? 1 : 0),
+  };
 }

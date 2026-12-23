@@ -3,9 +3,10 @@
 html, body { height: 100%; margin: 0; }
 
 body {
+  --light: #ff8f7a; --main: #e4523f; --dark: #c23b2c; --page: #f3d9c9;
   display: grid;
   place-items: center;
-  background: #f3d9c9;
+  background: var(--page);
   font-family: ui-rounded, system-ui, sans-serif;
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -13,6 +14,11 @@ body {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+body[data-shell='blue'] { --light: #7fb8ff; --main: #3f7fe0; --dark: #2b5cb0; --page: #d3e2f5; }
+body[data-shell='mint'] { --light: #9be8cd; --main: #4fbf9b; --dark: #349578; --page: #dcf0e5; }
+body[data-shell='grape'] { --light: #c3a0f5; --main: #8b5fd6; --dark: #6740a8; --page: #e6dbf3; }
+body[data-shell='smoke'] { --light: #8a8f98; --main: #50555e; --dark: #33373e; --page: #d9dbdf; }
 
 .shell {
   --w: min(92vw, 68vh, 420px);
@@ -23,9 +29,9 @@ body {
   flex-direction: column;
   align-items: center;
   gap: calc(var(--w) * 0.08);
-  background: radial-gradient(circle at 35% 22%, #ff8f7a, #e4523f 60%, #c23b2c);
+  background: radial-gradient(circle at 35% 22%, var(--light), var(--main) 60%, var(--dark));
   border-radius: 50% 50% 50% 50% / 56% 56% 44% 44%;
-  box-shadow: 0 1.5rem 2.5rem #7a2c2055, inset 0 -0.6rem 1.2rem #8f241855, inset 0 0.4rem 0.8rem #ffffff55;
+  box-shadow: 0 1.5rem 2.5rem #00000030, inset 0 -0.6rem 1.2rem #00000030, inset 0 0.4rem 0.8rem #ffffff55;
 }
 
 .bezel {
@@ -61,6 +67,44 @@ body {
 .buttons button:nth-child(2) { transform: translateY(35%); }
 .buttons button:active, .buttons button.down { box-shadow: 0 0.1rem 0 #b99a55; translate: 0 0.2rem; }
 .buttons button:focus-visible { outline: 3px solid #3b1610; outline-offset: 2px; }
+
+dialog {
+  width: min(92vw, 24rem);
+  max-height: 92vh;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 1rem;
+  background: #fffaf0;
+  color: #33231f;
+}
+dialog::backdrop { background: #00000080; }
+dialog h1 { margin: 0 0 0.75rem; font-size: 1.25rem; }
+dialog label { display: block; margin-bottom: 0.4rem; }
+dialog textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #a58e7e;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: 1rem/1.3 ui-monospace, monospace; /* 16px stops iPhones zooming in */
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+dialog button {
+  width: 100%;
+  min-height: 44px;
+  margin: 0.4rem 0 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #7a3024;
+  color: #fff;
+  font: 600 1rem system-ui, sans-serif;
+}
+dialog button.plain { margin: 0; background: #eadfce; color: inherit; }
+dialog button:focus-visible, dialog textarea:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+#backup-message { min-height: 1.4em; margin: 0 0 0.75rem; }
 
 .visually-hidden {
   position: absolute;

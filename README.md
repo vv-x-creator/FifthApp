@@ -24,9 +24,10 @@ Add `?speed=60` to the address to raise a separate test pet at 60 times normal s
 ## Rules
 
 - The egg hatches after 5 minutes. The pet is a baby for 2 hours, a child until day 2, a teen until day 4, then an adult.
-- It lives 7 to 10 days. Good care gives a longer life and decides which of three adults it becomes.
+- It lives 7 to 10 days. Good care gives a longer life. Care, minigame wins and snacks decide which of five adults it becomes.
 - It sleeps from 22:00 to 08:00, and its needs pause.
 - It can die of neglect, but not from a single day away.
+- The MORE menu has an album of forms and past pets, sound, shell colors, and a backup code for moving the pet.
 - Minigames: Left/Right (from baby), Catch (from child), Jump and Memory (from teen).
 
 All balance numbers are in `src/sim/config.ts`.

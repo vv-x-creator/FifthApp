@@ -3,9 +3,11 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
 import { GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, needsAttention, rewardPlay, type Pet } from '../sim/pet';
+import { ageInDays, FORMS, needsAttention, newEgg, rewardPlay, type AdultForm, type Pet } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
+import type { AwayReport } from './away';
+import { SHELLS } from './save';
 
 export interface Scene {
   /** True while interrupting would spoil something, such as a game. */
@@ -17,15 +19,14 @@ export interface Scene {
 }
 
 const FLOOR = 79;
-const MENU = ['feed', 'play', 'clean', 'sleep', 'medicine', 'stats', 'sound'] as const;
+const MENU = ['feed', 'play', 'clean', 'sleep', 'medicine', 'stats', 'more'] as const;
 type MenuItem = (typeof MENU)[number];
 
 function drawIcons(s: Screen, app: App, selected: number): void {
-  const icons: Sprite[] = MENU.map((id) => (id === 'sound' && app.save.muted ? ICONS.muted : ICONS[id]));
-  icons.forEach((icon, i) => {
+  MENU.forEach((id, i) => {
     const x = 7 + (i % 4) * 24;
     const y = i < 4 ? 2 : 84;
-    s.sprite(icon, x, y);
+    s.sprite(ICONS[id], x, y);
     if (i === selected) s.invert(x - 3, y - 2, 16, 14);
   });
   if (needsAttention(app.pet)) s.sprite(ICONS.attention, 79, 84);
@@ -75,7 +76,7 @@ export class HomeScene implements Scene {
           isUnlocked(game, app.pet.stage)
             ? {
                 label: game.title,
-                note: String(app.save.highScores[game.id] ?? 0),
+                note: () => String(app.save.highScores[game.id] ?? 0),
                 run: () => app.go(new HelpScene(app, game, back)),
               }
             : { label: '????', run: () => { app.say('WHEN OLDER'); app.beep('refuse'); } },
@@ -93,9 +94,28 @@ export class HomeScene implements Scene {
       case 'stats':
         app.beep('confirm');
         return app.go(new StatsScene(app, back));
-      case 'sound':
-        app.update({ muted: !app.save.muted });
+      case 'more': {
         app.beep('confirm');
+        const menu = new ListScene(app, 'MORE', back, [
+          { label: 'ALBUM', run: () => app.go(new AlbumScene(app, () => app.go(menu))) },
+          {
+            label: 'SOUND',
+            note: () => (app.save.muted ? 'OFF' : 'ON'),
+            run: () => { app.update({ muted: !app.save.muted }); app.beep('confirm'); },
+          },
+          {
+            label: 'SHELL',
+            note: () => app.save.shell.toUpperCase(),
+            run: () => {
+              const next = (SHELLS.indexOf(app.save.shell) + 1) % SHELLS.length;
+              app.update({ shell: SHELLS[next]! });
+              app.beep('confirm');
+            },
+          },
+          { label: 'BACKUP', run: () => app.openBackup() },
+        ]);
+        return app.go(menu);
+      }
     }
   }
 
@@ -155,7 +175,7 @@ export class HomeScene implements Scene {
   }
 }
 
-interface ListItem { label: string; note?: string; run: () => void }
+interface ListItem { label: string; note?: () => string; run: () => void }
 
 class ListScene implements Scene {
   private index = 0;
@@ -182,14 +202,16 @@ class ListScene implements Scene {
     this.items.forEach((item, i) => {
       const y = 24 + i * 13;
       s.text(item.label, 14, y);
-      if (item.note) s.text(item.note, 90 - item.note.length * 4, y);
+      const note = item.note?.() ?? '';
+      s.text(note, 90 - note.length * 4, y);
       if (i === this.index) s.invert(6, y - 3, WIDTH - 12, 11);
     });
     s.centered('A NEXT  B OK  C BACK', 86);
   }
 
   describe(): string {
-    return `${this.title} menu: ${this.items[this.index]!.label}`;
+    const { label, note } = this.items[this.index]!;
+    return `${this.title} menu: ${label}${note ? ` ${note()}` : ''}`;
   }
 }
 
@@ -242,8 +264,8 @@ class CleanScene extends Interlude {
 }
 
 export class GrowScene extends Interlude {
-  constructor(app: App, private readonly before: Pet, private readonly after: Pet) {
-    super(3600, () => app.home());
+  constructor(private readonly before: Pet, private readonly after: Pet, done: () => void) {
+    super(3600, done);
   }
   draw(s: Screen): void {
     const changed = this.time > 1800 || Math.floor(this.time / 150) % 2 === 0;
@@ -252,6 +274,90 @@ export class GrowScene extends Interlude {
   }
   describe(): string {
     return this.before.stage === 'egg' ? 'It hatched!' : 'It grew up!';
+  }
+}
+
+export class AwayScene implements Scene {
+  constructor(private readonly app: App, private readonly report: AwayReport) {}
+
+  press(): void {
+    this.app.beep('click');
+    this.app.home();
+  }
+
+  tick(): void {}
+
+  draw(s: Screen): void {
+    s.centered('WHILE YOU WERE AWAY', 6);
+    s.centered(this.report.duration, 15);
+    s.rect(4, 23, WIDTH - 8, 1);
+    this.report.lines.forEach((line, i) => s.text(line, 40, 32 + i * 10));
+    drawPet(s, this.app.pet, 19, 76, { scale: 2 });
+    s.centered('PRESS A BUTTON', 86);
+  }
+
+  describe(): string {
+    return `While you were away, ${this.report.duration}: ${this.report.lines.join(', ')}. Press a button.`;
+  }
+}
+
+const FORM_INFO: Record<AdultForm, { name: string; hint: string }> = {
+  good: { name: 'HOPPER', hint: 'RAISED WITH CARE' },
+  ok: { name: 'PIP', hint: 'RAISED SO-SO' },
+  bad: { name: 'GRUMP', hint: 'LEFT ALONE A LOT' },
+  sporty: { name: 'DASH', hint: 'GOOD CARE, MANY WINS' },
+  round: { name: 'DUMPLING', hint: 'SO MANY SNACKS' },
+};
+
+/** One page per adult form, then one per past pet. */
+class AlbumScene implements Scene {
+  private page = 0;
+  constructor(private readonly app: App, private readonly back: () => void) {}
+
+  press(button: Button): void {
+    this.app.beep('click');
+    if (button === 'C') return this.back();
+    if (button === 'A') this.page = (this.page + 1) % (FORMS.length + this.app.save.past.length);
+  }
+
+  tick(): void {}
+
+  private content(): { title: string; model: Pet | null; lines: string[] } {
+    const { forms, past } = this.app.save;
+    const model = { ...newEgg(0, 0), happy: 80 };
+    const form = FORMS[this.page];
+    if (form) {
+      const known = forms.includes(form);
+      return {
+        title: `ALBUM ${this.page + 1}/${FORMS.length}`,
+        model: known ? { ...model, stage: 'adult', form } : null,
+        lines: [known ? FORM_INFO[form].name : '???', FORM_INFO[form].hint],
+      };
+    }
+    const pet = past[this.page - FORMS.length]!;
+    return {
+      title: `PAST PET NO.${pet.generation}`,
+      model: { ...model, stage: pet.stage, form: pet.form },
+      lines: [
+        pet.form ? FORM_INFO[pet.form].name : pet.stage.toUpperCase(),
+        `${pet.days} DAY${pet.days === 1 ? '' : 'S'}, ${pet.cause === 'age' ? 'OLD AGE' : 'NEGLECT'}`,
+      ],
+    };
+  }
+
+  draw(s: Screen): void {
+    const { title, model, lines } = this.content();
+    s.centered(title, 6);
+    s.rect(4, 14, WIDTH - 8, 1);
+    if (model) drawPet(s, model, 48, 54, { scale: 2 });
+    else s.centered('?', 26, 4);
+    lines.forEach((line, i) => s.centered(line, 61 + i * 9));
+    s.centered('A NEXT  C BACK', 86);
+  }
+
+  describe(): string {
+    const { title, lines } = this.content();
+    return `${title}: ${lines.join(', ')}`;
   }
 }
 

@@ -47,6 +47,9 @@ export const SICK_STARVING = 0.03;
 /** Average care (0-100) needed for each adult form. */
 export const GOOD_CARE = 65;
 export const OK_CARE = 40;
+/** Minigame wins and snacks before adulthood that lead to the two special forms. */
+export const SPORTY_WINS = 15;
+export const ROUND_SNACKS = 15;
 
 export const PLAY_ENERGY = 10;
 export const PLAY_HUNGER = 6;

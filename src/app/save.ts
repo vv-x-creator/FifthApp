@@ -1,4 +1,17 @@
-import { newEgg, type Pet } from '../sim/pet';
+import { ageInDays, FORMS, newEgg, stageAtAge, type AdultForm, type Pet } from '../sim/pet';
+
+export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
+export type Shell = (typeof SHELLS)[number];
+
+/** What the album remembers about a pet that has died. */
+export interface PastPet {
+  generation: number;
+  stage: ReturnType<typeof stageAtAge>;
+  form: AdultForm | null;
+  days: number;
+  cause: 'age' | 'neglect';
+}
+const MAX_PAST = 20;
 
 export interface Save {
   version: 1;
@@ -7,6 +20,11 @@ export interface Save {
   /** Best score per game id. Outlives any single pet. */
   highScores: Record<string, number>;
   muted: boolean;
+  shell: Shell;
+  /** Adult forms ever raised. */
+  forms: AdultForm[];
+  /** Newest first. */
+  past: PastPet[];
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -15,7 +33,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, shell: 'red', forms: [], past: [] };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -23,7 +41,31 @@ export function nextGeneration(save: Save, now: number): Save {
   return { ...save, pet: newEgg(now, randomSeed()), generation: save.generation + 1 };
 }
 
+/** Adds what the album should know about the current pet. Call once when it dies. */
+export function remember(save: Save): Save {
+  const { pet } = save;
+  const entry: PastPet = {
+    generation: save.generation,
+    stage: stageAtAge(pet),
+    form: pet.form,
+    days: ageInDays(pet),
+    cause: pet.causeOfDeath ?? 'age',
+  };
+  return { ...save, past: [entry, ...save.past].slice(0, MAX_PAST) };
+}
+
 const STAGES = ['egg', 'baby', 'child', 'teen', 'adult', 'dead'];
+
+const isForm = (value: unknown): value is AdultForm => FORMS.includes(value as AdultForm);
+
+function isPast(value: unknown): value is PastPet {
+  const past = value as PastPet | null;
+  return typeof past === 'object' && past !== null
+    && Number.isFinite(past.generation) && Number.isFinite(past.days)
+    && ['baby', 'child', 'teen', 'adult'].includes(past.stage)
+    && (past.form === null || isForm(past.form))
+    && ['age', 'neglect'].includes(past.cause);
+}
 
 /** Checks every field against a fresh pet, so a damaged save can't crash the game later. */
 function isPet(value: unknown): value is Pet {
@@ -35,21 +77,27 @@ function isPet(value: unknown): value is Pet {
   }
   return STAGES.includes(pet.stage as string)
     && ['awake', 'nap', 'night'].includes(pet.sleep as string)
-    && [null, 'good', 'ok', 'bad'].includes(pet.form as string | null);
+    && (pet.form === null || isForm(pet.form));
 }
 
 export function parseSave(text: string | null): Save | null {
   if (!text) return null;
   try {
     const data = JSON.parse(text) as Partial<Save> | null;
-    if (!data || data.version !== 1 || !isPet(data.pet)) return null;
+    if (!data || data.version !== 1 || typeof data.pet !== 'object') return null;
+    // Saves from before these fields existed are still good.
+    const pet: unknown = { snacks: 0, wins: 0, ...(data.pet as Partial<Pet>) };
+    if (!isPet(pet)) return null;
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     return {
       version: 1,
-      pet: data.pet,
+      pet,
       generation: Number.isFinite(data.generation) ? data.generation! : 1,
       highScores: Object.fromEntries(scores),
       muted: data.muted === true,
+      shell: SHELLS.includes(data.shell!) ? data.shell! : 'red',
+      forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter(isForm))] : [],
+      past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST) : [],
     };
   } catch {
     return null;
@@ -74,5 +122,22 @@ export function writeSave(store: Store, key: string, save: Save): void {
     store.setItem(key, JSON.stringify(save));
   } catch {
     // Storage full or blocked: keep playing.
+  }
+}
+
+const CODE_PREFIX = 'PET1-';
+
+/** A copyable backup of everything. Plain ASCII, so it survives chat apps and notes. */
+export function toCode(save: Save): string {
+  return CODE_PREFIX + btoa(JSON.stringify(save));
+}
+
+export function fromCode(code: string): Save | null {
+  const compact = code.replace(/\s/g, '');
+  if (!compact.startsWith(CODE_PREFIX)) return null;
+  try {
+    return parseSave(atob(compact.slice(CODE_PREFIX.length)));
+  } catch {
+    return null;
   }
 }

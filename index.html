@@ -20,6 +20,17 @@
       </div>
       <p id="status" class="visually-hidden" role="status"></p>
     </main>
+    <dialog id="backup" aria-labelledby="backup-title">
+      <h1 id="backup-title">Backup</h1>
+      <label for="backup-code">Your pet's code. Use it to move to another device or browser.</label>
+      <textarea id="backup-code" rows="3" readonly></textarea>
+      <button type="button" id="backup-copy">Copy code</button>
+      <label for="restore-code">Paste a code to restore it here.</label>
+      <textarea id="restore-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button type="button" id="restore">Restore</button>
+      <p id="backup-message" role="alert"></p>
+      <button type="button" id="backup-close" class="plain">Close</button>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
