@@ -1,4 +1,4 @@
-# FifthApp
+# Tamagotcha
 
 A pocket pixel pet in the style of the 90s keychain toys. Hatch an egg, look after what comes out, and
 play minigames with it. It runs in the browser, installs to a phone's home screen, and works offline.
