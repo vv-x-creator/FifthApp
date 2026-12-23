@@ -5,7 +5,11 @@ const status = (page: Page) => page.getByRole('status');
 const savedPet = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).pet);
 
 /** Pretends the page was opened from the home screen. */
-const installed = (page: Page) => page.addInitScript(() => Object.assign(navigator, { standalone: true }));
+const installed = (page: Page) => page.addInitScript(() => {
+  Object.assign(navigator, { standalone: true });
+  // Notifications have their own tests. Blank pages have no storage.
+  if (location.protocol === 'http:') localStorage.getItem('pet-notify') ?? localStorage.setItem('pet-notify', '{"offered":true}');
+});
 /** Opens the installed app for the first time and starts an egg, in English. */
 async function begin(page: Page) {
   await installed(page);
@@ -336,6 +340,37 @@ test('turns on notifications, and shows one that arrives', async ({ browser }) =
   await button(page, 'B').tap();
   await page.getByRole('button', { name: 'Poista ilmoitukset käytöstä' }).tap();
   await expect(page.locator('#notify-message')).toHaveText('Ilmoitukset ovat pois päältä.');
+});
+
+test('asks about notifications when first opened from the home screen, but not in a browser', async ({ browser }) => {
+  const open = async (standalone: boolean) => {
+    const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.addInitScript((value) => {
+      Object.assign(navigator, { standalone: value });
+      Object.defineProperty(Notification, 'permission', { get: () => 'default' });
+    }, standalone);
+    await page.goto('/');
+    return page;
+  };
+  const app = await open(true);
+  const ask = (page: Page) => page.getByRole('button', { name: 'Ota ilmoitukset käyttöön' });
+  await expect(app.locator('#welcome-start')).toBeVisible();
+  await expect(ask(app)).toBeHidden();
+  await app.locator('#welcome-start').tap();
+  await expect(ask(app)).toBeVisible();
+  await app.locator('#notify-close', { hasText: 'Myöhemmin' }).tap();
+  await expect(ask(app)).toBeHidden();
+  await app.reload();
+  await expect(status(app)).not.toBeEmpty();
+  await expect(ask(app)).toBeHidden(); // only once
+
+  const tab = await open(false);
+  await tab.locator('#browser-anyway').tap();
+  await tab.locator('#browser-sure').tap();
+  await expect(status(tab)).not.toBeEmpty();
+  await expect(ask(tab)).toBeHidden();
+  expect(await tab.evaluate(() => localStorage.getItem('pet-notify'))).toBeNull(); // the app may still ask
 });
 
 test('a pet on holiday stays there until called home', async ({ browser }) => {

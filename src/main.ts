@@ -5,7 +5,7 @@ import { setUpName } from './app/name';
 import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
 import { Beeper } from './app/sound';
-import { showStartPages } from './app/start';
+import { isInstalled, showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
 import { Stage } from './display/stage';
@@ -13,7 +13,6 @@ import { FamilyClient } from './family/client';
 import { setUpFamily } from './family/dialog';
 import { Notifier } from './notify/client';
 import { setUpNotify } from './notify/dialog';
-import { isAlive } from './sim/pet';
 import type { Button } from './games/types';
 import { getLanguage, setLanguage, translatePage } from './i18n';
 
@@ -83,11 +82,11 @@ async function clearNotifications(): Promise<void> {
 void clearNotifications();
 void app.notifier?.update();
 setInterval(() => {
-  if (document.hidden) return;
-  void app.notifier?.update();
-  // Suggested once, when there's a pet to care for and nothing else is going on.
-  if (app.notifier?.shouldOffer() && app.idle && isAlive(app.pet) && !document.querySelector('dialog[open]')) notifyWindow?.open();
+  if (!document.hidden) void app.notifier?.update();
 }, 20_000);
+// Asked the first time the installed app is opened. Phones show their own question only after a tap,
+// so this window comes first. Never in a browser, where a no would also hold for the app on Android.
+if (isInstalled() && app.notifier?.shouldOffer()) notifyWindow?.offer();
 const name = setUpName(app);
 const share = setUpShare(app);
 
