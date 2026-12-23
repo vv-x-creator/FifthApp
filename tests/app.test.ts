@@ -12,7 +12,7 @@ const MIN = 60_000;
 function setup(changes: Partial<Pet> = {}) {
   const clock = { now: 0 };
   const save = newSave(0);
-  save.pet = { ...save.pet, stage: 'teen', ageMinutes: 3 * 1440, ...changes };
+  save.pet = { ...save.pet, stage: 'teen', ageMinutes: 3 * 1440, pace: 1, ...changes };
   let stored: Save = save;
   const app = new App({ save, now: () => clock.now, persist: (s) => { stored = s; }, beep: () => {}, hourOf: () => 12 });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
@@ -87,8 +87,8 @@ it('round-trips a backup code and rejects broken ones', () => {
 
 it('still loads saves from the first version', () => {
   const { shell: _s, forms: _f, past: _p, pet, ...rest } = newSave(5);
-  const { snacks: _n, wins: _w, discipline: _d, tantrum: _t, teenForm: _tf, ...oldPet } = pet;
-  expect(parseSave(JSON.stringify({ ...rest, pet: { ...oldPet, hunger: 33 } }))?.pet).toMatchObject({ hunger: 33, wins: 0 });
+  const { snacks: _n, wins: _w, discipline: _d, tantrum: _t, teenForm: _tf, pace: _pa, ...oldPet } = pet;
+  expect(parseSave(JSON.stringify({ ...rest, pet: { ...oldPet, hunger: 33 } }))?.pet).toMatchObject({ hunger: 33, wins: 0, pace: 1 });
 });
 
 it('gives pets from before manners a fair start', () => {
