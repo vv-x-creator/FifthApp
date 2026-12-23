@@ -215,6 +215,20 @@ describe('from phone to phone', () => {
     expect(luna.net.posts).toBe(posts + 1);
   });
 
+  it('sends no reminders during a holiday, and plans again after it', async () => {
+    const luna = await phone('luna', { hunger: 30 });
+    await luna.notifier.turnOn();
+    shown = [];
+    luna.app.startHoliday();
+    await new Promise((r) => setTimeout(r, 20));
+    await pass(3 * 24 * HOUR);
+    expect(shown).toEqual([]);
+    luna.app.endHoliday();
+    await new Promise((r) => setTimeout(r, 20));
+    await pass(2 * HOUR);
+    expect(shown.map((n) => n.body)).toEqual([MESSAGES.fi.push.hungry]);
+  });
+
   async function relatives() {
     const [luna, pulla] = [await phone('luna'), await phone('pulla', {}, 'en')];
     await luna.family.join('Äiti', null);

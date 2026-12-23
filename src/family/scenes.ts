@@ -41,15 +41,18 @@ function openRelatives(app: App, family: FamilyClient, back: () => void): void {
     app.say(text);
     app.beep('refuse');
   };
+  if (app.onHoliday) return refuse(t().holiday.away);
   if (!relatives.length) return refuse(family.offline ? words.offline : words.alone);
   app.beep('confirm');
   app.go(new ListScene(app, words.visit, back, relatives.map((member) => ({
     label: member.nick,
+    note: () => (member.card.away ? t().holiday.away : ''),
     run: () => {
       if (!isAlive(app.pet)) return refuse(t().refusals['STILL AN EGG']);
       if (app.pet.sleep !== 'awake') return refuse(t().refusals.ASLEEP);
       if (member.card.stage === 'egg') return refuse(t().refusals['STILL AN EGG']);
       if (member.card.stage === 'dead') return refuse(t().refusals.GONE);
+      if (member.card.away) return refuse(t().holiday.away);
       app.beep('confirm');
       app.go(new VisitScene(app, family, member, () => openRelatives(app, family, back)));
     },

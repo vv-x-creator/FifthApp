@@ -56,6 +56,8 @@ export interface Save {
   /** Newest first. */
   past: PastPet[];
   family: Membership | null;
+  /** When the pet left on holiday, or null if it's home. Its time stands still until it returns. */
+  holiday: number | null;
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -64,12 +66,12 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null };
 }
 
 /** Starts the next pet, keeping scores and settings. */
 export function nextGeneration(save: Save, now: number): Save {
-  return { ...save, pet: newEgg(now, randomSeed()), generation: save.generation + 1 };
+  return { ...save, pet: newEgg(now, randomSeed()), generation: save.generation + 1, holiday: null };
 }
 
 /** Adds what the album should know about the current pet. Call once when it dies. */
@@ -168,6 +170,7 @@ export function parseSave(text: string | null): Save | null {
       past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
         .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
       family: parseFamily(data.family),
+      holiday: Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null,
     };
   } catch {
     return null;

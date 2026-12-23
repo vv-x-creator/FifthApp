@@ -334,3 +334,16 @@ test('turns on notifications, and shows one that arrives', async ({ browser }) =
   await page.getByRole('button', { name: 'Poista ilmoitukset käytöstä' }).tap();
   await expect(page.locator('#notify-message')).toHaveText('Ilmoitukset ovat pois päältä.');
 });
+
+test('a pet on holiday stays there until called home', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA');
+  for (const key of 'AAAAAAAAB' + 'AAAAAB' + 'B') await button(page, key).tap();
+  await expect(status(page)).toContainText('LUNA on lomalla rannalla');
+  const before = await savedPet(page);
+  await page.reload();
+  await expect(status(page)).toContainText('LUNA on lomalla rannalla');
+  expect(await savedPet(page)).toEqual(before);
+  for (const key of 'BB') await button(page, key).tap();
+  await expect(status(page)).toHaveText('KOTONA TAAS!');
+  await expect(status(page)).toContainText('LUNA (aikuinen)');
+});
