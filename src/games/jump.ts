@@ -75,8 +75,6 @@ export class JumpSession implements GameSession {
 
 export const jump: MiniGame = {
   id: 'jump',
-  title: 'JUMP',
-  help: ['JUMP OVER THE', 'CACTUSES!', 'ANY BUTTON: JUMP', '8 WINS'],
   unlocksAt: 'teen',
   start: (ctx) => new JumpSession(ctx),
 };

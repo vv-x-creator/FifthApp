@@ -87,8 +87,6 @@ export class CatchSession implements GameSession {
 
 export const catchGame: MiniGame = {
   id: 'catch',
-  title: 'CATCH',
-  help: ['CATCH THE FOOD,', 'DODGE THE POOP!', 'A: LEFT  C: RIGHT', '10 WINS'],
   unlocksAt: 'child',
   start: (ctx) => new CatchSession(ctx),
 };

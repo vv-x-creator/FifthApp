@@ -4,20 +4,33 @@ const button = (page: Page, name: string) => page.locator(`[data-button="${name}
 const status = (page: Page) => page.getByRole('status');
 const savedPet = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).pet);
 
+/** Pretends the page was opened from the home screen. */
+const installed = (page: Page) => page.addInitScript(() => Object.assign(navigator, { standalone: true }));
+/** Opens the installed app for the first time and starts an egg, in English. */
+async function begin(page: Page) {
+  await installed(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'In English' }).click();
+  await page.getByRole('button', { name: 'Start with a new egg' }).click();
+}
+
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
 test('an egg hatches, eats, and is remembered after a reload', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-05T10:00:00Z') });
-  await page.goto('/');
+  await begin(page);
   await expect(status(page)).toContainText('egg');
 
   await page.clock.fastForward('05:30');
   await page.clock.runFor(100);
   await expect(status(page)).toHaveText('It hatched!');
   await page.clock.runFor(4000);
-  await expect(status(page)).toContainText('Your baby is');
+  await page.locator('#name-input').fill('Möykky');
+  await page.getByRole('button', { name: 'Save name' }).tap();
+  await page.clock.runFor(100);
+  await expect(status(page)).toContainText('Your baby MÖYKKY is');
 
   const before = (await savedPet(page)).hunger;
   await button(page, 'A').tap();
@@ -32,11 +45,11 @@ test('an egg hatches, eats, and is remembered after a reload', async ({ page }) 
   await expect(status(page)).toContainText('While you were away');
   await button(page, 'A').tap();
   await page.clock.runFor(100);
-  await expect(status(page)).toContainText('Your child is');
+  await expect(status(page)).toContainText('Your child MÖYKKY is');
 });
 
 test('one tap is one press, and the keyboard works too', async ({ page }) => {
-  await page.goto('/');
+  await begin(page);
   await button(page, 'A').tap();
   await expect(status(page)).toContainText('Selected: feed');
   await page.keyboard.press('ArrowLeft');
@@ -48,22 +61,21 @@ test('one tap is one press, and the keyboard works too', async ({ page }) => {
 
 test('a backup restores the pet in a different browser', async ({ page, browser }) => {
   const openBackup = async (p: Page) => {
-    for (const key of 'AAAAAAAABAAAAB') await button(p, key).tap();
+    for (const key of 'AAAAAAAABAAABAAAB') await button(p, key).tap();
     await expect(p.getByRole('dialog')).toBeVisible();
   };
-  await page.goto('/');
-  for (const key of 'AAAAAAAABAAABCC') await button(page, key).tap();
+  await begin(page);
+  for (const key of 'AAAAAAAABAAABABCCC') await button(page, key).tap();
   await expect(page.locator('body')).toHaveAttribute('data-shell', 'blue');
   await openBackup(page);
   const code = await page.locator('#backup-code').inputValue();
 
-  const other = await (await browser.newContext()).newPage();
-  await other.goto('http://localhost:4173');
-  for (let i = 0; i < 8; i++) await other.keyboard.press('1');
-  for (const key of ['2', '1', '1', '1', '1', '2']) await other.keyboard.press(key);
+  const other = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
+  await begin(other);
+  await openBackup(other);
   await other.locator('#restore-code').fill('nonsense');
   await other.locator('#restore').click();
-  await expect(other.getByRole('alert')).toContainText("doesn't work");
+  await expect(other.locator('#backup-message')).toContainText("doesn't work");
   await other.locator('#restore-code').fill(code);
   await other.locator('#restore').click();
   await expect(other.locator('body')).toHaveAttribute('data-shell', 'red');
@@ -75,7 +87,7 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
 
 test('shares a picture through the phone, or saves it where sharing is missing', async ({ page }) => {
   const openShare = async () => {
-    for (const key of 'AAAAAAAABAB') await button(page, key).tap();
+    for (const key of 'AAAAAAAABAAB') await button(page, key).tap();
     await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
   };
   await page.addInitScript(() => {
@@ -88,7 +100,7 @@ test('shares a picture through the phone, or saves it where sharing is missing',
       },
     });
   });
-  await page.goto('/');
+  await begin(page);
   await openShare();
   await page.getByRole('button', { name: 'Share', exact: true }).tap();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -116,7 +128,7 @@ test('makes sound from the very first tap, even in silent mode', async ({ page }
       start.call(this, when);
     };
   });
-  await page.goto('/');
+  await begin(page);
   await button(page, 'A').tap();
   await expect.poll(() => page.evaluate(() => (window as unknown as { log: object }).log))
     .toEqual({ tones: 1, session: { type: 'playback' } });
@@ -133,7 +145,7 @@ test('makes sound from the very first tap, even in silent mode', async ({ page }
 });
 
 test('works offline after one visit', async ({ page, context }) => {
-  await page.goto('/');
+  await begin(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {
@@ -146,7 +158,7 @@ test('works offline after one visit', async ({ page, context }) => {
 });
 
 test('fits small, wide and tall screens without scrolling', async ({ page }) => {
-  await page.goto('/');
+  await begin(page);
   for (const [width, height] of [[320, 568], [844, 390], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {
@@ -155,4 +167,71 @@ test('fits small, wide and tall screens without scrolling', async ({ page }) => 
     });
     expect(fits, `${width}x${height}`).toBe(true);
   }
+});
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+
+test('a browser is sent to the home screen first, and no egg starts meanwhile', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Lisää peli puhelimen kotinäytölle' })).toBeVisible();
+  await expect(page.locator('#install-android')).toBeVisible();
+  await expect(page.locator('#install-ios')).toBeHidden();
+  await page.keyboard.press('1');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  // Chrome offers its own install window.
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt'), { prompt: async () => { document.title = 'prompted'; } });
+    dispatchEvent(event);
+  });
+  await page.getByRole('button', { name: 'Asenna sovellus' }).tap();
+  await expect(page).toHaveTitle('prompted');
+
+  // Staying in the browser takes two taps.
+  await page.getByRole('button', { name: 'Pelaa silti selaimessa' }).tap();
+  await page.getByRole('button', { name: 'Ymmärrän, pelaan selaimessa' }).tap();
+  await expect(status(page)).toHaveText('Muna kuoriutuu pian.');
+  const { seed } = await savedPet(page);
+
+  await page.reload();
+  await expect(page.locator('#install')).toBeVisible();
+  await expect(page.locator('#install-move')).toBeHidden(); // Android shares the pet with the app
+  await installed(page);
+  await page.reload();
+  await expect(status(page)).toHaveText('Muna kuoriutuu pian.');
+  expect((await savedPet(page)).seed).toBe(seed);
+});
+
+test('an iPhone player can carry a browser pet into the app', async ({ browser }) => {
+  const phone = { userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: 'http://localhost:4173' };
+  const safari = await (await browser.newContext(phone)).newPage();
+  await safari.goto('/');
+  await expect(safari.locator('#install-ios')).toContainText('Lisää Koti-valikkoon');
+  await expect(safari.locator('#install-move')).toBeHidden();
+  await safari.getByRole('button', { name: 'Pelaa silti' }).tap();
+  await safari.getByRole('button', { name: 'Ymmärrän' }).tap();
+  await safari.reload();
+  const code = await safari.locator('#move-code').inputValue();
+  await safari.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await safari.getByRole('button', { name: 'Kopioi koodi' }).tap();
+  await expect(safari.getByText('Kopioitu. Lisää nyt peli kotinäytölle.')).toBeInViewport();
+  expect(await safari.evaluate(() => navigator.clipboard.readText())).toBe(code);
+
+  const app = await (await browser.newContext(phone)).newPage(); // its own storage, like on a real iPhone
+  await installed(app);
+  await app.goto('/');
+  await app.getByRole('button', { name: 'Minulla on jo lemmikki' }).tap();
+  await app.locator('#welcome-code').fill('PET1-rikki');
+  await app.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
+  await expect(app.locator('#welcome-message')).toContainText('Koodi ei toimi');
+  await app.locator('#welcome-code').fill(code);
+  await app.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
+  await expect(status(app)).toHaveText('Muna kuoriutuu pian.');
+  expect((await savedPet(app)).seed).toBe((await savedPet(safari)).seed);
+});
+
+test('a computer is told to use a phone', async ({ browser }) => {
+  const page = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
+  await page.goto('/');
+  await expect(page.locator('#install-desktop')).toContainText('localhost:4173');
 });

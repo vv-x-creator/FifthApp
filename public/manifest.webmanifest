@@ -1,7 +1,8 @@
 {
   "name": "Tamagotcha",
   "short_name": "Tamagotcha",
-  "description": "A pocket pixel pet to hatch, feed and play with.",
+  "lang": "fi",
+  "description": "Taskukokoinen pikselilemmikki: haudo, hoida ja leiki.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

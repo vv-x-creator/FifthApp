@@ -1,3 +1,5 @@
+import { hasGlyph } from '../display/font';
+import { MESSAGES, type Language } from '../i18n';
 import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
@@ -8,6 +10,7 @@ export const ALBUM: readonly (TeenForm | AdultForm)[] = [...TEEN_FORMS, ...FORMS
 
 /** What the album remembers about a pet that has died. */
 export interface PastPet {
+  name: string;
   generation: number;
   stage: ReturnType<typeof stageAtAge>;
   teenForm: TeenForm | null;
@@ -17,6 +20,13 @@ export interface PastPet {
 }
 const MAX_PAST = 20;
 
+export const MAX_NAME = 10;
+/** Keeps what the pixel font can show, so É becomes E and emoji disappear. */
+export function cleanName(text: string): string {
+  const chars = [...text.normalize('NFC').toUpperCase()].map((c) => (hasGlyph(c) ? c : c.normalize('NFD')[0]!));
+  return chars.filter((c) => c === ' ' || hasGlyph(c)).join('').replace(/ +/g, ' ').trim().slice(0, MAX_NAME).trim();
+}
+
 export interface Save {
   version: 1;
   pet: Pet;
@@ -24,6 +34,7 @@ export interface Save {
   /** Best score per game id. Outlives any single pet. */
   highScores: Record<string, number>;
   muted: boolean;
+  language: Language;
   shell: Shell;
   /** Teen and adult forms ever raised. */
   forms: (TeenForm | AdultForm)[];
@@ -36,8 +47,8 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
-export function newSave(now: number): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, shell: 'red', forms: [], past: [] };
+export function newSave(now: number, language: Language = 'fi'): Save {
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [] };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -49,6 +60,7 @@ export function nextGeneration(save: Save, now: number): Save {
 export function remember(save: Save): Save {
   const { pet } = save;
   const entry: PastPet = {
+    name: pet.name,
     generation: save.generation,
     stage: stageAtAge(pet),
     teenForm: pet.teenForm,
@@ -95,6 +107,7 @@ export function parseSave(text: string | null): Save | null {
     if (!data || data.version !== 1 || typeof data.pet !== 'object') return null;
     // Saves from before these fields existed are still good.
     const pet: unknown = {
+      name: '',
       snacks: 0,
       wins: 0,
       tantrum: 0,
@@ -105,6 +118,7 @@ export function parseSave(text: string | null): Save | null {
       ...(data.pet as Partial<Pet>),
     };
     if (!isPet(pet)) return null;
+    pet.name = cleanName(pet.name);
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     return {
       version: 1,
@@ -112,27 +126,29 @@ export function parseSave(text: string | null): Save | null {
       generation: Number.isFinite(data.generation) ? data.generation! : 1,
       highScores: Object.fromEntries(scores),
       muted: data.muted === true,
+      language: Object.hasOwn(MESSAGES, data.language ?? '') ? data.language! : 'fi',
       shell: SHELLS.includes(data.shell!) ? data.shell! : 'red',
       forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter((f) => ALBUM.includes(f)))] : [],
       past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
-        .map((p) => ({ ...p, teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
+        .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
     };
   } catch {
     return null;
   }
 }
 
-export function loadSave(store: Store, key: string, now: number): Save {
+/** The saved game, or null if there is none yet. */
+export function readSave(store: Store, key: string): Save | null {
   try {
     const text = store.getItem(key);
     const save = parseSave(text);
     if (save) return save;
-    // Unreadable: start over, but keep the old text in case it can be rescued.
+    // Unreadable: the player starts over, but keep the old text in case it can be rescued.
     if (text) store.setItem(`${key}-damaged`, text);
   } catch {
     // Storage blocked: play without saving.
   }
-  return newSave(now);
+  return null;
 }
 
 export function writeSave(store: Store, key: string, save: Save): void {

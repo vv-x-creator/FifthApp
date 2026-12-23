@@ -1,5 +1,6 @@
 import { drawPet } from '../display/pet-view';
 import type { Screen } from '../display/screen';
+import { t } from '../i18n';
 import type { Button, GameContext, GameResult, GameSession, MiniGame } from './types';
 
 const ROUNDS = 5;
@@ -47,27 +48,25 @@ class LeftRight implements GameSession {
   }
 
   draw(s: Screen): void {
-    s.text(`${this.wins} RIGHT`, 2, 16);
+    s.text(`${this.wins} ${t().play.right}`, 2, 16);
     s.text(`${Math.min(this.round + 1, ROUNDS)}/${ROUNDS}`, 83, 16);
     if (this.revealing) {
       const right = this.guess === this.turn;
       drawPet(s, this.ctx.pet, 48, 62, { mood: right ? 'happy' : 'sad', look: this.turn, scale: 2 });
       s.text(this.turn < 0 ? '<' : '>', this.turn < 0 ? 14 : 76, 42, 2);
-      s.centered(right ? 'YES!' : this.guess ? 'NOPE' : 'TOO SLOW', 72);
+      s.centered(right ? t().play.yes : this.guess ? t().play.nope : t().play.slow, 72);
     } else {
       const look = Math.floor(this.timer / 150) % 2 ? 1 : -1;
       drawPet(s, this.ctx.pet, 48, 62, { mood: 'neutral', look, scale: 2 });
       s.text('< A', 6, 72);
       s.text('C >', 79, 72);
-      s.centered('WHICH?', 72);
+      s.centered(t().play.which, 72);
     }
   }
 }
 
 export const leftRight: MiniGame = {
   id: 'left-right',
-  title: 'LEFT/RIGHT',
-  help: ['WHICH WAY WILL', 'YOUR PET TURN?', 'A: LEFT  C: RIGHT', '3 OF 5 WINS'],
   unlocksAt: 'baby',
   start: (ctx) => new LeftRight(ctx),
 };

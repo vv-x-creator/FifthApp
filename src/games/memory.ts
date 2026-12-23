@@ -1,5 +1,6 @@
 import { drawPet } from '../display/pet-view';
 import type { Screen } from '../display/screen';
+import { t } from '../i18n';
 import type { Button, GameContext, GameResult, GameSession, MiniGame } from './types';
 
 const BUTTONS: Button[] = ['A', 'B', 'C'];
@@ -75,7 +76,7 @@ export class MemorySession implements GameSession {
 
   draw(s: Screen): void {
     s.text(String(this.sequence.length - 1), 2, 16);
-    s.centered(this.phase === 'show' ? 'WATCH' : 'YOUR TURN', 16);
+    s.centered(this.phase === 'show' ? t().play.watch : t().play.yourTurn, 16);
     drawPet(s, this.ctx.pet, 48, 46, { mood: this.phase === 'show' ? 'neutral' : 'happy' });
     BUTTONS.forEach((button, i) => {
       const x = 9 + i * 28;
@@ -88,8 +89,6 @@ export class MemorySession implements GameSession {
 
 export const memory: MiniGame = {
   id: 'memory',
-  title: 'MEMORY',
-  help: ['REPEAT THE BEEPS', 'IN ORDER', 'USE A, B AND C', '5 WINS'],
   unlocksAt: 'teen',
   start: (ctx) => new MemorySession(ctx),
 };

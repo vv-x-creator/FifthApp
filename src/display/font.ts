@@ -9,3 +9,8 @@ export const GLYPHS: Record<string, string> = {
   '!': '22202', '?': '61202', '.': '00002', ',': '00024', ':': '02020', '-': '00700',
   '/': '11244', '+': '02720', "'": '22000', '>': '42124', '<': '12421',
 };
+
+/** Letters with a mark two rows above them: the letter underneath, and the mark's three pixels. */
+export const ACCENTED: Record<string, readonly [base: string, mark: number]> = { Ä: ['A', 5], Ö: ['O', 5], Å: ['A', 2] };
+
+export const hasGlyph = (char: string) => char in GLYPHS || char in ACCENTED;

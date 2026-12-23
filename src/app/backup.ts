@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { App } from './app';
 import { fromCode, toCode, type Save } from './save';
 
@@ -15,16 +16,16 @@ export function setUpBackup(app: App) {
 
   const reset = () => {
     pending = null;
-    restore.textContent = 'Restore';
+    restore.textContent = t().ui.restore;
   };
 
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(code.value);
-      message.textContent = 'Copied. Keep it somewhere safe.';
+      message.textContent = t().ui.copied;
     } catch {
       code.select();
-      message.textContent = 'Copy the selected code yourself.';
+      message.textContent = t().ui.copyYourself;
     }
   });
 
@@ -41,10 +42,10 @@ export function setUpBackup(app: App) {
     }
     pending = fromCode(input.value);
     if (pending) {
-      restore.textContent = 'Yes, replace my pet';
-      message.textContent = 'This replaces the pet, scores and album on this device.';
+      restore.textContent = t().ui.restoreSure;
+      message.textContent = t().ui.restoreWarning;
     } else {
-      message.textContent = "That code doesn't work. Check that you copied all of it.";
+      message.textContent = t().ui.codeBad;
     }
   });
 

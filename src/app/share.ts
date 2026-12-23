@@ -1,5 +1,6 @@
 import { paintLcd } from '../display/lcd';
 import { Screen, WIDTH } from '../display/screen';
+import { t } from '../i18n';
 import type { App } from './app';
 import { drawShareCard, shareText } from './share-card';
 
@@ -50,7 +51,7 @@ export function setUpShare(app: App) {
       dialog.close();
     } catch (error) {
       // Closing the share sheet without choosing anything is not a problem.
-      if ((error as Error).name !== 'AbortError') message.textContent = "Sharing didn't work. Save the picture instead.";
+      if ((error as Error).name !== 'AbortError') message.textContent = t().ui.shareFailed;
     }
   });
   find('share-close').addEventListener('click', () => dialog.close());
@@ -68,9 +69,10 @@ export function setUpShare(app: App) {
       // The picture must be ready before the tap on Share: browsers reject a late share request.
       render().toBlob((blob) => {
         if (!blob || !dialog.open) return;
-        file = new File([blob], 'my-pet.png', { type: 'image/png' });
+        file = new File([blob], t().ui.shareFile, { type: 'image/png' });
+        save.download = file.name;
         picture.src = save.href = URL.createObjectURL(blob);
-        picture.alt = `${shareText(app.save)} Picture with its best minigame scores.`;
+        picture.alt = `${shareText(app.save)} ${t().shareText.alt}`;
         send.hidden = !navigator.canShare?.({ files: [file] });
       }, 'image/png');
     },

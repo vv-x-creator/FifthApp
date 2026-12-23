@@ -1,12 +1,15 @@
 import './style.css';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
-import { loadSave, parseSave, writeSave } from './app/save';
+import { setUpName } from './app/name';
+import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
 import { Beeper } from './app/sound';
+import { showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
 import type { Button } from './games/types';
+import { getLanguage, setLanguage, translatePage } from './i18n';
 
 const PIXEL = 5; // canvas pixels per game pixel, including a hairline gap for the LCD look
 const KEYS: Record<string, Button> = {
@@ -20,7 +23,22 @@ const requested = Number(new URLSearchParams(location.search).get('speed'));
 const speed = requested > 1 ? Math.min(requested, 3600) : 1;
 const saveKey = speed > 1 ? 'pet-save-fast' : 'pet-save';
 
-const save = loadSave(localStorageOrNothing(), saveKey, Date.now());
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    // Offline support is optional.
+  });
+}
+
+const store = localStorageOrNothing();
+const found = readSave(store, saveKey);
+if (found) setLanguage(found.language);
+translatePage();
+// Test pets skip the pages before the game. The egg's clock starts only after them.
+const brought = speed > 1 ? null : await showStartPages(found);
+// Read again: the installed app may have played on while a browser page was waiting.
+const save = { ...(brought ?? readSave(store, saveKey) ?? newSave(Date.now())), language: getLanguage() };
+writeSave(store, saveKey, save); // so that an egg closed within its first minute isn't lost
+document.querySelector('main')!.inert = false;
 const startedAt = Date.now();
 // A fast pet's clock runs ahead of real time, so it resumes from where it stopped.
 const base = speed > 1 ? save.pet.lastTick : startedAt;
@@ -30,12 +48,14 @@ const beeper = new Beeper();
 const app = new App({
   save,
   now,
-  persist: (s) => writeSave(localStorageOrNothing(), saveKey, s),
+  persist: (s) => writeSave(store, saveKey, s),
   beep: beeper.play,
   openBackup: () => backup.open(),
+  openName: () => name.open(),
   openShare: () => share.open(),
 });
 const backup = setUpBackup(app);
+const name = setUpName(app);
 const share = setUpShare(app);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
@@ -50,6 +70,7 @@ function paint(): void {
   paintLcd(g, screen, 0, 0, PIXEL);
   const { shell } = app.save;
   if (document.body.dataset.shell !== shell) document.body.dataset.shell = shell;
+  translatePage();
   const text = app.describe();
   if (status.textContent !== text) status.textContent = text;
 }
@@ -110,12 +131,6 @@ addEventListener('storage', (event) => {
   const other = parseSave(event.newValue);
   if (other && JSON.stringify(other) !== JSON.stringify(app.save)) app.adopt(other);
 });
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
-    // Offline support is optional.
-  });
-}
 
 /** Reading window.localStorage itself can throw when storage is blocked. */
 function localStorageOrNothing() {

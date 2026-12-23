@@ -9,6 +9,8 @@ export type TeenForm = (typeof TEEN_FORMS)[number];
 export type Sleep = 'awake' | 'nap' | 'night';
 
 export interface Pet {
+  /** Chosen by the player; empty until then. */
+  name: string;
   stage: Stage;
   /** Set on becoming a teen. */
   teenForm: TeenForm | null;
@@ -52,7 +54,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n));
 
 export function newEgg(now: number, seed: number): Pet {
   return {
-    stage: 'egg', teenForm: null, form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
+    name: '', stage: 'egg', teenForm: null, form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
@@ -216,11 +218,15 @@ function die(p: Pet, cause: 'age' | 'neglect'): void {
 // --- Actions -------------------------------------------------------------
 
 export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold';
-export type Outcome = { pet: Pet; refused: null } | { pet: Pet; refused: string };
+/** Why a pet won't do something. i18n.ts has the words shown for each. */
+export type Refusal =
+  | 'STILL AN EGG' | 'GONE' | 'ALREADY CLEAN' | 'TOO TIRED' | 'NOT SLEEPY' | 'ASLEEP' | 'NOT HUNGRY' | 'TOO FULL'
+  | 'NOT SICK' | 'TOO YOUNG' | 'ALL GROWN UP' | 'TOO GRUMPY' | 'TOO SICK' | 'TOO HUNGRY';
+export type Outcome = { pet: Pet; refused: null } | { pet: Pet; refused: Refusal };
 
 /** Applies a player action, or explains in a few words why the pet refuses. */
 export function act(pet: Pet, action: Action): Outcome {
-  const refuse = (refused: string): Outcome => ({ pet, refused });
+  const refuse = (refused: Refusal): Outcome => ({ pet, refused });
   const accept = (changes: Partial<Pet>): Outcome => ({ pet: { ...pet, ...changes }, refused: null });
 
   if (pet.stage === 'egg') return refuse('STILL AN EGG');

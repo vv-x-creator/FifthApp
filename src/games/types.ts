@@ -1,5 +1,6 @@
 import type { Beep } from '../app/sound';
 import type { Screen } from '../display/screen';
+import type { GameId } from '../i18n';
 import type { Pet, Stage } from '../sim/pet';
 import type { Rng } from '../sim/rng';
 
@@ -26,10 +27,8 @@ export interface GameSession {
 }
 
 export interface MiniGame {
-  id: string;
-  title: string;
-  /** Up to four lines of at most 23 characters. */
-  help: string[];
+  /** Its title and instructions are in i18n.ts under this id. */
+  id: GameId;
   unlocksAt: Exclude<Stage, 'egg' | 'dead'>;
   start(context: GameContext): GameSession;
 }
