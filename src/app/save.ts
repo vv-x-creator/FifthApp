@@ -78,6 +78,8 @@ export interface Save {
   stay: { id: string; nick: string } | null;
   /** Whether the player has ever looked after a relative's pet. */
   cared: boolean;
+  /** Whether the player has said they are an adult, or null if not asked yet. */
+  adult: boolean | null;
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -86,7 +88,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -175,6 +177,10 @@ export function parseSave(text: string | null): Save | null {
       pace: 1,
       teenForm: null,
       worn: [],
+      drunk: 0,
+      hangover: 0,
+      chocolate: 0,
+      upset: 0,
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
       ...(data.pet as Partial<Pet>),
@@ -199,6 +205,7 @@ export function parseSave(text: string | null): Save | null {
       holiday,
       stay: holiday !== null && isTaken(data.stay?.id) && typeof data.stay.nick === 'string' ? { id: data.stay.id, nick: data.stay.nick } : null,
       cared: data.cared === true,
+      adult: typeof data.adult === 'boolean' ? data.adult : null,
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
       wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],

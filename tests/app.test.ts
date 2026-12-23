@@ -222,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, pet: { ...pet, name: '', worn: [] }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0 }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });

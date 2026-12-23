@@ -10,12 +10,19 @@ const installed = (page: Page) => page.addInitScript(() => {
   // Notifications have their own tests. Blank pages have no storage.
   if (location.protocol === 'http:') localStorage.getItem('pet-notify') ?? localStorage.setItem('pet-notify', '{"offered":true}');
 });
+/** Answers the question about age, which everyone gets once. */
+async function answerAge(page: Page, age: string) {
+  await page.locator('#age-input').fill(age);
+  await page.locator('#age button').tap();
+  await expect(page.locator('#age')).toBeHidden();
+}
 /** Opens the installed app for the first time and starts an egg, in English. */
 async function begin(page: Page) {
   await installed(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'In English' }).click();
   await page.getByRole('button', { name: 'Start with a new egg' }).click();
+  await answerAge(page, '9');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -196,6 +203,7 @@ test('a browser is sent to the home screen first, and no egg starts meanwhile', 
   // Staying in the browser takes two taps.
   await page.getByRole('button', { name: 'Pelaa silti selaimessa' }).tap();
   await page.getByRole('button', { name: 'Ymmärrän, pelaan selaimessa' }).tap();
+  await answerAge(page, '9');
   await expect(status(page)).toHaveText('Muna kuoriutuu pian.');
   const { seed } = await savedPet(page);
 
@@ -216,6 +224,7 @@ test('an iPhone player can carry a browser pet into the app', async ({ browser }
   await expect(safari.locator('#install-move')).toBeHidden();
   await safari.getByRole('button', { name: 'Pelaa silti' }).tap();
   await safari.getByRole('button', { name: 'Ymmärrän' }).tap();
+  await answerAge(safari, '40');
   await safari.reload();
   const code = await safari.locator('#move-code').inputValue();
   await safari.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -254,21 +263,21 @@ test('keeps big moments on the pixel screen for people who want less motion', as
 });
 
 /** A phone with a grown pet, already on the home screen. */
-async function grownPet(browser: Browser, name: string, { outfits = ['santa', 'shades'], date = '' } = {}) {
+async function grownPet(browser: Browser, name: string, { outfits = ['santa', 'shades'], date = '', adult = false as boolean | null } = {}) {
   const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, timezoneId: 'UTC' });
   const page = await context.newPage();
   page.on('pageerror', (error) => { throw error; });
   await installed(page);
   if (date) await page.clock.setFixedTime(new Date(date));
-  await page.addInitScript(({ petName, outfits }) => {
+  await page.addInitScript(({ petName, outfits, adult }) => {
     if (localStorage.getItem('pet-save')) return;
     const pet = {
       name: petName, stage: 'adult', teenForm: 'tidy', form: 'good', lastTick: Date.now(), eggMinutes: 5, ageMinutes: 7000, pace: 1, hunger: 80, happy: 50,
       energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
       snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
     };
-    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits }));
-  }, { petName: name, outfits });
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult }));
+  }, { petName: name, outfits, adult });
   await page.goto('/');
   return page;
 }
@@ -384,6 +393,8 @@ test('asks about notifications when first opened from the home screen, but not i
   await expect(app.locator('#welcome-start')).toBeVisible();
   await expect(ask(app)).toBeHidden();
   await app.locator('#welcome-start').tap();
+  await expect(ask(app)).toBeHidden(); // one question at a time
+  await answerAge(app, '40');
   await expect(ask(app)).toBeVisible();
   await app.locator('#notify-close', { hasText: 'Myöhemmin' }).tap();
   await expect(ask(app)).toBeHidden();
@@ -394,6 +405,7 @@ test('asks about notifications when first opened from the home screen, but not i
   const tab = await open(false);
   await tab.locator('#browser-anyway').tap();
   await tab.locator('#browser-sure').tap();
+  await answerAge(tab, '40');
   await expect(status(tab)).not.toBeEmpty();
   await expect(ask(tab)).toBeHidden();
   expect(await tab.evaluate(() => localStorage.getItem('pet-notify'))).toBeNull(); // the app may still ask
@@ -411,6 +423,38 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
   await expect(page.locator('#stage')).toBeVisible();
   await expect(status(page)).toHaveText('KOTONA TAAS!');
   await expect(status(page)).toContainText('LUNA (aikuinen)');
+});
+
+test('asks the age once, and gives grown-ups more to play with', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { adult: null });
+  await expect(page.locator('#age')).toBeVisible();
+  await page.locator('#age-input').fill('ikä');
+  await page.locator('#age button').tap();
+  await expect(page.locator('#age-message')).toHaveText('Kirjoita ikäsi numeroina.');
+  await answerAge(page, '18');
+  await expect(status(page)).toHaveText('AIKUISTILA PÄÄLLÄ');
+  await page.reload();
+  await expect(status(page)).toContainText('LUNA (aikuinen)');
+  await expect(page.locator('#age')).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).adult)).toBe(true); // and not the age itself
+
+  for (const key of 'AB' + 'AAA' + 'B') await button(page, key).tap();
+  await expect(status(page)).toHaveText('Juo.');
+  await expect(status(page)).toHaveText('HILPEÄ OLO');
+  await expect(status(page)).toContainText('hiprakassa');
+  for (const key of 'CAB' + 'AAA' + 'B') await button(page, key).tap();
+  await expect(status(page)).toHaveText('MAAILMA PYÖRII');
+  await expect(page.locator('body')).toHaveClass(/rocking/);
+  await expect(status(page)).toContainText('humalassa');
+  // Buttons can still be hit while the toy rocks. Playwright's own tap would wait for them to stand still.
+  const { x, y, width, height } = (await button(page, 'A').boundingBox())!;
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await expect(status(page)).toContainText('leiki');
+
+  const child = await grownPet(browser, 'PULLA', { adult: null });
+  await answerAge(child, '17');
+  for (const key of 'AB' + 'AA') await button(child, key).tap(); // back at the first of two rows
+  await expect(status(child)).toHaveText('Valikko RUOKI: ATERIA');
 });
 
 test('unwraps the Santa hat at Christmas and wears it from then on', async ({ browser }) => {

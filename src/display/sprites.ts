@@ -336,6 +336,12 @@ export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..#
 // Around the home screen.
 export const HOUSE: Sprite = ['.........##.........', '.......##oo##.......', '.....##oooooo##.....', '...##oooooooooo##...', '.##oooooooooooooo##.', '####################', '.#oooooooooooooooo#.', '.#oo####oooo#####o#.', '.#oo#oo#oooo#ooo#o#.', '.#oo####oooo#ooo#o#.', '.#oo#oo#oooo#o#o#o#.', '.#oo####oooo#ooo#o#.', '.#oooooooooo#ooo#o#.', '.##################.'];
 export const FLAG: Sprite = ['#.......', '#####...', '#oooo##.', '#ooooo##', '#oooo##.', '#####...', '#.......', '#.......', '#.......', '#.......', '#.......', '#.......', '#.......', '#.......'];
+export const CHOCOLATE: Sprite = ['########', '#o#oo#o#', '########', '#o#oo#o#', '########', '#oooooo#', '########'];
+/** Drinks. 'x' is where the drink itself goes. */
+export const MUG: Sprite = ['#######..', '#xxxxx##.', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx#.#', '#xxxxx##.', '#######..'];
+export const GLASS: Sprite = ['#.....#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '.#xxx#.', '..###..', '...#...', '...#...', '.#####.'];
+export const WATER: Sprite = ['#.....#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#xxxxx#', '#######'];
+export const BOLT: Sprite = ['..##', '.##.', '####', '.##.', '##..', '#...'];
 export const NOTE: Sprite = ['..###', '..#.#', '..#..', '###..', '###..'];
 export const SNOWFLAKE: Sprite = ['..#..', '#.#.#', '.###.', '#.#.#', '..#..'];
 export const BUTTERFLY: readonly Sprite[] = [['##...##', '#o#.#o#', '.#####.', '#o#.#o#', '##...##'], ['..#.#..', '..###..', '...#...', '..###..', '..#.#..']];

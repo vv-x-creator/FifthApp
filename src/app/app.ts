@@ -5,11 +5,13 @@ import { BOARDS, type BoardId, type Stay } from '../family/protocol';
 import { TriumphScene } from '../family/challenge';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { MailScene } from '../family/scenes';
+import { sway } from '../display/dizzy';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
-import { act, advance, advanceInCare, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
+import { act, advance, advanceInCare, drunkenness, isAlive, needsAttention, resume, type Action, type HourOf, type Pet } from '../sim/pet';
 import { awayReport } from './away';
 import { HolidayScene } from './holiday';
+import { Interlude } from './interlude';
 import { NewOutfitScene, nextOutfit } from './wardrobe';
 import { nextGeneration, remember, type Save } from './save';
 import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
@@ -31,6 +33,8 @@ export interface AppDeps {
   openBackup?: () => void;
   /** Opens the window for naming the pet. */
   openName?: () => void;
+  /** Opens the window that asks the player's age. */
+  openAge?: () => void;
   /** Opens the window for sharing a picture of the pet. */
   openShare?: () => void;
 }
@@ -45,6 +49,7 @@ export class App {
   notifier: Notifier | null = null;
   private notice: { text: string; ms: number } | null = null;
   private wasCalling = false;
+  private time = 0;
   /** The pet as it was before growing up during a game, until that has been shown. */
   private grewFrom: Pet | null = null;
 
@@ -73,6 +78,13 @@ export class App {
     return this.deps.bigMoments?.() ?? false;
   }
 
+  /** How much the picture sways, in pixels. Only in adult mode. */
+  get dizziness(): number {
+    if (!this.save.adult || this.onHoliday || !isAlive(this.pet)) return 0;
+    if (this.pet.sick) return 1.6;
+    return { sober: 0, tipsy: 0.8, drunk: 2.4, out: 1.6 }[drunkenness(this.pet)];
+  }
+
   now(): number {
     return this.deps.now();
   }
@@ -91,6 +103,7 @@ export class App {
   }
 
   tick(ms: number): void {
+    this.time += ms;
     this.catchUp();
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
     this.scene.tick(ms);
@@ -101,6 +114,9 @@ export class App {
   draw(screen: Screen): void {
     screen.clear();
     this.scene.draw(screen);
+    // Menus stay still, so that they can be read.
+    const lively = this.scene instanceof HomeScene || this.scene instanceof Interlude || this.scene.busy;
+    if (lively && this.bigMoments) sway(screen, this.time, this.dizziness);
     if (this.notice) {
       screen.frame(4, 38, 88, 17);
       screen.centered(this.notice.text, 44);
@@ -140,7 +156,8 @@ export class App {
     const now = this.now();
     let { pet } = this;
     if (stay?.status === 'returned' || stay?.status === 'ended') {
-      pet = { ...pet, ...stay.needs };
+      // It slept off any party there.
+      pet = { ...pet, ...stay.needs, drunk: 0, hangover: 0, chocolate: 0, upset: stay.needs.sick ? pet.upset : 0 };
       if (stay.status === 'ended') pet = { ...advanceInCare(pet, Math.min(now, stay.at), this.deps.hourOf), tantrum: this.pet.tantrum };
     }
     this.update({ pet: resume(pet, now), holiday: null, stay: null });
@@ -176,6 +193,19 @@ export class App {
     this.deps.openShare?.();
   }
 
+  openAge(): void {
+    this.deps.openAge?.();
+  }
+
+  /** Turns adult mode on or off. Off, it leaves no trace. */
+  setAdult(adult: boolean): void {
+    const pet = adult ? this.pet : { ...this.pet, drunk: 0, hangover: 0, chocolate: 0 };
+    this.update({ adult, pet });
+    if (!adult) return;
+    this.say(t().notices.adult);
+    this.beep('good');
+  }
+
   openName(): void {
     this.deps.openName?.();
   }
@@ -195,7 +225,8 @@ export class App {
   /** Replaces everything with a backup. The pet then catches up on the time since. */
   restore(save: Save): void {
     this.grewFrom = null;
-    this.update({ ...save, language: this.save.language });
+    // Whose phone this is decides about adult mode.
+    this.update({ ...save, language: this.save.language, adult: this.save.adult ?? save.adult });
     this.home();
   }
 

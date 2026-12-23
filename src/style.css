@@ -149,11 +149,11 @@ dialog .plain, .page .plain { margin: 0; background: #eadfce; color: inherit; }
 dialog input:focus-visible, .page button:focus-visible, .page textarea:focus-visible, dialog button:focus-visible, dialog .button:focus-visible, dialog textarea:focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
 #family input { margin-bottom: 0.2rem; text-transform: uppercase; }
 #family p, #notify p { margin: 0 0 0.9rem; }
-#family .small, #notify .small { font-size: 0.9rem; }
+#family .small, #notify .small, #age .small { font-size: 0.9rem; }
 #family #family-invite { font: 700 1.75rem/1.2 ui-monospace, monospace; letter-spacing: 0.05em; text-align: center; user-select: text; -webkit-user-select: text; }
 #family #family-message, #notify #notify-message { min-height: 1.4em; }
 dialog button:disabled { opacity: 0.5; }
-#name-input { font: 600 1.25rem/1.3 system-ui, sans-serif; text-transform: uppercase; }
+#name-input, #age-input { font: 600 1.25rem/1.3 system-ui, sans-serif; text-transform: uppercase; }
 #name-message { min-height: 1.4em; margin: 0.3rem 0; }
 #share-save { margin-bottom: 0.75rem; }
 #share-message:empty { margin: 0; }
@@ -167,4 +167,12 @@ dialog button:disabled { opacity: 0.5; }
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rocking .shell { animation: rock 5s ease-in-out infinite; }
+}
+@keyframes rock {
+  25% { rotate: 1.4deg; }
+  75% { rotate: -1.4deg; }
 }

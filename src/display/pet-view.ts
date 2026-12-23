@@ -1,8 +1,8 @@
-import type { Pet } from '../sim/pet';
+import { drunkenness, isHungover, type Pet } from '../sim/pet';
 import { BALLOON, BODIES, EGG, GRAVE, HATS, type Body } from './sprites';
 import { HEIGHT, Screen, WIDTH, type Sprite } from './screen';
 
-export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
+export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry' | 'woozy' | 'hungover';
 
 export function bodyOf(pet: Pet): Body | null {
   if (pet.stage === 'egg' || pet.stage === 'dead') return null;
@@ -15,6 +15,8 @@ export function moodOf(pet: Pet): Mood {
   if (pet.sleep !== 'awake') return 'asleep';
   if (pet.sick) return 'sick';
   if (pet.tantrum > 0) return 'angry';
+  if (drunkenness(pet) !== 'sober') return 'woozy';
+  if (isHungover(pet)) return 'hungover';
   if (pet.hunger < 25 || pet.happy < 25 || pet.energy < 15) return 'sad';
   return pet.happy > 75 ? 'happy' : 'neutral';
 }
@@ -91,7 +93,12 @@ function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void
     if (mood === 'asleep') dot(eye - 1, y + 1, 2);
     else if (mood === 'sick') {
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] as const) dot(eye + dx, y + dy);
-    } else dot(eye, y, 1, 2);
+    } else if (mood === 'hungover') {
+      // Heavy lids over what's left of the eyes.
+      dot(eye - 1, y, 3);
+      dot(eye, y + 1);
+    } else if (mood === 'woozy' && eye !== x) dot(eye - 1, y + 1, 2);
+    else dot(eye, y, 1, 2);
   }
   if (mood === 'angry') {
     dot(x - 1, y - 1);
@@ -102,7 +109,10 @@ function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void
   if (mood === 'eating') dot(mid, mouth, 2, 2);
   else if (mood === 'happy') {
     dot(mid - 1, mouth); dot(mid, mouth + 1, 2); dot(mid + 2, mouth);
-  } else if (mood === 'sad' || mood === 'angry') {
+  } else if (mood === 'woozy') {
+    // A lopsided grin.
+    dot(mid - 1, mouth); dot(mid, mouth + 1, 2); dot(mid + 2, mouth + 1);
+  } else if (mood === 'sad' || mood === 'hungover' || mood === 'angry') {
     dot(mid - 1, mouth + 1); dot(mid, mouth, 2); dot(mid + 2, mouth + 1);
   } else if (mood !== 'sick') dot(mid, mouth, 2);
 }
