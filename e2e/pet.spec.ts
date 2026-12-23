@@ -382,6 +382,7 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
   await expect(status(page)).toContainText('LUNA on lomalla rannalla');
   expect(await savedPet(page)).toEqual(before);
   for (const key of 'BB') await button(page, key).tap();
+  await expect(page.locator('#stage')).toBeVisible();
   await expect(status(page)).toHaveText('KOTONA TAAS!');
   await expect(status(page)).toContainText('LUNA (aikuinen)');
 });
@@ -389,7 +390,9 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
 test('unwraps the Santa hat at Christmas and wears it from then on', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA', { outfits: [], date: '2026-12-24T12:00:00Z' });
   await expect(status(page)).toContainText('Uutta päälle pantavaa: TONTTULAKKI');
-  await page.waitForTimeout(800);
+  await expect(page.locator('#stage')).toBeVisible();
+  await expect(page.locator('#stage')).toBeHidden({ timeout: 10_000 });
+  await page.waitForTimeout(1000);
   await button(page, 'B').tap();
   await expect(status(page)).toContainText('LUNA (aikuinen)');
   expect((await savedPet(page)).worn).toEqual(['santa']);

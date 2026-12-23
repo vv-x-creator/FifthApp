@@ -1,12 +1,13 @@
 import type { Pet } from '../sim/pet';
-import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, noise, RECORD, STAND, type Moment } from './moments';
+import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, LEAVE, noise, PRESENT, RECORD, RETURN, STAND, type Moment } from './moments';
 import { drawPet, petPixels, spritePixels, textPixels, type Pixel } from './pet-view';
 import { Screen, WIDTH } from './screen';
-import { CROWN } from './sprites';
+import { BOX, CROWN, LID, PLANE } from './sprites';
 
 const INK = '#1d2416';
 const CREAM = '#fff6d8';
 const GOLD = '#ffd23f';
+const SKY = '#7cc8f2';
 const PARTY = [GOLD, '#ff6b6b', '#4ecdc4', CREAM, '#a78bfa', '#7bd651'];
 const TAU = Math.PI * 2;
 
@@ -54,7 +55,9 @@ export class Stage {
     this.g.clearRect(0, 0, layout.width, layout.height);
     if (moment.kind === 'farewell') this.farewell(layout, moment.time, moment.pet);
     else if (moment.kind === 'record') this.record(layout, moment);
-    else this.grow(layout, moment);
+    else if (moment.kind === 'present') this.present(layout, moment);
+    else if ('before' in moment) this.grow(layout, moment);
+    else this.trip(layout, moment);
   }
 
   private measure(): Layout {
@@ -286,7 +289,7 @@ export class Stage {
     this.rays(layout, lit, time, 0.7);
     this.ring(layout, time);
     this.burst(layout, time);
-    this.confetti(layout, time);
+    this.confetti(layout, time, RECORD.counted, RECORD.end);
     RECORD.fireworks.forEach((at, i) => {
       const x = width * [0.22, 0.8, 0.3, 0.72][i % 4]!;
       this.firework(layout, time - at, x, height * (0.12 + noise(i + 70) * 0.2), i);
@@ -325,11 +328,11 @@ export class Stage {
     }
   }
 
-  private confetti(layout: Layout, time: number): void {
+  private confetti(layout: Layout, time: number, from: number, end: number): void {
     const { width, height, cell } = layout;
-    const fade = clamp((RECORD.end - time) / 700);
+    const fade = clamp((end - time) / 700);
     for (let i = 0; i < 90; i++) {
-      const s = (time - RECORD.counted - noise(i) * 1600) / 1000;
+      const s = (time - from - noise(i) * 1600) / 1000;
       if (s < 0) continue;
       const y = -20 + s * height * (0.28 + noise(i + 20) * 0.25);
       if (y > height + 20) continue;
@@ -357,13 +360,125 @@ export class Stage {
 
   private dust(layout: Layout, since: number): void {
     const t = since / 700;
-    if (t >= 1) return;
+    if (t < 0 || t >= 1) return;
     const { lcd, cell } = layout;
     for (let i = 0; i < 26; i++) {
       const angle = Math.PI + noise(i) * Math.PI;
       const away = easeOut(t) * lcd.width * (0.35 + noise(i + 40) * 0.6);
       this.dot(layout, lcd.left + STAND.x * cell + Math.cos(angle) * away, lcd.top + STAND.floor * cell + Math.sin(angle) * away * 0.7,
         2 + (i % 3), this.tint(layout, i), 1 - t);
+    }
+  }
+
+  // --- Presents ------------------------------------------------------------
+
+  private present(layout: Layout, moment: Extract<Moment, { kind: 'present' }>): void {
+    const { time, item, to, title, words } = moment;
+    const { width, height, lcd, cell, colors } = layout;
+    const since = time - PRESENT.open;
+    const lit = Math.min(clamp(time / 300), clamp((PRESENT.end - time) / 400));
+    this.dim(layout, lit * 0.8, colors.dark);
+    if (since > 0) this.rays(layout, Math.min(lit, clamp(since / 300)), time);
+
+    const size = Math.min((width * 0.5) / LID[0]!.length, (height * 0.3) / (LID.length + BOX.length));
+    const ground = height * 0.72;
+    const fall = clamp(time / PRESENT.landed) ** 2;
+    const bounce = time > PRESENT.landed ? Math.abs(Math.sin((time - PRESENT.landed) / 90)) * Math.exp(-(time - PRESENT.landed) / 130) * size * 4 : 0;
+    // Wriggles before it opens, more each time.
+    const last = PRESENT.shakes.filter((at) => time >= at).length;
+    const wriggle = last && since < 0 ? Math.sin(time / 24) * Math.exp(-(time - PRESENT.shakes[last - 1]!) / 170) * size * last : 0;
+    const x = width / 2 + wriggle;
+    const y = mix(-size * BOX.length, ground, fall) - bounce;
+    const { g } = this;
+    const gone = clamp((time - PRESENT.top + 600) / 500);
+    g.globalAlpha = 1 - gone;
+    if (gone < 1) this.paint(spritePixels(BOX), x, y, size, GOLD, INK, colors.main);
+    g.globalAlpha = 1;
+    // The lid flies off, turning.
+    const t = Math.max(0, since) / 1000;
+    const lidY = y - (BOX.length - 1) * size;
+    if (t < 1.4) {
+      g.save();
+      g.translate(x + t * width * 0.6, lidY - t * height * 0.9 + t * t * height * 0.9);
+      g.rotate(t * 5);
+      this.paint(spritePixels(LID), 0, 0, size, GOLD, INK, colors.main);
+      g.restore();
+    }
+    if (since > 0) {
+      this.burst(layout, since);
+      this.confetti(layout, time, PRESENT.open, PRESENT.end);
+      const wide = item[0]!.length;
+      const big = Math.min((width * 0.42) / wide, (height * 0.2) / item.length);
+      const up = clamp(since / 600);
+      const down = clamp((time - PRESENT.top) / (PRESENT.end - PRESENT.top)) ** 2;
+      const float = up === 1 ? Math.sin(since / 260) * big * 0.7 * (1 - down) : 0;
+      this.paint(spritePixels(item),
+        mix(width / 2, lcd.left + to.x * cell, down),
+        mix(mix(lidY, height * 0.4, spring(up)), lcd.top + to.y * cell, down) + float,
+        mix(big * (0.3 + 0.7 * spring(up)), to.scale * cell, down), INK, CREAM);
+    }
+    this.headline(layout, title, height * 0.1, clamp((time - 150) / 450), lit);
+    if (since > 200) this.headline(layout, words, height * 0.17, clamp((since - 200) / 400), lit);
+  }
+
+  /** A line of words that pops in, and shrinks away as the lights come back. */
+  private headline(layout: Layout, words: string, y: number, shown: number, lit: number): void {
+    const unit = Math.min((layout.width * 0.88) / (words.length * 4), layout.height * 0.009);
+    const size = unit * spring(shown) * lit;
+    if (size > 0) this.paint(textPixels(words), layout.width / 2, y, size, CREAM, INK);
+  }
+
+  // --- Holidays ------------------------------------------------------------
+
+  private trip(layout: Layout, moment: Extract<Moment, { kind: 'leave' | 'return' }>): void {
+    const { time, pet, words } = moment;
+    const leaving = moment.kind === 'leave';
+    const { width, height, lcd, cell } = layout;
+    const timing = leaving ? LEAVE : RETURN;
+    const lit = Math.min(clamp(time / 350), leaving ? clamp((LEAVE.end - time) / 450) : clamp((RETURN.landed - time) / 450));
+    this.dim(layout, lit * 0.92, SKY);
+    if (lit > 0) this.sky(layout, time, lit);
+
+    const size = Math.min((width * 0.8) / PLANE[0]!.length, height * 0.016);
+    const seatX = width * 0.47;
+    const seatY = height * 0.5;
+    const arrive = 1 - easeOut(clamp((time - (leaving ? 200 : 0)) / (timing.parked - (leaving ? 200 : 0))));
+    const go = clamp((time - (leaving ? LEAVE.off : RETURN.jump)) / 1100) ** 2;
+    const planeX = seatX - arrive * width * 1.2 + go * width * 1.3;
+    const planeY = seatY + Math.sin(time / 230) * size * 0.8 - go * height * 0.3;
+
+    const homeX = lcd.left + STAND.x * cell;
+    const homeY = lcd.top + STAND.floor * cell;
+    const small = cell * STAND.scale;
+    const pixels = petPixels(pet, { mood: 'happy', look: 1 });
+    // 1 is in the plane, 0 is in the toy.
+    const aboard = leaving ? clamp(time / LEAVE.up) : 1 - clamp((time - RETURN.jump) / (RETURN.landed - RETURN.jump));
+    const hop = Math.sin(aboard * Math.PI) * height * 0.12;
+    const inPlane = aboard === 1;
+    const petY = inPlane ? planeY - size * 6 : mix(homeY, planeY - size * 6, aboard) - hop;
+    const petX = inPlane ? planeX : mix(homeX, seatX, aboard);
+    const drawPassenger = () => this.paint(pixels, petX, petY, mix(small, size * 0.95, aboard), INK, CREAM);
+    if (inPlane) drawPassenger();
+    this.paint(spritePixels(PLANE), planeX, planeY, size, INK, CREAM, layout.colors.main);
+    const blade = size * (3 + Math.abs(Math.sin(time / 25)) * 7);
+    this.g.fillStyle = INK;
+    this.g.fillRect(planeX + size * 14, planeY - size * 8.5 - blade / 2, size, blade);
+    if (!inPlane && (leaving || time < RETURN.landed)) drawPassenger();
+    if (!leaving) this.dust(layout, time - RETURN.landed);
+    this.headline(layout, words, height * 0.08, clamp((time - 300) / 450), lit);
+  }
+
+  private sky(layout: Layout, time: number, lit: number): void {
+    const { width, height, cell } = layout;
+    for (let i = 0; i < 7; i++) {
+      const speed = 0.12 + noise(i + 7) * 0.2;
+      const x = ((noise(i) + 2 - (time / 1000) * speed) % 1.4) * width - width * 0.2;
+      const y = height * (0.06 + (i / 7) * 0.9);
+      const puff = cell * (7 + noise(i + 30) * 7);
+      this.g.globalAlpha = lit * 0.85;
+      this.g.fillStyle = '#ffffff';
+      for (const [dx, dy, w] of [[0, 0, 5], [0.8, -1, 3], [1.6, -1.6, 1.4]] as const) this.g.fillRect(x + dx * puff, y + dy * puff * 0.6, w * puff, puff * 0.65);
+      this.g.globalAlpha = 1;
     }
   }
 
@@ -393,15 +508,16 @@ export class Stage {
   // --- Brushes -------------------------------------------------------------
 
   /** Paints a picture with big pixels, outlined so that it stands out from everything behind it. */
-  private paint(pixels: Pixel[], x: number, y: number, size: number, ink: string, outline: string): void {
+  private paint(pixels: Pixel[], x: number, y: number, size: number, ink: string, outline: string, paper = CREAM): void {
     const { g } = this;
     g.fillStyle = outline;
     for (const p of pixels) if (p.ink) g.fillRect(x + (p.x - 0.5) * size, y + (p.y - 0.5) * size, size * 2, size * 2);
     for (const p of pixels) {
-      g.fillStyle = p.ink ? ink : CREAM;
+      g.fillStyle = p.ink ? ink : paper;
       const left = Math.round(x + p.x * size);
       const top = Math.round(y + p.y * size);
-      g.fillRect(left, top, Math.round(x + (p.x + 1) * size) - left, Math.round(y + (p.y + 1) * size) - top);
+      // A little overlap, or thin gaps show when the picture is turned.
+      g.fillRect(left, top, Math.round(x + (p.x + 1) * size) - left + 0.7, Math.round(y + (p.y + 1) * size) - top + 0.7);
     }
   }
 

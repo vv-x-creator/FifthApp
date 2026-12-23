@@ -1,7 +1,7 @@
 import { LANGUAGE_NAMES, t, type GameId } from '../i18n';
 import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, RECORD, STAND, type Moment } from '../display/moments';
 import { drawPet, petPixels } from '../display/pet-view';
-import { WIDTH, type Screen, type Sprite } from '../display/screen';
+import { WIDTH, type Screen } from '../display/screen';
 import { CROWN, HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
 import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
@@ -9,8 +9,11 @@ import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
 import { ageInDays, isAlive, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
+import { drawAntic, drawWinter, pickAntic, rhythm } from './antics';
+import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { HolidayHelpScene } from './holiday';
-import { WardrobeScene } from './wardrobe';
+import { Cues, Interlude, type Cue } from './interlude';
+import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
 import { formName } from './forms';
@@ -105,18 +108,20 @@ export class HomeScene implements Scene {
             : { label: '????', run: () => { app.say(t().notices.whenOlder); app.beep('refuse'); } },
         )));
       }
-      case 'clean':
-        if (app.do('clean')) app.go(new CleanScene(back));
+      case 'clean': {
+        const { poops } = app.pet;
+        if (app.do('clean')) app.go(new CleanScene(app, poops, back));
         return;
+      }
       case 'sleep':
       case 'medicine': {
         const wasAsleep = app.pet.sleep !== 'awake';
-        if (app.do(item)) app.say(item === 'medicine' ? t().notices.better : wasAsleep ? t().notices.wake : t().notices.night);
+        if (app.do(item)) app.go(item === 'medicine' ? new MedicineScene(app, back) : new SleepScene(app, wasAsleep, back));
         return;
       }
       case 'scold': {
         const deserved = app.pet.tantrum > 0;
-        if (app.do('scold')) app.say(deserved ? t().notices.lesson : t().notices.unfair);
+        if (app.do('scold')) app.go(new ScoldScene(app, deserved, back));
         return;
       }
       case 'stats':
@@ -147,6 +152,8 @@ export class HomeScene implements Scene {
 
     drawIcons(s, this.app, this.selected);
     s.rect(0, FLOOR, WIDTH, 1);
+    const winter = isChristmas(this.app.now());
+    if (winter) drawWinter(s, this.time, FLOOR, pet.poops === 0);
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
       return;
@@ -156,10 +163,14 @@ export class HomeScene implements Scene {
     const asleep = pet.sleep !== 'awake';
     // Paces back and forth, keeping clear of the poop on the right.
     const path = 36;
-    const step = beat % (path * 2);
+    const { walked, round, since } = rhythm(this.time);
+    const step = Math.floor(walked / 500) % (path * 2);
     const fussing = !asleep && pet.tantrum > 0;
     const stomp = Math.floor(this.time / 160) % 2 ? 3 : 0;
     const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
+    if (since !== null && !asleep && !fussing && !pet.sick) {
+      return drawAntic(s, pet, pickAntic(pet, round), x, FLOOR, since, winter);
+    }
     drawPet(s, pet, x, FLOOR - (asleep ? 0 : fussing ? stomp : beat % 2), { look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
     if (asleep) {
       s.sprite(ZED, 54, 48 - (beat % 2));
@@ -302,59 +313,12 @@ export class ListScene implements Scene {
   }
 }
 
-/** A short animation that then moves on. Any press skips it. */
-abstract class Interlude implements Scene {
-  protected time = 0;
-  constructor(private readonly length: number, private readonly done: () => void) {}
-  press(): void {
-    this.done();
-  }
-  tick(ms: number): void {
-    this.time += ms;
-    if (this.time >= this.length) this.done();
-  }
-  abstract draw(s: Screen): void;
-  abstract describe(): string;
-}
-
-class EatScene extends Interlude {
-  constructor(private readonly app: App, private readonly food: Sprite, done: () => void) {
-    super(2100, done);
-  }
-  draw(s: Screen): void {
-    s.rect(0, FLOOR, WIDTH, 1);
-    const chewing = Math.floor(this.time / 250) % 2 === 0;
-    drawPet(s, this.app.pet, 66, FLOOR, { mood: chewing ? 'eating' : 'happy', look: -1, scale: 2 });
-    // The food disappears bite by bite.
-    const bites = Math.floor(this.time / 600);
-    s.sprite(this.food.slice(bites * 2), 30, FLOOR - 18 + bites * 4, 2);
-  }
-  describe(): string {
-    return t().say.eating;
-  }
-}
-
-class CleanScene extends Interlude {
-  constructor(done: () => void) {
-    super(900, done);
-  }
-  draw(s: Screen): void {
-    s.rect(0, FLOOR, WIDTH, 1);
-    const x = WIDTH - (this.time / 900) * (WIDTH + 12);
-    s.sprite(ICONS.clean, x, FLOOR - 10);
-    for (let i = 1; i < 4; i++) s.rect(x + 10 + i * 5, FLOOR - 2 - ((i * 3) % 7), 2, 1);
-    s.centered(t().swish, 40);
-  }
-  describe(): string {
-    return t().say.cleaning;
-  }
-}
-
 /** A big event, which the page around the toy joins in on. */
 abstract class BigMoment extends Interlude {
-  private cue = 0;
-  constructor(protected readonly app: App, length: number, private readonly cues: [ms: number, sound: SoundName][], done: () => void) {
+  private readonly cues: Cues;
+  constructor(protected readonly app: App, length: number, cues: Cue[], done: () => void) {
     super(length, done);
+    this.cues = new Cues(cues);
   }
 
   /** What the page should show, on top of the pixel screen. */
@@ -366,7 +330,7 @@ abstract class BigMoment extends Interlude {
   }
 
   override tick(ms: number): void {
-    while (this.cue < this.cues.length && this.time + ms >= this.cues[this.cue]![0]) this.app.beep(this.cues[this.cue++]![1]);
+    this.cues.reach(this.time + ms, this.app.beep);
     super.tick(ms);
   }
 }

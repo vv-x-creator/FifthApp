@@ -122,7 +122,8 @@ it('shows relatives who is away, and holds visitors until the pet is home', () =
   expect(game.app.describe()).toContain('on holiday');
   game.press('BB');
   expect(cardOf(game.app.save)).not.toHaveProperty('away');
-  game.wait(2000);
+  game.press('A'); // skips the way home
+  game.wait(100);
   expect(game.app.describe()).toBe('VILLE: BROUGHT A CAKE');
   game.wait(1000);
   game.press('A');

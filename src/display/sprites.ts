@@ -328,6 +328,105 @@ export const GIFT_SPRITES = {
 export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];
 export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'];
 
+// Around the home screen.
+export const NOTE: Sprite = ['..###', '..#.#', '..#..', '###..', '###..'];
+export const SNOWFLAKE: Sprite = ['..#..', '#.#.#', '.###.', '#.#.#', '..#..'];
+export const BUTTERFLY: readonly Sprite[] = [['##...##', '#o#.#o#', '.#####.', '#o#.#o#', '##...##'], ['..#.#..', '..###..', '...#...', '..###..', '..#.#..']];
+export const SNACK_BALL: Sprite = ['..####..', '.#o#oo#.', '#oo#ooo#', '#ooo####', '####ooo#', '#ooo#oo#', '.#oo#o#.', '..####..'];
+/** A thought, with room for a small sprite. */
+export const BUBBLE: Sprite = [
+  '..############..',
+  '.#oooooooooooo#.',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '.#oooooooooooo#.',
+  '..############..',
+];
+export const TREE: Sprite = [
+  '.......##.......',
+  '......####......',
+  '.......##.......',
+  '......#oo#......',
+  '.....#oooo#.....',
+  '.....#oooo#.....',
+  '....#oooooo#....',
+  '...#oooooooo#...',
+  '.....#oooo#.....',
+  '....#oooooo#....',
+  '...#oooooooo#...',
+  '..#oooooooooo#..',
+  '.##oooooooooo##.',
+  '...#oooooooo#...',
+  '..#oooooooooo#..',
+  '.#oooooooooooo#.',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '#oooooooooooooo#',
+  '################',
+  '......#oo#......',
+  '......#oo#......',
+  '......####......',
+];
+export const MOON: Sprite = ['...####...', '..#ooo#...', '.#ooo#....', '#ooo#.....', '#ooo#.....', '#ooo#.....', '#oooo#....', '.#oooo####', '..#ooooo#.', '...#####..'];
+export const BOTTLE: Sprite = ['.........', '#######..', '#ooooo###', '#o###oo##', '#ooooo###', '#######..'];
+
+// Big enough to fill the page: see stage.ts.
+export const PLANE: Sprite = [
+  '.###........................',
+  '.#oo#.......................',
+  '.#ooo#......................',
+  '.#oooo#..............#####..',
+  '.#ooooo##############oooo#..',
+  '#ooooooooooooooooooooooooo#.',
+  '#ooooooooooooooooooooooooo##',
+  '.#oooo##############oooooo#.',
+  '..##oo#oooooooooooo##oooo#..',
+  '....################ooo##...',
+  '........###########oo##.....',
+  '...........#...#..###.......',
+  '..........###.###...........',
+  '.........#ooo#ooo#..........',
+  '..........###.###...........',
+];
+export const LID: Sprite = [
+  '....###....###....',
+  '...#ooo#..#ooo#...',
+  '...#oooo##oooo#...',
+  '....####..####....',
+  '##################',
+  '#oooooo####oooooo#',
+  '#oooooo####oooooo#',
+  '##################',
+];
+export const BOX: Sprite = [
+  '################',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '#ooooo####ooooo#',
+  '################',
+];
+
+/** Outfits on their own, as they come out of a present. */
+export const OUTFIT_SPRITES = {
+  ...HATS,
+  shades: ['###########', '####...####', '####...####', '.##.....##.'],
+  scarf: ['##############', '#o##oo##oo##o#', '##############', '.........#oo#.', '.........####.', '.........#oo#.', '.........#.#.#'],
+} satisfies Record<string, Sprite>;
+
 export const ICONS = {
   feed: ['#.#.#..##.', '#.#.#.###.', '#.#.#.###.', '#####.###.', '.###..###.', '..#...##..', '..#...#...', '..#...#...', '..#...#...', '..#...#...'],
   play: ['..........', '....##....', '....##....', '....##....', '....##....', '....##....', '.########.', '#oooooooo#', '#oooooooo#', '##########'],

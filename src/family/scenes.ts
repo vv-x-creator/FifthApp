@@ -1,8 +1,11 @@
 import type { App } from '../app/app';
 import { formName } from '../app/forms';
+import { Cues } from '../app/interlude';
 import { ListScene, type Scene } from '../app/scenes';
+import { unwrapCues } from '../app/unwrap';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
+import { PRESENT, type Moment } from '../display/moments';
 import { GIFT_SPRITES, HEART } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
@@ -18,6 +21,7 @@ const HOST_X = 24;
 const GUEST_X = 71;
 const WALK_MS = 1300;
 const PLAY_MS = 2600;
+const UNWRAPPED_MS = WALK_MS + PRESENT.end;
 
 /** A relative's pet, cheerful whatever its day has been like. */
 const guestPet = ({ card }: Member): Pet => ({ ...newEgg(0, 0), ...card, worn: tidyOutfits(card.worn), happy: 80 });
@@ -184,6 +188,7 @@ class VisitScene implements Scene {
 /** Shows who came by while the player was away, and lets the pet enjoy it. */
 export class MailScene implements Scene {
   private time = 0;
+  private readonly cues = new Cues(unwrapCues(WALK_MS));
 
   constructor(private readonly app: App, family: FamilyClient, private readonly mail: Mail, private readonly from: Member) {
     // Taken at once, so that closing the app can't deliver it twice.
@@ -193,12 +198,26 @@ export class MailScene implements Scene {
     app.beep('good');
   }
 
+  /** A gift is unwrapped over the whole page once the guest has arrived. */
+  private get wrapped(): boolean {
+    return this.app.bigMoments && this.mail.kind !== 'play' && this.time < UNWRAPPED_MS;
+  }
+
+  get moment(): Moment | undefined {
+    if (!this.wrapped || this.time < WALK_MS) return undefined;
+    const kind = this.mail.kind as Gift;
+    return { kind: 'present', time: this.time - WALK_MS, item: GIFT_SPRITES[kind], to: { x: 47.5, y: FLOOR, scale: 1 }, title: this.from.nick, words: t().family.mail[kind] };
+  }
+
   press(): void {
-    if (this.time > 800) this.app.home();
+    if (this.time <= 800) return;
+    if (this.wrapped) this.time = UNWRAPPED_MS;
+    else this.app.home();
   }
 
   tick(ms: number): void {
     this.time += ms;
+    if (this.wrapped) this.cues.reach(this.time, this.app.beep);
   }
 
   draw(s: Screen): void {
@@ -206,6 +225,7 @@ export class MailScene implements Scene {
     s.centered(this.from.nick, 5);
     s.centered(t().family.mail[kind], 15);
     drawTogether(s, this.app.pet, guestPet(this.from), this.time, kind === 'play' && this.time > WALK_MS);
+    if (this.wrapped) return;
     if (kind !== 'play') {
       const drop = Math.min(1, Math.max(0, (this.time - WALK_MS) / 300));
       const x = WIDTH + 1 - (WIDTH + 1 - 43) * Math.min(1, this.time / WALK_MS);
