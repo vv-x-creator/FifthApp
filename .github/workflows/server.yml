@@ -1,0 +1,58 @@
+name: Deploy family server
+
+on:
+  push:
+    branches: [main]
+    paths: [server/**, src/family/protocol.ts, .github/workflows/server.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-server
+  cancel-in-progress: false
+
+env:
+  WRANGLER: wrangler@4.177.0
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The Cloudflare secrets aren't set yet, so there is nothing to deploy."
+          fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v7
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.ready.outputs.yes
+        run: npm ci && npx vitest run tests/server.test.ts
+      - if: steps.ready.outputs.yes
+        name: Find or create the database, then deploy
+        working-directory: server
+        run: |
+          set -euo pipefail
+          npm install --global "$WRANGLER"
+          find_id() { wrangler d1 list --json | jq -r '.[] | select(.name == "tamagotcha") | .uuid'; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            wrangler d1 create tamagotcha
+            id=$(find_id)
+          fi
+          test -n "$id"
+          sed -i "s/DATABASE_ID/$id/" wrangler.jsonc
+          wrangler d1 execute tamagotcha --remote --yes --file schema.sql
+          wrangler deploy

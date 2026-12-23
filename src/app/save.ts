@@ -1,4 +1,5 @@
 import { hasGlyph } from '../display/font';
+import { isScore, isTaken, isVisit, weekOf, type ScoreReport, type VisitReport } from '../family/protocol';
 import { MESSAGES, type Language } from '../i18n';
 import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 
@@ -27,6 +28,20 @@ export function cleanName(text: string): string {
   return chars.filter((c) => c === ' ' || hasGlyph(c)).join('').replace(/ +/g, ' ').trim().slice(0, MAX_NAME).trim();
 }
 
+/** Being part of a family, with everything still to be delivered to its server. */
+export interface Membership {
+  id: string;
+  /** Proves to the server who this is. */
+  token: string;
+  nick: string;
+  scores: ScoreReport[];
+  visits: VisitReport[];
+  /** Visits already shown here, but not yet reported as such. */
+  taken: string[];
+  /** The day each relative was last played with or given something. */
+  visited: Record<string, number>;
+}
+
 export interface Save {
   version: 1;
   pet: Pet;
@@ -40,6 +55,7 @@ export interface Save {
   forms: (TeenForm | AdultForm)[];
   /** Newest first. */
   past: PastPet[];
+  family: Membership | null;
 }
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -48,7 +64,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [] };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -100,6 +116,26 @@ function isPet(value: unknown): value is Pet {
     && (pet.teenForm === null || isTeenForm(pet.teenForm));
 }
 
+function parseFamily(value: unknown): Membership | null {
+  const family = value as Partial<Membership> | null;
+  if (typeof family !== 'object' || family === null) return null;
+  if (![family.id, family.token, family.nick].every((s) => typeof s === 'string' && s)) return null;
+  const list = <T>(items: unknown, check: (item: unknown) => item is T) => (Array.isArray(items) ? items.filter(check) : []);
+  return {
+    id: family.id!, token: family.token!, nick: family.nick!,
+    scores: list(family.scores, isScore), visits: list(family.visits, isVisit), taken: list(family.taken, isTaken),
+    visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
+  };
+}
+
+const MAX_WAITING = 40;
+/** Adds a score to those waiting, keeping only the best per game and week. */
+export function addScore(waiting: ScoreReport[], score: ScoreReport): ScoreReport[] {
+  const same = (s: ScoreReport) => s.board === score.board && s.at !== null && score.at !== null && weekOf(s.at) === weekOf(score.at);
+  if (waiting.some((s) => same(s) && s.score >= score.score)) return waiting;
+  return [...waiting.filter((s) => !same(s)), score].slice(-MAX_WAITING);
+}
+
 export function parseSave(text: string | null): Save | null {
   if (!text) return null;
   try {
@@ -131,6 +167,7 @@ export function parseSave(text: string | null): Save | null {
       forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter((f) => ALBUM.includes(f)))] : [],
       past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
         .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
+      family: parseFamily(data.family),
     };
   } catch {
     return null;

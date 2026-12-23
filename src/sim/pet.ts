@@ -298,3 +298,6 @@ export function rewardPlay(pet: Pet, won: boolean): Pet {
     wins: pet.wins + (won ? 1 : 0),
   };
 }
+
+/** Joy that comes from others, such as a relative's visit. */
+export const cheer = (pet: Pet, joy: number): Pet => (isAlive(pet) ? { ...pet, happy: clamp(pet.happy + joy) } : pet);

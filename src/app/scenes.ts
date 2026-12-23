@@ -1,9 +1,11 @@
-import { LANGUAGE_NAMES, t } from '../i18n';
+import { LANGUAGE_NAMES, t, type GameId } from '../i18n';
 import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, RECORD, STAND, type Moment } from '../display/moments';
 import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { CROWN, HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
-import { GAMES, isUnlocked } from '../games';
+import type { BoardId } from '../family/protocol';
+import { openFamily } from '../family/scenes';
+import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
 import { ageInDays, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
@@ -44,6 +46,11 @@ export class HomeScene implements Scene {
 
   constructor(private readonly app: App, selected = -1) {
     this.selected = selected;
+  }
+
+  /** True while the player is going through the icons. */
+  get choosing(): boolean {
+    return this.selected >= 0;
   }
 
   press(button: Button): void {
@@ -195,6 +202,7 @@ function openMore(app: App, back: () => void, index = 0): void {
     },
     { label: words.share, run: () => app.openShare() },
     { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, () => openMore(app, back, 3)); } },
+    ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, () => openMore(app, back, 4)) }] : []),
   ], index));
 }
 
@@ -228,12 +236,12 @@ function openSettings(app: App, back: () => void, index = 0): void {
   ], index));
 }
 
-interface ListItem { label: string; note?: () => string; run: () => void }
+export interface ListItem { label: string; note?: () => string; run: () => void }
 
 /** How many items fit; longer lists scroll. */
 const LIST_ROWS = 5;
 
-class ListScene implements Scene {
+export class ListScene implements Scene {
   constructor(
     private readonly app: App,
     private readonly title: string,
@@ -408,7 +416,15 @@ export class GrowScene extends BigMoment {
 export class RecordScene extends BigMoment {
   readonly busy = true;
 
-  constructor(app: App, private readonly game: MiniGame, private readonly previous: number, private readonly score: number, done: () => void) {
+  constructor(
+    app: App,
+    private readonly id: GameId | BoardId,
+    private readonly previous: number,
+    private readonly score: number,
+    /** Also the best in the family. */
+    private readonly first: boolean,
+    done: () => void,
+  ) {
     // One tick per point, but never so many that they blur together.
     const ticks = Math.min(10, score - previous);
     const counting = RECORD.counted - RECORD.count;
@@ -421,13 +437,17 @@ export class RecordScene extends BigMoment {
   }
 
   get moment(): Moment {
-    const { time, previous, score, game } = this;
-    return { kind: 'record', time, pet: this.app.pet, previous, score, title: t().games[game.id].title };
+    const { time, previous, score } = this;
+    return { kind: 'record', time, pet: this.app.pet, previous, score, title: boardTitle(this.id), words: this.words };
+  }
+
+  private get words(): string {
+    return this.first ? t().result.first : t().result.best;
   }
 
   draw(s: Screen): void {
     if (this.app.bigMoments && this.time < RECORD.landed) return drawAbsence(s, this.time);
-    s.centered(t().result.best, 8);
+    s.centered(this.words, 8);
     s.centered(String(countedScore(this.time, this.previous, this.score)), 18, 3);
     const hop = Math.floor(this.time / 200) % 2 ? 3 : 0;
     drawPet(s, this.app.pet, 48, 86 - hop, { mood: 'happy', scale: 2 });
@@ -436,7 +456,7 @@ export class RecordScene extends BigMoment {
   }
 
   describe(): string {
-    return t().say.record(t().games[this.game.id].title, this.score);
+    return t().say.record(boardTitle(this.id), this.score) + (this.first ? ` ${t().result.first}` : '');
   }
 }
 
@@ -627,36 +647,43 @@ class HelpScene implements Scene {
   constructor(private readonly app: App, private readonly game: MiniGame, private readonly back: () => void) {}
 
   press(button: Button): void {
-    if (button === 'A') return;
+    const { app, game, back } = this;
     if (button === 'C') {
-      this.app.beep('click');
-      return this.back();
+      app.beep('click');
+      return back();
     }
-    if (this.app.do('play')) this.app.go(new GameScene(this.app, this.game, this.back));
+    const mode = button === 'B' ? game : game.streak;
+    if (mode && app.do('play')) app.go(new GameScene(app, mode, back));
   }
 
   tick(): void {}
 
   draw(s: Screen): void {
-    s.centered(t().games[this.game.id].title, 8);
+    const { title, help } = t().games[this.game.id];
+    const { streak } = this.game;
+    s.centered(title, 8);
     s.rect(4, 17, WIDTH - 8, 1);
-    t().games[this.game.id].help.forEach((line, i) => s.centered(line, 28 + i * 11));
-    s.centered(t().keys.help, 86);
+    help.forEach((line, i) => s.centered(line, 26 + i * 11));
+    if (streak) s.centered(t().keys.streakBest(this.app.save.highScores[streak.id] ?? 0), 73);
+    s.centered(streak ? t().keys.helpStreak : t().keys.help, 87);
   }
 
   describe(): string {
     const { title, help } = t().games[this.game.id];
-    return t().say.help(title, help.join(' '));
+    return t().say.help(title, help.join(' ')) + (this.game.streak ? t().say.helpStreak : '');
   }
 }
+
+/** A game or its endless version. */
+interface Mode { id: GameId | BoardId; start: MiniGame['start'] }
 
 class GameScene implements Scene {
   readonly busy = true;
   private readonly session: GameSession;
   private overFor = 0;
 
-  constructor(private readonly app: App, private readonly game: MiniGame, private readonly back: () => void) {
-    this.session = game.start({
+  constructor(private readonly app: App, private readonly mode: Mode, private readonly back: () => void) {
+    this.session = mode.start({
       rng: makeRng(Math.floor(Math.random() * 2 ** 31)),
       beep: app.beep,
       pet: app.pet,
@@ -672,13 +699,14 @@ class GameScene implements Scene {
     if (!result) return this.session.tick(ms);
     // Hold the final frame briefly so you can see what happened.
     if ((this.overFor += ms) < 700) return;
-    const previous = this.app.save.highScores[this.game.id] ?? 0;
-    const record = this.app.recordScore(this.game.id, result.score);
+    const previous = this.app.save.highScores[this.mode.id] ?? 0;
+    const first = this.app.isFamilyBest(this.mode.id, result.score);
+    const record = this.app.recordScore(this.mode.id, result.score);
     this.app.setPet(rewardPlay(this.app.pet, result.won));
     const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back));
     // A first try is always a record, so it has to be a win to count as one worth celebrating.
     if (record && (previous > 0 || result.won)) {
-      this.app.go(new RecordScene(this.app, this.game, previous, result.score, showResult));
+      this.app.go(new RecordScene(this.app, this.mode.id, previous, result.score, first, showResult));
     } else {
       this.app.beep(result.won ? 'good' : 'bad');
       showResult();
@@ -690,7 +718,7 @@ class GameScene implements Scene {
   }
 
   describe(): string {
-    return t().say.playing(t().games[this.game.id].title);
+    return t().say.playing(boardTitle(this.mode.id));
   }
 }
 

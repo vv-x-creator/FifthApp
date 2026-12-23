@@ -221,7 +221,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', pet: { ...pet, name: '' }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, pet: { ...pet, name: '' }, past: [{ ...past[0], name: '' }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -291,9 +291,13 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   }
   for (const { name, hint } of Object.values(forms)) { fits(name, 11); fits(hint, 23); }
   for (const text of [...Object.values(refusals), ...Object.values(notices)]) fits(text, 21);
-  for (const text of [...Object.values(m.keys), ...Object.values(m.play), ...Object.values(list), ...Object.values(shells)]) fits(text, 23);
+  for (const text of [...Object.values({ ...m.keys, streakBest: m.keys.streakBest(9999) }), ...Object.values(m.play), ...Object.values(list), ...Object.values(shells)]) fits(text, 23);
   for (const name of Object.values(shells)) fits(`${list.shell} ${name}`, 18);
   for (const text of [m.farewell, away.title, m.dead.age, m.dead.neglect, m.dead.newEgg, m.dead.line(10, 99), m.result.best, m.result.score(999), m.card.hatching]) fits(text, 23);
+  const { gifts, mail, sent, tomorrow, alone, offline, ...family } = m.family;
+  for (const text of [...Object.values(family), ...Object.values(gifts), ...Object.values(mail), m.result.first]) fits(text, 23);
+  for (const text of [sent, tomorrow, alone, offline]) fits(text, 21);
+  for (const id of ['left-right', 'rps'] as const) fits(`${games[id].title} ${m.play.streak}`, 23);
   for (const text of [m.result.win, m.result.lose]) fits(text, 11); // double size
   for (const text of [away.slept(24), away.sick, away.hungry, away.missed, away.fine, away.poops(4)]) fits(text, 14);
   for (const text of [m.album.end(10, 'age'), m.album.end(10, 'neglect'), m.album.past(999), m.album.named('ÄÄÄÄÄÄÄÄÄÄ', 999)]) fits(text, 23);

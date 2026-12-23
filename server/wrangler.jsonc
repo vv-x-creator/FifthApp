@@ -1,0 +1,10 @@
+{
+  // Cloudflare settings. The deploy workflow fills in the database's id.
+  "name": "tamagotcha",
+  "main": "worker.ts",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "tamagotcha", "database_id": "DATABASE_ID" }
+  ]
+}

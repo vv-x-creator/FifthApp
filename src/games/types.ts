@@ -1,5 +1,6 @@
 import type { Beep } from '../app/sound';
 import type { Screen } from '../display/screen';
+import type { BoardId } from '../family/protocol';
 import type { GameId } from '../i18n';
 import type { Pet, Stage } from '../sim/pet';
 import type { Rng } from '../sim/rng';
@@ -31,4 +32,6 @@ export interface MiniGame {
   id: GameId;
   unlocksAt: Exclude<Stage, 'egg' | 'dead'>;
   start(context: GameContext): GameSession;
+  /** An endless version that lasts until the first loss. Its score is kept apart. */
+  streak?: { id: BoardId; start(context: GameContext): GameSession };
 }

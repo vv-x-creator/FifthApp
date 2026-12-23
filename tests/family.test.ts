@@ -1,0 +1,210 @@
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { memoryDatabase } from '../server/sqlite';
+import { handle, type Env } from '../server/worker';
+import { App } from '../src/app/app';
+import { fromCode, newSave, parseSave, toCode, type Save } from '../src/app/save';
+import { Screen } from '../src/display/screen';
+import { FamilyClient } from '../src/family/client';
+import { GAMES } from '../src/games';
+import type { Button } from '../src/games/types';
+import { setLanguage } from '../src/i18n';
+import type { Pet } from '../src/sim/pet';
+
+const NOON = new Date(2026, 5, 3, 12).getTime(); // a Wednesday
+const DAY = 86_400_000;
+let env: Env;
+let clock: number;
+beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
+afterEach(() => setLanguage('fi'));
+
+/** One player's phone, talking to the real server code. */
+function phone(name: string, changes: Partial<Pet> = {}, given?: Save) {
+  const save = given ?? newSave(NOON, 'en');
+  if (!given) save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...changes };
+  const net = { up: true, requests: 0 };
+  const files = new Map<string, string>();
+  const app = new App({ save, now: () => clock, persist: (s) => { files.set('save', JSON.stringify(s)); }, beep: () => {}, hourOf: () => 12 });
+  const store = { getItem: (k: string) => files.get(k) ?? null, setItem: (k: string, v: string) => void files.set(k, v) };
+  const send = (async (url: string, options: RequestInit) => {
+    net.requests++;
+    if (!net.up) throw new TypeError('offline');
+    return handle(new Request(url, options), env, clock);
+  }) as typeof fetch;
+  const family = app.family = new FamilyClient(app, 'https://x.test', store, 'view', send);
+  const wait = (ms: number) => { for (let t = 0; t < ms; t += 16) { app.tick(16); app.draw(new Screen()); } };
+  const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
+  return { app, family, net, wait, press, store };
+}
+type Phone = ReturnType<typeof phone>;
+const settle = () => new Promise((done) => setTimeout(done, 20));
+
+async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone, Phone]> {
+  expect(await a.family.join('Äiti', null)).toBeNull();
+  expect(await b.family.join('Ville', a.family.code.toLowerCase())).toBeNull();
+  await a.family.sync();
+  return [a, b];
+}
+const openVisit = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAB' + 'AB' + 'B');
+
+it('joins two phones, and brings along best scores from before', async () => {
+  const a = phone('LUNA');
+  a.app.update({ highScores: { jump: 20, 'left-right': 5 } });
+  const [, b] = await twoPhones(a);
+  expect(b.family.relatives).toMatchObject([{ nick: 'ÄITI', card: { name: 'LUNA', form: 'good' } }]);
+  expect(b.family.ranking('jump', false)).toEqual([{ nick: 'ÄITI', score: 20, mine: false }]);
+  expect(b.family.ranking('jump', true)).toEqual([]); // not from this week
+});
+
+it('says what went wrong when joining fails', async () => {
+  const [a] = await twoPhones();
+  const c = phone('X');
+  expect(await c.family.join('🐣', a.family.code)).toBe('bad-nick');
+  expect(await c.family.join('Ville', a.family.code)).toBe('nick-taken');
+  expect(await c.family.join('Mummo', 'ABCD-EFGH')).toBe('bad-code');
+  c.net.up = false;
+  expect(await c.family.join('Mummo', a.family.code)).toBe('offline');
+  expect(c.app.save.family).toBeNull();
+});
+
+it('delivers scores played offline to the week they were played in', async () => {
+  const [a, b] = await twoPhones();
+  a.net.up = false;
+  a.app.recordScore('jump', 12);
+  a.app.recordScore('jump', 7);
+  a.app.recordScore('left-right', 5); // has no list
+  await settle();
+  expect(a.app.save.family!.scores).toMatchObject([{ board: 'jump', score: 12 }]);
+  expect(a.family.ranking('jump', true)).toMatchObject([{ score: 12, mine: true }]); // visible at once
+  clock += 7 * DAY;
+  a.net.up = true;
+  await a.family.sync();
+  expect(a.app.save.family!.scores).toEqual([]);
+  await b.family.sync();
+  expect(b.family.ranking('jump', false)).toMatchObject([{ nick: 'ÄITI', score: 12 }]);
+  expect(b.family.ranking('jump', true)).toEqual([]);
+});
+
+it('keeps a score added while another request is on its way', async () => {
+  const [a] = await twoPhones();
+  a.app.recordScore('jump', 5);
+  a.app.recordScore('catch', 9);
+  await settle();
+  expect(a.app.save.family!.scores).toEqual([]);
+  expect(a.family.view!.scores).toHaveLength(2);
+});
+
+it('knows when a score tops the family', async () => {
+  const [a, b] = await twoPhones();
+  expect(a.family.isFirst('jump', 50)).toBe(false); // nobody to beat
+  b.app.recordScore('jump', 10);
+  await settle();
+  await a.family.sync();
+  expect([9, 10, 11].map((score) => a.family.isFirst('jump', score))).toEqual([false, false, true]);
+});
+
+it('visits a relative, plays and leaves a gift, once a day', async () => {
+  const [a, b] = await twoPhones();
+  openVisit(a);
+  expect(a.app.describe()).toContain('PULLA is visiting, from VILLE');
+  a.wait(1500);
+  a.press('A');
+  expect(a.app.pet.happy).toBe(60);
+  a.wait(3000);
+  a.press('A');
+  expect(a.app.describe()).toBe('AGAIN TOMORROW');
+  a.press('A'); // dismisses the message
+  a.press('BAB'); // a cake
+  expect(a.app.describe()).toBe('GIFT SENT!');
+  await settle();
+
+  await b.family.sync();
+  b.wait(32);
+  expect(b.app.describe()).toBe('ÄITI: CAME TO PLAY');
+  expect(b.app.pet.happy).toBe(60);
+  b.wait(1500);
+  b.press('A');
+  b.wait(32);
+  expect(b.app.describe()).toBe('ÄITI: BROUGHT A CAKE');
+  expect(b.app.pet).toMatchObject({ happy: 70, snacks: 0, health: 100 }); // never harmful
+  b.wait(1500);
+  b.press('A');
+  await settle();
+  b.wait(100);
+  expect(b.app.describe()).toContain('Your adult');
+
+  clock += DAY;
+  expect(a.family.canVisit(a.family.relatives[0]!, 'play')).toBe(true);
+});
+
+it('never delivers a gift twice, even if the app closes before telling the server', async () => {
+  const [a, b] = await twoPhones();
+  a.family.visit(a.family.relatives[0]!, 'flower');
+  await settle();
+  await b.family.sync();
+  b.net.up = false;
+  b.wait(32);
+  expect(b.app.describe()).toContain('BROUGHT A FLOWER');
+  const again = phone('', {}, parseSave(b.store.getItem('save'))!);
+  await again.family.sync();
+  again.wait(100);
+  expect(again.app.describe()).not.toContain('FLOWER');
+  expect(again.app.save.family!.taken).toEqual([]);
+});
+
+it('holds visitors until an egg has hatched and games are over', async () => {
+  const [a, b] = await twoPhones(phone('LUNA'), phone('', { stage: 'egg', form: null, ageMinutes: 0 }));
+  a.family.visit(a.family.relatives[0]!, 'ball');
+  await settle();
+  await b.family.sync();
+  b.wait(200);
+  expect(b.app.describe()).toContain('egg');
+  expect(b.app.save.family!.taken).toEqual([]);
+  // An egg can't be visited either.
+  openVisit(a);
+  expect(a.app.describe()).toBe('STILL AN EGG');
+});
+
+it('leaves the family, but keeps the pet and records', async () => {
+  const [a, b] = await twoPhones();
+  a.app.recordScore('jump', 5);
+  await settle();
+  expect(await a.family.leave()).toBeNull();
+  expect(a.app.save).toMatchObject({ family: null, highScores: { jump: 5 }, pet: { name: 'LUNA' } });
+  await b.family.sync();
+  expect(b.family.members.map((m) => m.nick)).toEqual(['VILLE']);
+});
+
+it('carries the membership in a backup code, and survives a damaged one', async () => {
+  const [a] = await twoPhones();
+  expect(fromCode(toCode(a.app.save))!.family).toEqual(a.app.save.family);
+  for (const family of [7, 'x', {}, { id: 'a', token: 5 }, []]) {
+    expect(parseSave(JSON.stringify({ ...a.app.save, family }))).toMatchObject({ family: null, pet: { name: 'LUNA' } });
+  }
+  const odd = { ...a.app.save.family, scores: [{ board: 'chess' }], visits: 'no', taken: [3], visited: null };
+  expect(parseSave(JSON.stringify({ ...a.app.save, family: odd }))!.family).toMatchObject({ nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {} });
+});
+
+it('shows the ranking, with ties sharing a place', async () => {
+  const [a, b] = await twoPhones();
+  b.app.recordScore('left-right-streak', 4);
+  await settle();
+  a.app.recordScore('left-right-streak', 4);
+  await settle();
+  a.press('AAAAAAAAB' + 'AAAAB' + 'B');
+  expect(a.app.describe()).toMatch(/^LEFT\/RIGHT STREAK, THIS WEEK: 1\. \S+ 4, 1\. \S+ 4$/);
+  a.press('B');
+  expect(a.app.describe()).toContain('ALL TIME');
+  a.press('AA');
+  expect(a.app.describe()).toContain('STOP IT, ALL TIME: NO SCORES YET');
+  a.wait(16);
+});
+
+it.each(['left-right', 'rps'] as const)('plays %s until the first loss from the help page', (id) => {
+  const a = phone('LUNA');
+  const at = GAMES.findIndex((g) => g.id === id);
+  a.press('AAB' + 'A'.repeat(at) + 'B' + 'A');
+  expect(a.app.describe()).toContain('STREAK');
+  for (let i = 0; i < 400 && a.app.scene.busy; i++) { a.press('A'); a.wait(500); }
+  expect(a.app.describe()).toMatch(/You (win|lose)/);
+  expect(a.app.save.highScores[id]).toBeUndefined();
+});

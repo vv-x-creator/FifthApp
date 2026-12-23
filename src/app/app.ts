@@ -1,4 +1,7 @@
 import { setLanguage, t } from '../i18n';
+import type { FamilyClient } from '../family/client';
+import { BOARDS, type BoardId } from '../family/protocol';
+import { MailScene } from '../family/scenes';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
 import { act, advance, isAlive, needsAttention, type Action, type HourOf, type Pet } from '../sim/pet';
@@ -15,6 +18,8 @@ export interface AppDeps {
   hourOf?: HourOf;
   /** Whether big moments may leave the pixel screen and use the whole page. */
   bigMoments?: () => boolean;
+  /** Opens the window for joining or inviting family. */
+  openFamily?: () => void;
   /** Opens the backup window, which needs real text fields. */
   openBackup?: () => void;
   /** Opens the window for naming the pet. */
@@ -27,6 +32,8 @@ export interface AppDeps {
 export class App {
   private current!: Save;
   scene: Scene;
+  /** Set where there is a family server to talk to. */
+  family: FamilyClient | null = null;
   private notice: { text: string; ms: number } | null = null;
   private wasCalling = false;
   /** The pet as it was before growing up during a game, until that has been shown. */
@@ -77,6 +84,7 @@ export class App {
     this.catchUp();
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
     this.scene.tick(ms);
+    this.greetVisitor();
     if (this.grewFrom && this.scene instanceof HomeScene) this.showGrowth(this.grewFrom, () => this.home());
   }
 
@@ -123,6 +131,10 @@ export class App {
     this.deps.openName?.();
   }
 
+  openFamily(): void {
+    this.deps.openFamily?.();
+  }
+
   openBackup(): void {
     this.deps.openBackup?.();
   }
@@ -154,7 +166,13 @@ export class App {
     return true;
   }
 
+  /** Whether this score puts the player ahead of the whole family. */
+  isFamilyBest(id: string, score: number): boolean {
+    return this.family?.isFirst(id as BoardId, score) ?? false;
+  }
+
   recordScore(gameId: string, score: number): boolean {
+    if (BOARDS.includes(gameId as BoardId)) this.family?.scored(gameId as BoardId, score);
     const best = this.save.highScores[gameId] ?? 0;
     if (score <= best) return false;
     this.update({ highScores: { ...this.save.highScores, [gameId]: score } });
@@ -164,6 +182,13 @@ export class App {
   newEgg(): void {
     this.update(nextGeneration(this.save, this.now()));
     this.home();
+  }
+
+  /** Relatives who came by are shown one at a time, when nothing else is going on. */
+  private greetVisitor(): void {
+    if (!(this.scene instanceof HomeScene) || this.scene.choosing || this.grewFrom || this.notice || !isAlive(this.pet)) return;
+    const next = this.family?.nextMail();
+    if (next) this.go(new MailScene(this, this.family!, next.mail, next.from));
   }
 
   private showGrowth(before: Pet, done: () => void): void {

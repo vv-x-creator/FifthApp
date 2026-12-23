@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string) => page.locator(`[data-button="${name}"]`);
 const status = (page: Page) => page.getByRole('status');
@@ -247,4 +247,55 @@ test('keeps big moments on the pixel screen for people who want less motion', as
   await expect(status(page)).toHaveText('It hatched!');
   await expect(page.locator('#stage')).toBeHidden();
   await expect(page.locator('.shell')).not.toHaveAttribute('style', /transform/);
+});
+
+/** A phone with a grown pet, already on the home screen. */
+async function grownPet(browser: Browser, name: string) {
+  const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, timezoneId: 'UTC' });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => { throw error; });
+  await installed(page);
+  await page.addInitScript((petName) => {
+    if (localStorage.getItem('pet-save')) return;
+    const pet = {
+      name: petName, stage: 'adult', teenForm: 'tidy', form: 'good', lastTick: Date.now(), eggMinutes: 5, ageMinutes: 7000, pace: 1, hunger: 80, happy: 50,
+      energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
+      snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
+    };
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [] }));
+  }, name);
+  await page.goto('/');
+  return page;
+}
+
+test('two relatives form a family, compare scores and send a gift', async ({ browser }) => {
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  const openFamily = async (page: Page) => { for (const key of 'AAAAAAAABAAAAB') await button(page, key).tap(); };
+
+  await openFamily(äiti);
+  await äiti.locator('#family-nick').fill('Äiti');
+  await äiti.getByRole('button', { name: 'Perusta uusi perhe' }).tap();
+  await expect(äiti.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+  const code = await äiti.locator('#family-invite').textContent();
+  await äiti.getByRole('button', { name: 'Sulje' }).tap();
+
+  await openFamily(ville);
+  await ville.locator('#family-nick').fill('Ville');
+  await ville.locator('#family-code').fill('AAAA-AAAA');
+  await ville.getByRole('button', { name: 'Liity perheeseen' }).tap();
+  await expect(ville.locator('#family-message')).toContainText('Koodilla ei löydy perhettä');
+  await ville.locator('#family-code').fill(code!);
+  await ville.getByRole('button', { name: 'Liity perheeseen' }).tap();
+  await expect(ville.locator('#family-members')).toHaveText('VILLE, ÄITI');
+  await ville.getByRole('button', { name: 'Sulje' }).tap();
+
+  await button(ville, 'B').tap(); // the menu is still on the family row
+  for (const key of 'BBAAAA') await button(ville, key).tap(); // all-time scores, fifth game
+  await expect(status(ville)).toContainText('HYPPY, KAIKKI AJAT: 1. VILLE 5, 2. ÄITI 4');
+  for (const key of 'CABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
+  await expect(status(ville)).toContainText('LAHJA LÄHTI!');
+
+  await äiti.reload();
+  await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN');
+  expect((await savedPet(äiti)).happy).toBe(60);
 });

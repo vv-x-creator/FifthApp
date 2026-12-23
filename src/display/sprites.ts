@@ -306,6 +306,11 @@ export const SKULL: Sprite = [
 
 export const ZED: Sprite = ['#####', '...#.', '..#..', '.#...', '#####'];
 export const HEART: Sprite = ['.#.#.', '#####', '#####', '.###.', '..#..'];
+export const GIFT_SPRITES = {
+  flower: ['..#.#.#..', '.#o###o#.', '..#####..', '.#o###o#.', '..#.#.#..', '....#....', '.##.#.##.', '..#####..', '....#....'],
+  cake: ['....#....', '....#....', '..#####..', '.#ooooo#.', '#########', '#o#o#o#o#', '#ooooooo#', '#ooooooo#', '#########'],
+  ball: ['..#####..', '.#o#ooo#.', '#oo#oooo#', '#ooo#ooo#', '#oooo####', '####oooo#', '#ooo#ooo#', '.#ooo#o#.', '..#####..'],
+} satisfies Record<string, Sprite>;
 export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];
 export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'];
 

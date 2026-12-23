@@ -1,4 +1,3 @@
-import { t } from '../i18n';
 import type { Pet } from '../sim/pet';
 import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, noise, RECORD, STAND, type Moment } from './moments';
 import { drawPet, petPixels, spritePixels, textPixels, type Pixel } from './pet-view';
@@ -279,7 +278,7 @@ export class Stage {
   // --- New high score ------------------------------------------------------
 
   private record(layout: Layout, moment: Extract<Moment, { kind: 'record' }>): void {
-    const { time, previous, score, title, pet } = moment;
+    const { time, previous, score, title, words, pet } = moment;
     const { width, height } = layout;
     this.moveShell('record', time, time, RECORD.landed);
     const lit = Math.min(clamp(time / 300), clamp((RECORD.landed - time) / 500));
@@ -302,15 +301,14 @@ export class Stage {
         const above = fall < 1 ? (1 - fall ** 2) * (head.y + 60) : after < 1 ? Math.sin(after * Math.PI) * head.size * 3 : 0;
         this.paint(spritePixels(CROWN), head.x, head.y - above, head.size, GOLD, INK);
       }
-      this.banner(layout, time, countedScore(time, previous, score), title);
+      this.banner(layout, time, countedScore(time, previous, score), title, words);
     } else this.dust(layout, time - RECORD.landed);
     this.dim(layout, clamp(1 - time / 450) * 0.7, CREAM);
   }
 
   /** The game, the huge score and the words above the pet. They shrink away at the end. */
-  private banner(layout: Layout, time: number, score: number, title: string): void {
+  private banner(layout: Layout, time: number, score: number, title: string, words: string): void {
     const { width, height } = layout;
-    const words = t().result.best;
     const show = spring(clamp((time - 150) / 550)) * (1 - clamp((time - RECORD.top) / 350));
     if (show <= 0) return;
     const middle = width / 2;

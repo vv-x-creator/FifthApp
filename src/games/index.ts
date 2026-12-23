@@ -1,3 +1,5 @@
+import type { BoardId } from '../family/protocol';
+import { t, type GameId } from '../i18n';
 import type { Stage } from '../sim/pet';
 import { catchGame } from './catch';
 import { jump } from './jump';
@@ -14,3 +16,10 @@ const ORDER: Stage[] = ['egg', 'baby', 'child', 'teen', 'adult'];
 
 export const isUnlocked = (game: MiniGame, stage: Stage) =>
   ORDER.indexOf(stage) >= ORDER.indexOf(game.unlocksAt);
+
+/** The name of a score list: the game's own, or its endless version's. */
+export function boardTitle(id: GameId | BoardId): string {
+  const { games, play } = t();
+  const endless = GAMES.find((game) => game.streak?.id === id);
+  return endless ? `${games[endless.id].title} ${play.streak}` : games[id as GameId].title;
+}

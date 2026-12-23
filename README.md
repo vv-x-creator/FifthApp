@@ -2,7 +2,7 @@
 
 A pocket pixel pet in the style of the 90s keychain toys. Hatch an egg, look after what comes out, and
 play minigames with it. It installs to a phone's home screen from the browser, and works offline.
-There is no account or server: the pet is saved on the device. It speaks Finnish, or English from the settings.
+There are no accounts, and the pet is saved on the device. Players can join a family to compare scores and visit each other's pets. It speaks Finnish, or English from the settings.
 
 ## Run it
 
@@ -37,7 +37,7 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 - It can die of neglect, but not from a single day away.
 - You name the pet when it hatches, or later from the MORE menu (up to 10 characters).
 - The MORE menu also has an album of forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
-- Minigames: Left/Right, Rock Paper Scissors and Stop It (from baby), Catch (from child), Jump and Memory (from teen).
+- Minigames: Left/Right, Rock Paper Scissors and Stop It (from baby), Catch (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
 
 All balance numbers are in `src/sim/config.ts`.
 
@@ -47,9 +47,28 @@ All balance numbers are in `src/sim/config.ts`.
 - `src/display`: the 96x96 one-bit screen, font and sprites. `stage.ts` draws hatching, growing up, new high scores and dying over the whole page, timed by `moments.ts`.
 - `src/games`: one module per minigame, all using the interface in `types.ts`. Add new ones to `index.ts`, and their texts to `i18n.ts`.
 - `src/app`: menus, saving, sound, and the pages before the game (`start.ts`).
+- `src/family`: the family menu, visits, and talking to the server. `protocol.ts` is what both sides agree on.
+- `server`: the family server, a Cloudflare Worker with a D1 database.
 - `src/i18n.ts`: every text, in Finnish and English.
 
 Saves on players' phones must keep working: give every new saved field a default in `parseSave` (`src/app/save.ts`).
+
+## Family server
+
+The game works fully without it, and hides the family menu unless `VITE_FAMILY_URL` is set when building. To try it here:
+
+```sh
+npm run family                                  # server on port 4174, forgets everything when stopped
+VITE_FAMILY_URL=http://localhost:4174 npm run dev
+```
+
+It keeps nicknames, scores, visits, and each pet's name and looks, until the player leaves the family. Nothing a relative does
+can harm a pet or change what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
+
+`.github/workflows/server.yml` publishes it when `server` changes on `main`. It needs two repository secrets,
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit), and does nothing without them.
+Then put the server's address in `.env.production` as `VITE_FAMILY_URL`. Phones update at their own pace, so the server must
+keep understanding older versions of the game, and `schema.sql` may only be added to.
 
 ## Test
 
