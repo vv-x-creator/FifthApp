@@ -137,8 +137,8 @@ export class App {
     const after = advance(before, this.now(), this.deps.hourOf);
     if (after === before) return;
     const { forms } = this.save;
-    const newForm = after.form && !forms.includes(after.form);
-    this.update({ pet: after, forms: newForm ? [...forms, after.form!] : forms });
+    const found = [after.teenForm, after.form].filter((f) => f !== null && !forms.includes(f)) as typeof forms;
+    this.update({ pet: after, forms: found.length ? [...forms, ...found] : forms });
 
     const report = isAlive(before) && isAlive(after) ? awayReport(before, after) : null;
     const greet = () => (report ? this.go(new AwayScene(this, report)) : this.home());

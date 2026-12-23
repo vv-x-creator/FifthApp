@@ -51,7 +51,7 @@ it('shows growth first and the absence after', () => {
 });
 
 it('remembers forms and past pets in the album', () => {
-  const { app, clock, press, wait } = setup({ stage: 'teen', ageMinutes: 4 * 1440 - 1, careMinutes: 1e6, careTotal: 9e7 });
+  const { app, clock, press, wait } = setup({ stage: 'teen', ageMinutes: 4 * 1440 - 1, careMinutes: 1e6, careTotal: 9e7, discipline: 80 });
   clock.now = MIN;
   wait(16);
   expect(app.save.forms).toEqual(['good']);
@@ -59,20 +59,20 @@ it('remembers forms and past pets in the album', () => {
   wait(16);
   expect(app.save.past).toMatchObject([{ generation: 1, stage: 'adult', form: 'good' }]);
   press('B');
-  press('AAAAAAABB');
-  expect(app.describe()).toBe('ALBUM 1/5: HOPPER, RAISED WITH CARE');
-  press('A');
-  expect(app.describe()).toContain('???');
-  press('AAAA');
+  press('AAAAAAAABB');
+  expect(app.describe()).toContain('ALBUM 1/9: ???');
+  press('AAA');
+  expect(app.describe()).toBe('ALBUM 4/9: HOPPER, CARE AND MANNERS');
+  press('AAAAAA');
   expect(app.describe()).toContain('PAST PET NO.1: HOPPER');
   wait(16);
   press('A');
-  expect(app.describe()).toContain('ALBUM 1/5');
+  expect(app.describe()).toContain('ALBUM 1/9');
 });
 
 it('changes sound and shell from the menu', () => {
   const { app, press, stored } = setup();
-  press('AAAAAAABAB');
+  press('AAAAAAAABAB');
   expect(app.describe()).toBe('MORE menu: SOUND OFF');
   press('AB');
   expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
@@ -87,8 +87,32 @@ it('round-trips a backup code and rejects broken ones', () => {
 
 it('still loads saves from the first version', () => {
   const { shell: _s, forms: _f, past: _p, pet, ...rest } = newSave(5);
-  const { snacks: _n, wins: _w, ...oldPet } = pet;
+  const { snacks: _n, wins: _w, discipline: _d, tantrum: _t, teenForm: _tf, ...oldPet } = pet;
   expect(parseSave(JSON.stringify({ ...rest, pet: { ...oldPet, hunger: 33 } }))?.pet).toMatchObject({ hunger: 33, wins: 0 });
+});
+
+it('gives pets from before manners a fair start', () => {
+  const { discipline: _d, tantrum: _t, teenForm: _tf, ...old } = newSave(5).pet;
+  const load = (stage: string) => parseSave(JSON.stringify({ ...newSave(5), pet: { ...old, stage } }))!.pet;
+  expect(load('baby')).toMatchObject({ discipline: 0, tantrum: 0, teenForm: null });
+  expect(load('teen').discipline).toBe(50);
+});
+
+it('scolds from the menu, fairly or not', () => {
+  const { app, press } = setup({ tantrum: 60 });
+  expect(app.describe()).toContain('throwing a tantrum');
+  press('AAAAAAB');
+  expect(app.describe()).toBe('LESSON LEARNED');
+  press('A');
+  press('B');
+  expect(app.describe()).toBe('WHAT DID I DO?');
+  expect(app.pet.discipline).toBe(20);
+});
+
+it('says so when a snack spoils the pet', () => {
+  const { app, press } = setup({ tantrum: 60 });
+  press('ABAB');
+  expect(app.describe()).toBe('SPOILED IT!');
 });
 
 it('explains a refusal', () => {

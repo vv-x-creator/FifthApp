@@ -20,6 +20,7 @@ function raise(hours: number, seed: number, until = 12 * D): Pet[] {
   let p = newEgg(START, seed);
   while (p.stage !== 'dead' && p.lastTick < START + until) {
     p = adv(p, hours * H);
+    if (p.tantrum > 0) p = act(p, 'scold').pet;
     for (const a of ['clean', 'medicine', 'meal', 'meal'] as const) p = act(p, a).pet;
     for (let i = 0; i < 3 && p.happy < 80; i++) {
       const r = act(p, 'play');
@@ -68,14 +69,51 @@ describe('life cycle', () => {
   });
 
   it('every adult form is reachable', () => {
-    const teen: Pet = { ...hatch(), stage: 'teen', ageMinutes: C.ADULT_AT - 1, careMinutes: 1e6 };
+    const teen: Pet = { ...hatch(), stage: 'teen', ageMinutes: C.ADULT_AT - 1, careMinutes: 1e6, discipline: 100 };
     const formAt = (care: number) => adv({ ...teen, careTotal: care * 1e6 }, C.MINUTE).form;
     expect([90, 50, 20].map(formAt)).toEqual(['good', 'ok', 'bad']);
     const special = (care: number, extra: Partial<Pet>) =>
       adv({ ...teen, careTotal: care * 1e6, ...extra }, C.MINUTE).form;
     expect(special(90, { wins: C.SPORTY_WINS })).toBe('sporty');
+    expect(special(90, { discipline: 0 })).toBe('rebel');
     expect(special(50, { snacks: C.ROUND_SNACKS })).toBe('round');
     expect(special(20, { wins: 99, snacks: 99 })).toBe('bad');
+  });
+});
+
+describe('discipline', () => {
+  const child: Pet = { ...hatch(), stage: 'child', ageMinutes: C.CHILD_AT, hunger: 90, happy: 90 };
+  const fussy: Pet = { ...child, tantrum: 60, discipline: 30 };
+
+  it('every teen form is reachable', () => {
+    const formAt = (care: number, discipline: number) =>
+      adv({ ...child, ageMinutes: C.TEEN_AT - 1, careMinutes: 1e6, careTotal: care * 1e6, discipline }, C.MINUTE).teenForm;
+    expect([formAt(80, 60), formAt(80, 0), formAt(20, 100)]).toEqual(['tidy', 'wild', 'gloomy']);
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('checking in every 3 hours is enough to teach manners (seed %i)', (seed) => {
+    const teen = raise(3, seed, 3 * D).at(-1)!;
+    expect(teen).toMatchObject({ stage: 'teen', teenForm: 'tidy' });
+  });
+
+  it('scolding teaches only during a tantrum', () => {
+    expect(ok(fussy, 'scold')).toMatchObject({ tantrum: 0, discipline: 50 });
+    const unfair = ok(child, 'scold');
+    expect(unfair.discipline).toBe(0);
+    expect(unfair.happy).toBe(75);
+    expect(act({ ...child, stage: 'baby' }, 'scold').refused).toBe('TOO YOUNG');
+  });
+
+  it('a snack ends a tantrum but spoils the pet', () => {
+    expect(ok(fussy, 'snack')).toMatchObject({ tantrum: 0, discipline: 20 });
+    expect(ok({ ...fussy, tantrum: 0 }, 'snack').discipline).toBe(30);
+    expect(act(fussy, 'play').refused).toBe('TOO GRUMPY');
+  });
+
+  it('a real problem, sleep or time ends a tantrum', () => {
+    expect(adv({ ...fussy, sick: true }, C.MINUTE).tantrum).toBe(0);
+    expect(ok({ ...fussy, energy: 50 }, 'sleep').tantrum).toBe(0);
+    expect(adv(fussy, 5 * C.MINUTE).tantrum).toBe(55);
   });
 });
 

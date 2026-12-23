@@ -1,12 +1,16 @@
-import { ageInDays, FORMS, newEgg, stageAtAge, type AdultForm, type Pet } from '../sim/pet';
+import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
 export type Shell = (typeof SHELLS)[number];
+
+/** Everything there is to discover, in album order. */
+export const ALBUM: readonly (TeenForm | AdultForm)[] = [...TEEN_FORMS, ...FORMS];
 
 /** What the album remembers about a pet that has died. */
 export interface PastPet {
   generation: number;
   stage: ReturnType<typeof stageAtAge>;
+  teenForm: TeenForm | null;
   form: AdultForm | null;
   days: number;
   cause: 'age' | 'neglect';
@@ -21,8 +25,8 @@ export interface Save {
   highScores: Record<string, number>;
   muted: boolean;
   shell: Shell;
-  /** Adult forms ever raised. */
-  forms: AdultForm[];
+  /** Teen and adult forms ever raised. */
+  forms: (TeenForm | AdultForm)[];
   /** Newest first. */
   past: PastPet[];
 }
@@ -47,6 +51,7 @@ export function remember(save: Save): Save {
   const entry: PastPet = {
     generation: save.generation,
     stage: stageAtAge(pet),
+    teenForm: pet.teenForm,
     form: pet.form,
     days: ageInDays(pet),
     cause: pet.causeOfDeath ?? 'age',
@@ -56,6 +61,7 @@ export function remember(save: Save): Save {
 
 const STAGES = ['egg', 'baby', 'child', 'teen', 'adult', 'dead'];
 
+const isTeenForm = (value: unknown): value is TeenForm => TEEN_FORMS.includes(value as TeenForm);
 const isForm = (value: unknown): value is AdultForm => FORMS.includes(value as AdultForm);
 
 function isPast(value: unknown): value is PastPet {
@@ -77,7 +83,8 @@ function isPet(value: unknown): value is Pet {
   }
   return STAGES.includes(pet.stage as string)
     && ['awake', 'nap', 'night'].includes(pet.sleep as string)
-    && (pet.form === null || isForm(pet.form));
+    && (pet.form === null || isForm(pet.form))
+    && (pet.teenForm === null || isTeenForm(pet.teenForm));
 }
 
 export function parseSave(text: string | null): Save | null {
@@ -86,7 +93,15 @@ export function parseSave(text: string | null): Save | null {
     const data = JSON.parse(text) as Partial<Save> | null;
     if (!data || data.version !== 1 || typeof data.pet !== 'object') return null;
     // Saves from before these fields existed are still good.
-    const pet: unknown = { snacks: 0, wins: 0, ...(data.pet as Partial<Pet>) };
+    const pet: unknown = {
+      snacks: 0,
+      wins: 0,
+      tantrum: 0,
+      teenForm: null,
+      // Older pets had no way to learn manners, so don't hold it against them.
+      discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
+      ...(data.pet as Partial<Pet>),
+    };
     if (!isPet(pet)) return null;
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     return {
@@ -96,8 +111,9 @@ export function parseSave(text: string | null): Save | null {
       highScores: Object.fromEntries(scores),
       muted: data.muted === true,
       shell: SHELLS.includes(data.shell!) ? data.shell! : 'red',
-      forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter(isForm))] : [],
-      past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST) : [],
+      forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter((f) => ALBUM.includes(f)))] : [],
+      past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
+        .map((p) => ({ ...p, teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
     };
   } catch {
     return null;

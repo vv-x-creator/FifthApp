@@ -2,16 +2,19 @@ import type { Pet } from '../sim/pet';
 import { BODIES, EGG, GRAVE, type Body } from './sprites';
 import type { Screen } from './screen';
 
-export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating';
+export type Mood = 'neutral' | 'happy' | 'sad' | 'sick' | 'asleep' | 'eating' | 'angry';
 
 export function bodyOf(pet: Pet): Body | null {
   if (pet.stage === 'egg' || pet.stage === 'dead') return null;
-  return BODIES[pet.stage === 'adult' ? (pet.form ?? 'ok') : pet.stage];
+  if (pet.stage === 'adult') return BODIES[pet.form ?? 'ok'];
+  if (pet.stage === 'teen' && pet.teenForm && pet.teenForm !== 'tidy') return BODIES[pet.teenForm];
+  return BODIES[pet.stage];
 }
 
 export function moodOf(pet: Pet): Mood {
   if (pet.sleep !== 'awake') return 'asleep';
   if (pet.sick) return 'sick';
+  if (pet.tantrum > 0) return 'angry';
   if (pet.hunger < 25 || pet.happy < 25 || pet.energy < 15) return 'sad';
   return pet.happy > 75 ? 'happy' : 'neutral';
 }
@@ -50,12 +53,16 @@ function drawFace(x: number, y: number, gap: number, mood: Mood, dot: Dot): void
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] as const) dot(eye + dx, y + dy);
     } else dot(eye, y, 1, 2);
   }
+  if (mood === 'angry') {
+    dot(x - 1, y - 1);
+    dot(x + gap + 1, y - 1);
+  }
   const mid = x + Math.floor(gap / 2);
   const mouth = y + 3;
   if (mood === 'eating') dot(mid, mouth, 2, 2);
   else if (mood === 'happy') {
     dot(mid - 1, mouth); dot(mid, mouth + 1, 2); dot(mid + 2, mouth);
-  } else if (mood === 'sad') {
+  } else if (mood === 'sad' || mood === 'angry') {
     dot(mid - 1, mouth + 1); dot(mid, mouth, 2); dot(mid + 2, mouth + 1);
   } else if (mood !== 'sick') dot(mid, mouth, 2);
 }
