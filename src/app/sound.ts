@@ -17,30 +17,61 @@ const SOUNDS = {
 export type SoundName = keyof typeof SOUNDS;
 export type Beep = (name: SoundName) => void;
 
+/** Audio that hasn't advanced for this long between taps is dead, whatever it claims. */
+const STUCK_MS = 400;
 const VOLUME = 0.25; // square waves are loud for their level, but phone speakers are small
 
 export class Beeper {
   private audio: AudioContext | null = null;
   /** The latest sound asked for before audio was running. */
   private waiting: SoundName | null = null;
+  /** The sound of the current tap, replayed if audio turns out to be dead. */
+  private latest: SoundName | null = null;
+  /** The audio clock at an earlier tap, to notice when it has stopped. */
+  private lastSeen = { at: 0, clock: 0 };
 
   /**
    * Browsers only allow audio after a completed tap or a key press, so call this from those.
-   * Safe to call often: it also revives audio after a phone call or a spell in the background.
+   * Safe to call often: it also revives audio after a phone call or other interruption.
    */
   unlock(): void {
     try {
+      if (this.isStuck()) {
+        const current = this.latest;
+        this.release();
+        this.waiting = current;
+      }
       if (!this.audio) {
         // Without this, iPhones in silent mode mute the game. It has its own sound setting instead.
         const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
         if (audioSession) audioSession.type = 'playback';
         this.audio = new AudioContext();
+        this.lastSeen = { at: performance.now(), clock: this.audio.currentTime };
       }
       if (this.audio.state === 'running') this.playWaiting();
       else void this.audio.resume().then(this.playWaiting, () => {});
     } catch {
       // No audio available: the game is fully playable without it.
     }
+  }
+
+  /**
+   * Call when the app goes to the background. iPhones can kill its audio there while still
+   * reporting it as running, so it's safer to start afresh on the next tap.
+   */
+  release(): void {
+    const { audio } = this;
+    this.audio = null;
+    this.waiting = null;
+    void audio?.close().catch(() => {});
+  }
+
+  private isStuck(): boolean {
+    const now = performance.now();
+    if (!this.audio || now - this.lastSeen.at < STUCK_MS) return false;
+    const stuck = this.audio.currentTime === this.lastSeen.clock;
+    this.lastSeen = { at: now, clock: this.audio.currentTime };
+    return stuck;
   }
 
   private playWaiting = (): void => {
@@ -51,6 +82,7 @@ export class Beeper {
 
   play: Beep = (name) => {
     const { audio } = this;
+    this.latest = name;
     if (audio?.state !== 'running') {
       this.waiting = name;
       return;

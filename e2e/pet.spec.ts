@@ -120,6 +120,16 @@ test('makes sound from the very first tap, even in silent mode', async ({ page }
   await button(page, 'A').tap();
   await expect.poll(() => page.evaluate(() => (window as unknown as { log: object }).log))
     .toEqual({ tones: 1, session: { type: 'playback' } });
+
+  // Leave the app and come back.
+  await page.evaluate(() => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await button(page, 'A').tap();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { log: { tones: number } }).log.tones)).toBe(2);
 });
 
 test('works offline after one visit', async ({ page, context }) => {
