@@ -1,0 +1,97 @@
+import { noise } from '../display/moments';
+import { drawPet, moodOf } from '../display/pet-view';
+import { WIDTH, type Screen, type Sprite } from '../display/screen';
+import { BUBBLE, BUTTERFLY, MEAL, NOTE, SNACK_BALL, SNOWFLAKE, TREE } from '../display/sprites';
+import type { Pet } from '../sim/pet';
+
+/** Something the pet does by itself between walks. The needy ones hint at what it wants. */
+export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look';
+
+const WALK_MS = 9000;
+export const ANTIC_MS = 3500;
+
+/** Where the home screen is in its rhythm of walks and antics. */
+export function rhythm(time: number): { walked: number; round: number; since: number | null } {
+  const round = Math.floor(time / (WALK_MS + ANTIC_MS));
+  const phase = time % (WALK_MS + ANTIC_MS);
+  return { walked: round * WALK_MS + Math.min(phase, WALK_MS), round, since: phase < WALK_MS ? null : phase - WALK_MS };
+}
+
+/** Needs come first, one after another. A content pet just enjoys itself. */
+export function pickAntic(pet: Pet, round: number): Antic {
+  const needs: Antic[] = [];
+  if (pet.hunger < 25) needs.push('hungry');
+  if (pet.happy < 25) needs.push('bored');
+  if (pet.energy < 25) needs.push('yawn');
+  if (pet.hygiene < 25) needs.push('flies');
+  const wishes: Antic[] = needs.length ? needs : pet.happy > 60 ? ['dance', 'chase', 'spin'] : ['look', 'chase'];
+  return wishes[round % wishes.length]!;
+}
+
+function think(s: Screen, x: number, thought: Sprite, since: number): void {
+  if (since < 300) return;
+  s.set(x + 12, 47);
+  if (since < 600) return;
+  s.rect(x + 13, 43, 2, 2);
+  if (since < 900) return;
+  s.sprite(BUBBLE, x + 13, 28);
+  s.sprite(thought, x + 17, 31);
+}
+
+export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: number, since: number, winter: boolean): void {
+  const beat = Math.floor(since / 250);
+  switch (antic) {
+    case 'dance': {
+      const side = beat % 4 < 2 ? 1 : -1;
+      drawPet(s, pet, x + side * 3, floor - (beat % 2) * 3, { mood: 'happy', look: side, scale: 2 });
+      for (let i = 0; i < 2; i++) s.sprite(NOTE, x + (i ? 15 : -20) + Math.sin(since / 200 + i) * 2, 46 - ((since / 60 + i * 11) % 22));
+      return;
+    }
+    case 'chase': {
+      // Something flutters by, and the pet jumps for it.
+      const across = since / ANTIC_MS;
+      const fx = WIDTH + 4 - across * (WIDTH + 12);
+      const fy = 34 + Math.sin(since / 260) * 7;
+      const near = Math.abs(fx - x) < 16;
+      drawPet(s, pet, x, floor - (near ? Math.abs(Math.sin(since / 130)) * 6 : 0), { mood: near ? 'eating' : 'happy', look: Math.sign(Math.round((fx - x) / 10)), scale: 2 });
+      s.sprite(winter ? SNOWFLAKE : BUTTERFLY[beat % 2]!, fx, fy);
+      return;
+    }
+    case 'spin':
+      drawPet(s, pet, x, floor - Math.abs(Math.sin(since / 160)) * 4, { mood: 'happy', look: [-1, 0, 1, 0][Math.floor(since / 110) % 4]!, scale: 2 });
+      return;
+    case 'yawn':
+      drawPet(s, pet, x, floor, { mood: since > 700 && since < 2300 ? 'eating' : 'asleep', scale: 2 });
+      return;
+    case 'flies':
+      drawPet(s, pet, x, floor, { mood: 'sad', look: beat % 4 < 2 ? -1 : 1, scale: 2 });
+      for (let i = 0; i < 3; i++) {
+        const angle = since / (170 + i * 40) + i * 2;
+        s.rect(x + Math.cos(angle) * (17 + i * 2), 52 + Math.sin(angle * 1.7) * 9, 2, 1);
+      }
+      return;
+    case 'hungry':
+    case 'bored':
+      drawPet(s, pet, x, floor, { mood: 'sad', look: 1, scale: 2 });
+      return think(s, x, antic === 'hungry' ? MEAL : SNACK_BALL, since);
+    case 'look':
+      drawPet(s, pet, x, floor, { mood: moodOf(pet), look: [0, -1, -1, 0, 1, 1][Math.floor(since / 500) % 6]!, scale: 2 });
+  }
+}
+
+/** Snow, and a tree while nothing else needs its corner. */
+export function drawWinter(s: Screen, time: number, floor: number, tree: boolean): void {
+  for (let i = 0; i < 18; i++) {
+    const y = 17 + ((time / (45 + (i % 4) * 14) + noise(i) * 62) % (floor - 18));
+    s.set(noise(i + 40) * WIDTH + Math.sin(time / 700 + i) * 3, y);
+  }
+  for (let x = 0; x < WIDTH; x++) if (noise(x >> 2) > 0.4) s.set(x, floor - 1);
+  if (!tree) return;
+  const left = WIDTH - TREE[0]!.length - 2;
+  const top = floor - TREE.length;
+  s.sprite(TREE, left, top);
+  // The lights take turns.
+  [[7, 6], [5, 10], [10, 11], [7, 15], [3, 18], [11, 19]].forEach(([x, y], i) => {
+    if ((Math.floor(time / 600) + i) % 2) s.rect(left + x!, top + y!, 2, 2);
+  });
+}

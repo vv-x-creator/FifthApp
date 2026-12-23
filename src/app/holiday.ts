@@ -1,3 +1,4 @@
+import { LEAVE, RETURN, STAND, type Moment } from '../display/moments';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { PALM, SUITCASE, SUN } from '../display/sprites';
@@ -5,10 +6,11 @@ import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { isAlive } from '../sim/pet';
 import type { App } from './app';
+import { Interlude } from './interlude';
 import { openMore, type Scene } from './scenes';
 
 const FLOOR = 79;
-const LEAVE_MS = 2200;
+const WALK_MS = 2200;
 const SURE_MS = 4000;
 
 /** Explains what a holiday does before the pet leaves. */
@@ -55,7 +57,12 @@ export class HolidayScene implements Scene {
   constructor(private readonly app: App, private readonly leaving = false) {}
 
   private get onTheWay(): boolean {
-    return this.leaving && this.time < LEAVE_MS;
+    return this.leaving && this.time < (this.app.bigMoments ? LEAVE.end : WALK_MS);
+  }
+
+  get moment(): Moment | undefined {
+    if (!this.onTheWay || !this.app.bigMoments) return undefined;
+    return { kind: 'leave', time: this.time, pet: this.app.pet, words: t().holiday.leaving };
   }
 
   /** Arrived, and not about to leave. */
@@ -69,7 +76,7 @@ export class HolidayScene implements Scene {
     if (button === 'B' && this.sure > 0) {
       app.endHoliday();
       app.beep('good');
-      return app.say(t().holiday.home);
+      return app.go(new HomecomingScene(app));
     }
     app.beep('click');
     if (button === 'B') this.sure = SURE_MS;
@@ -88,7 +95,8 @@ export class HolidayScene implements Scene {
     const { title, keys } = t().holiday;
     s.rect(0, FLOOR, WIDTH, 1);
     if (this.onTheWay) {
-      const x = WIDTH / 2 + (time / LEAVE_MS) * (WIDTH / 2 + 34);
+      if (this.app.bigMoments) return;
+      const x = WIDTH / 2 + (time / WALK_MS) * (WIDTH / 2 + 34);
       const step = Math.floor(time / 160) % 2;
       s.centered(t().holiday.leaving, 8);
       drawPet(s, pet, x, FLOOR - step * 2, { mood: 'happy', look: 1, scale: 2 });
@@ -119,5 +127,46 @@ export class HolidayScene implements Scene {
 
   describe(): string {
     return t().say.holiday(this.app.pet.name, t().days(this.days)) + (this.sure > 0 ? ` ${t().say.holidaySure}` : '');
+  }
+}
+
+/** Back from the beach, by plane or on foot. */
+class HomecomingScene extends Interlude {
+  private landed = false;
+
+  constructor(private readonly app: App) {
+    super(app.bigMoments ? RETURN.end : WALK_MS + 800, () => app.home());
+  }
+
+  get moment(): Moment | undefined {
+    return this.app.bigMoments ? { kind: 'return', time: this.time, pet: this.app.pet, words: t().holiday.home } : undefined;
+  }
+
+  override tick(ms: number): void {
+    if (!this.landed && this.app.bigMoments && this.time + ms >= RETURN.landed) {
+      this.landed = true;
+      this.app.beep('land');
+    }
+    super.tick(ms);
+  }
+
+  draw(s: Screen): void {
+    const { pet } = this.app;
+    s.centered(t().holiday.home, 87);
+    if (this.app.bigMoments) {
+      s.rect(0, STAND.floor, WIDTH, 1);
+      if (this.time >= RETURN.landed) drawPet(s, pet, STAND.x, STAND.floor, { mood: 'happy', scale: STAND.scale });
+      return;
+    }
+    s.rect(0, FLOOR, WIDTH, 1);
+    const along = Math.min(1, this.time / WALK_MS);
+    const x = Math.round(-30 + along * 78);
+    const step = along < 1 ? Math.floor(this.time / 160) % 2 : 0;
+    drawPet(s, pet, x, FLOOR - step * 2, { mood: 'happy', look: along < 1 ? 1 : 0, scale: 2 });
+    s.sprite(SUITCASE, x - 32, FLOOR - 9 - step);
+  }
+
+  describe(): string {
+    return t().holiday.home;
   }
 }

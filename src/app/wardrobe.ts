@@ -1,11 +1,14 @@
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { HEART } from '../display/sprites';
+import { PRESENT, type Moment } from '../display/moments';
+import { HEART, OUTFIT_SPRITES } from '../display/sprites';
 import { GAMES } from '../games';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { OUTFITS, toggleOutfit, type Outfit } from '../outfits';
 import type { App } from './app';
+import { Cues } from './interlude';
+import { unwrapCues } from './unwrap';
 import type { Save } from './save';
 import type { Scene } from './scenes';
 
@@ -13,7 +16,7 @@ const GAMES_FOR_BOW = 3;
 const STREAK_FOR_TOPHAT = 5;
 const FORMS_FOR_CROWN = 4;
 
-function isChristmas(now: number): boolean {
+export function isChristmas(now: number): boolean {
   const date = new Date(now);
   return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6);
 }
@@ -33,15 +36,28 @@ export const nextOutfit = (save: Save, now: number): Outfit | null =>
 
 /** Hands over something new to wear. */
 export class NewOutfitScene implements Scene {
-  private time = 0;
+  /** Since it was out of its wrapping, so negative at first where the page may unwrap it. */
+  private time: number;
+  private readonly cues = new Cues(unwrapCues(-PRESENT.end));
 
   constructor(private readonly app: App, private readonly item: Outfit) {
     app.update({ outfits: [...app.save.outfits, item] });
-    app.beep('good');
+    this.time = app.bigMoments ? -PRESENT.end : 0;
+    if (!app.bigMoments) app.beep('good');
+  }
+
+  get moment(): Moment | undefined {
+    if (this.time >= 0) return undefined;
+    const { fresh, names } = t().wardrobe;
+    return { kind: 'present', time: this.time + PRESENT.end, item: OUTFIT_SPRITES[this.item], to: { x: 48, y: 58, scale: 2 }, title: fresh, words: names[this.item] };
   }
 
   press(button: Button): void {
     const { app } = this;
+    if (this.time < 0) {
+      if (this.time > 800 - PRESENT.end) this.time = 0;
+      return;
+    }
     if (this.time < 600 || button === 'A') return;
     if (button === 'B') app.setPet({ ...app.pet, worn: toggleOutfit(app.pet.worn.filter((w) => w !== this.item), this.item) });
     app.beep(button === 'B' ? 'confirm' : 'click');
@@ -51,6 +67,7 @@ export class NewOutfitScene implements Scene {
 
   tick(ms: number): void {
     this.time += ms;
+    if (this.time < 0) this.cues.reach(this.time, this.app.beep);
   }
 
   draw(s: Screen): void {
@@ -58,6 +75,7 @@ export class NewOutfitScene implements Scene {
     s.centered(t().wardrobe.fresh, 5);
     s.centered(t().wardrobe.names[this.item], 15);
     s.rect(0, 79, WIDTH, 1);
+    if (this.time < 0) return drawPet(s, pet, WIDTH / 2, 79, { mood: 'happy', scale: 2 });
     const worn = toggleOutfit(pet.worn.filter((w) => w !== this.item), this.item);
     drawPet(s, { ...pet, worn }, WIDTH / 2, 79 - (Math.floor(this.time / 300) % 2) * 2, { mood: 'happy', scale: 2 });
     const rise = (this.time / 60) % 24;
