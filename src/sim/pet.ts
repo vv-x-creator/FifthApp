@@ -2,12 +2,16 @@ import * as C from './config';
 import { nextRandom } from './rng';
 
 export type Stage = 'egg' | 'baby' | 'child' | 'teen' | 'adult' | 'dead';
-export const FORMS = ['good', 'ok', 'bad', 'sporty', 'round'] as const;
+export const FORMS = ['good', 'ok', 'bad', 'sporty', 'round', 'rebel'] as const;
 export type AdultForm = (typeof FORMS)[number];
+export const TEEN_FORMS = ['tidy', 'wild', 'gloomy'] as const;
+export type TeenForm = (typeof TEEN_FORMS)[number];
 export type Sleep = 'awake' | 'nap' | 'night';
 
 export interface Pet {
   stage: Stage;
+  /** Set on becoming a teen. */
+  teenForm: TeenForm | null;
   /** Set on reaching adulthood. */
   form: AdultForm | null;
   /** Wall-clock time up to which this pet has been simulated. */
@@ -30,6 +34,10 @@ export interface Pet {
   /** Lifetime counts that shape which adult it becomes. */
   snacks: number;
   wins: number;
+  /** Manners, 0-100. */
+  discipline: number;
+  /** Minutes left of a tantrum: calling for attention with nothing wrong. */
+  tantrum: number;
   causeOfDeath: 'age' | 'neglect' | null;
   seed: number;
 }
@@ -42,10 +50,10 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n));
 
 export function newEgg(now: number, seed: number): Pet {
   return {
-    stage: 'egg', form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
+    stage: 'egg', teenForm: null, form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, causeOfDeath: null, seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, seed: seed | 0,
   };
 }
 
@@ -61,6 +69,10 @@ export const ageInDays = (p: Pet) => Math.floor(p.ageMinutes / C.DAY);
 
 export function needsAttention(p: Pet): boolean {
   if (!isAlive(p) || p.sleep === 'night') return false;
+  return p.tantrum > 0 || hasRealNeed(p);
+}
+
+function hasRealNeed(p: Pet): boolean {
   return p.sick || p.hunger < 25 || p.happy < 25 || p.hygiene < 30 || p.energy < 15;
 }
 
@@ -100,6 +112,7 @@ function tickMinute(p: Pet, hour: number): void {
   updateSleep(p, hour);
   if (p.sleep === 'night') p.energy = clamp(p.energy + C.NIGHT_ENERGY / 60);
   else updateNeeds(p);
+  updateTantrum(p);
   updateStage(p);
 }
 
@@ -145,15 +158,26 @@ function updateNeeds(p: Pet): void {
   p.careMinutes++;
 }
 
+function updateTantrum(p: Pet): void {
+  const canFuss = (p.stage === 'child' || p.stage === 'teen') && p.sleep === 'awake' && !hasRealNeed(p);
+  if (!canFuss) p.tantrum = 0;
+  else if (p.tantrum > 0) p.tantrum--;
+  // Well-mannered pets fuss less, but never stop entirely.
+  else if (random(p) < (C.TANTRUM_CHANCE * (1 - p.discipline / 150)) / 60) p.tantrum = C.TANTRUM_MINUTES;
+}
+
 function updateStage(p: Pet): void {
   if (p.health <= 0) return die(p, 'neglect');
   const care = averageCare(p);
   if (p.ageMinutes >= C.LIFESPAN_MIN + (C.LIFESPAN_BONUS * care) / 100) return die(p, 'age');
   if (p.stage === 'baby' && p.ageMinutes >= C.CHILD_AT) p.stage = 'child';
-  else if (p.stage === 'child' && p.ageMinutes >= C.TEEN_AT) p.stage = 'teen';
-  else if (p.stage === 'teen' && p.ageMinutes >= C.ADULT_AT) {
+  else if (p.stage === 'child' && p.ageMinutes >= C.TEEN_AT) {
+    p.stage = 'teen';
+    p.teenForm = care < C.OK_CARE ? 'gloomy' : p.discipline >= C.GOOD_MANNERS ? 'tidy' : 'wild';
+  } else if (p.stage === 'teen' && p.ageMinutes >= C.ADULT_AT) {
     p.stage = 'adult';
     p.form = adultForm(p, care);
+    p.tantrum = 0;
   }
 }
 
@@ -161,18 +185,20 @@ function adultForm(p: Pet, care: number): AdultForm {
   if (care < C.OK_CARE) return 'bad';
   if (p.snacks >= C.ROUND_SNACKS) return 'round';
   if (care < C.GOOD_CARE) return 'ok';
-  return p.wins >= C.SPORTY_WINS ? 'sporty' : 'good';
+  if (p.wins >= C.SPORTY_WINS) return 'sporty';
+  return p.discipline >= C.GOOD_MANNERS ? 'good' : 'rebel';
 }
 
 function die(p: Pet, cause: 'age' | 'neglect'): void {
   p.stage = 'dead';
   p.causeOfDeath = cause;
   p.sleep = 'awake';
+  p.tantrum = 0;
 }
 
 // --- Actions -------------------------------------------------------------
 
-export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play';
+export type Action = 'meal' | 'snack' | 'clean' | 'medicine' | 'sleep' | 'play' | 'scold';
 export type Outcome = { pet: Pet; refused: null } | { pet: Pet; refused: string };
 
 /** Applies a player action, or explains in a few words why the pet refuses. */
@@ -200,7 +226,7 @@ export function act(pet: Pet, action: Action): Outcome {
     // awakeUntil is cleared so that a nap at night becomes a proper night's sleep.
     return pet.energy > 85 && pet.awakeUntil <= pet.lastTick
       ? refuse('NOT SLEEPY')
-      : accept({ sleep: 'nap', awakeUntil: 0 });
+      : accept({ sleep: 'nap', awakeUntil: 0, tantrum: 0 });
   }
 
   if (pet.sleep !== 'awake') return refuse('ASLEEP');
@@ -213,6 +239,8 @@ export function act(pet: Pet, action: Action): Outcome {
         hunger: clamp(pet.hunger + 8),
         happy: clamp(pet.happy + 10),
         snacks: pet.snacks + 1,
+        // A treat ends a tantrum, but teaches the pet that fussing works.
+        ...(pet.tantrum > 0 && { tantrum: 0, discipline: clamp(pet.discipline - C.SPOIL_PENALTY) }),
         // Junk food wears health down but can't kill by itself.
         health: Math.min(pet.health, Math.max(10, pet.health - 4)),
       });
@@ -220,7 +248,14 @@ export function act(pet: Pet, action: Action): Outcome {
       return pet.sick
         ? accept({ sick: false, health: clamp(pet.health + 20), happy: clamp(pet.happy - 5) })
         : refuse('NOT SICK');
+    case 'scold':
+      if (pet.stage === 'baby') return refuse('TOO YOUNG');
+      if (pet.stage === 'adult') return refuse('ALL GROWN UP');
+      return pet.tantrum > 0
+        ? accept({ tantrum: 0, discipline: clamp(pet.discipline + C.SCOLD_LESSON), happy: clamp(pet.happy - 3) })
+        : accept({ happy: clamp(pet.happy - C.UNFAIR_SCOLD_HAPPY) });
     case 'play':
+      if (pet.tantrum > 0) return refuse('TOO GRUMPY');
       if (pet.sick) return refuse('TOO SICK');
       if (pet.energy < 15) return refuse('TOO TIRED');
       if (pet.hunger < 10) return refuse('TOO HUNGRY');

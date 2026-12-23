@@ -51,6 +51,16 @@ export const OK_CARE = 40;
 export const SPORTY_WINS = 15;
 export const ROUND_SNACKS = 15;
 
+/** Tantrums: chance per waking hour, how long one lasts, and what each response teaches. */
+export const TANTRUM_CHANCE = 0.3;
+export const TANTRUM_MINUTES = 180;
+export const SCOLD_LESSON = 20;
+export const SPOIL_PENALTY = 10;
+/** Scolding a pet that did nothing wrong. */
+export const UNFAIR_SCOLD_HAPPY = 15;
+/** Manners (0-100) needed for the well-behaved forms. */
+export const GOOD_MANNERS = 40;
+
 export const PLAY_ENERGY = 10;
 export const PLAY_HUNGER = 6;
 export const WIN_HAPPY = 22;

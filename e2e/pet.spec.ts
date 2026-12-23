@@ -48,18 +48,18 @@ test('one tap is one press, and the keyboard works too', async ({ page }) => {
 
 test('a backup restores the pet in a different browser', async ({ page, browser }) => {
   const openBackup = async (p: Page) => {
-    for (const key of 'AAAAAAABAAAB') await button(p, key).tap();
+    for (const key of 'AAAAAAAABAAAB') await button(p, key).tap();
     await expect(p.getByRole('dialog')).toBeVisible();
   };
   await page.goto('/');
-  for (const key of 'AAAAAAABAABCC') await button(page, key).tap();
+  for (const key of 'AAAAAAAABAABCC') await button(page, key).tap();
   await expect(page.locator('body')).toHaveAttribute('data-shell', 'blue');
   await openBackup(page);
   const code = await page.locator('#backup-code').inputValue();
 
   const other = await (await browser.newContext()).newPage();
   await other.goto('http://localhost:4173');
-  for (let i = 0; i < 7; i++) await other.keyboard.press('1');
+  for (let i = 0; i < 8; i++) await other.keyboard.press('1');
   for (const key of ['2', '1', '1', '1', '2']) await other.keyboard.press(key);
   await other.locator('#restore-code').fill('nonsense');
   await other.locator('#restore').click();

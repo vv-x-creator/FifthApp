@@ -3,11 +3,11 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { HEART, ICONS, MEAL, POOP, SKULL, SNACK, ZED } from '../display/sprites';
 import { GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, FORMS, needsAttention, newEgg, rewardPlay, type AdultForm, type Pet } from '../sim/pet';
+import { ageInDays, needsAttention, newEgg, rewardPlay, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import type { App } from './app';
 import type { AwayReport } from './away';
-import { SHELLS } from './save';
+import { ALBUM, SHELLS } from './save';
 
 export interface Scene {
   /** True while interrupting would spoil something, such as a game. */
@@ -19,7 +19,7 @@ export interface Scene {
 }
 
 const FLOOR = 79;
-const MENU = ['feed', 'play', 'clean', 'sleep', 'medicine', 'stats', 'more'] as const;
+const MENU = ['feed', 'play', 'clean', 'sleep', 'medicine', 'scold', 'stats', 'more'] as const;
 type MenuItem = (typeof MENU)[number];
 
 function drawIcons(s: Screen, app: App, selected: number): void {
@@ -29,7 +29,7 @@ function drawIcons(s: Screen, app: App, selected: number): void {
     s.sprite(ICONS[id], x, y);
     if (i === selected) s.invert(x - 3, y - 2, 16, 14);
   });
-  if (needsAttention(app.pet)) s.sprite(ICONS.attention, 79, 84);
+  if (needsAttention(app.pet)) s.sprite(ICONS.attention, 83, 17);
 }
 
 export class HomeScene implements Scene {
@@ -68,7 +68,15 @@ export class HomeScene implements Scene {
         app.beep('confirm');
         return app.go(new ListScene(app, 'FEED', back, [
           { label: 'MEAL', run: () => app.do('meal') && app.go(new EatScene(app, MEAL, back)) },
-          { label: 'SNACK', run: () => app.do('snack') && app.go(new EatScene(app, SNACK, back)) },
+          {
+            label: 'SNACK',
+            run: () => {
+              const fussing = app.pet.tantrum > 0;
+              if (!app.do('snack')) return;
+              app.go(new EatScene(app, SNACK, back));
+              if (fussing) app.say('SPOILED IT!');
+            },
+          },
         ]));
       case 'play': {
         app.beep('confirm');
@@ -89,6 +97,11 @@ export class HomeScene implements Scene {
       case 'medicine': {
         const wasAsleep = app.pet.sleep !== 'awake';
         if (app.do(item)) app.say(item === 'medicine' ? 'ALL BETTER!' : wasAsleep ? 'WAKEY WAKEY' : 'NIGHT NIGHT');
+        return;
+      }
+      case 'scold': {
+        const deserved = app.pet.tantrum > 0;
+        if (app.do('scold')) app.say(deserved ? 'LESSON LEARNED' : 'WHAT DID I DO?');
         return;
       }
       case 'stats':
@@ -146,8 +159,10 @@ export class HomeScene implements Scene {
     // Paces back and forth, keeping clear of the poop on the right.
     const path = 36;
     const step = beat % (path * 2);
-    const x = asleep ? 34 : 18 + (step < path ? step : path * 2 - step);
-    drawPet(s, pet, x, FLOOR - (asleep ? 0 : beat % 2), { look: asleep ? 0 : step < path ? 1 : -1, scale: 2 });
+    const fussing = !asleep && pet.tantrum > 0;
+    const stomp = Math.floor(this.time / 160) % 2 ? 3 : 0;
+    const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
+    drawPet(s, pet, x, FLOOR - (asleep ? 0 : fussing ? stomp : beat % 2), { look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
     if (asleep) {
       s.sprite(ZED, 54, 48 - (beat % 2));
       if (beat % 4 > 1) s.sprite(ZED, 63, 38);
@@ -166,6 +181,7 @@ export class HomeScene implements Scene {
     const facts = [
       pet.sleep !== 'awake' && 'asleep',
       pet.sick && 'sick',
+      pet.tantrum > 0 && 'throwing a tantrum',
       pet.hunger < 25 && 'hungry',
       pet.happy < 25 && 'unhappy',
       pet.energy < 15 && 'tired',
@@ -301,15 +317,23 @@ export class AwayScene implements Scene {
   }
 }
 
-const FORM_INFO: Record<AdultForm, { name: string; hint: string }> = {
-  good: { name: 'HOPPER', hint: 'RAISED WITH CARE' },
+const FORM_INFO: Record<TeenForm | AdultForm, { name: string; hint: string }> = {
+  tidy: { name: 'SPROUT', hint: 'TEEN, GOOD MANNERS' },
+  wild: { name: 'SPIKE', hint: 'TEEN, NO MANNERS' },
+  gloomy: { name: 'MOPE', hint: 'TEEN, NEGLECTED' },
+  good: { name: 'HOPPER', hint: 'CARE AND MANNERS' },
   ok: { name: 'PIP', hint: 'RAISED SO-SO' },
   bad: { name: 'GRUMP', hint: 'LEFT ALONE A LOT' },
   sporty: { name: 'DASH', hint: 'GOOD CARE, MANY WINS' },
   round: { name: 'DUMPLING', hint: 'SO MANY SNACKS' },
+  rebel: { name: 'ROCKO', hint: 'GOOD CARE, NO MANNERS' },
 };
 
-/** One page per adult form, then one per past pet. */
+const isTeen = (form: TeenForm | AdultForm): form is TeenForm => TEEN_FORMS.includes(form as TeenForm);
+const stageOf = (form: TeenForm | AdultForm): Pick<Pet, 'stage' | 'teenForm' | 'form'> =>
+  isTeen(form) ? { stage: 'teen', teenForm: form, form: null } : { stage: 'adult', teenForm: null, form };
+
+/** One page per form, then one per past pet. */
 class AlbumScene implements Scene {
   private page = 0;
   constructor(private readonly app: App, private readonly back: () => void) {}
@@ -317,7 +341,7 @@ class AlbumScene implements Scene {
   press(button: Button): void {
     this.app.beep('click');
     if (button === 'C') return this.back();
-    if (button === 'A') this.page = (this.page + 1) % (FORMS.length + this.app.save.past.length);
+    if (button === 'A') this.page = (this.page + 1) % (ALBUM.length + this.app.save.past.length);
   }
 
   tick(): void {}
@@ -325,21 +349,22 @@ class AlbumScene implements Scene {
   private content(): { title: string; model: Pet | null; lines: string[] } {
     const { forms, past } = this.app.save;
     const model = { ...newEgg(0, 0), happy: 80 };
-    const form = FORMS[this.page];
+    const form = ALBUM[this.page];
     if (form) {
       const known = forms.includes(form);
       return {
-        title: `ALBUM ${this.page + 1}/${FORMS.length}`,
-        model: known ? { ...model, stage: 'adult', form } : null,
+        title: `ALBUM ${this.page + 1}/${ALBUM.length}`,
+        model: known ? { ...model, ...stageOf(form) } : null,
         lines: [known ? FORM_INFO[form].name : '???', FORM_INFO[form].hint],
       };
     }
-    const pet = past[this.page - FORMS.length]!;
+    const pet = past[this.page - ALBUM.length]!;
+    const name = pet.form ?? pet.teenForm;
     return {
       title: `PAST PET NO.${pet.generation}`,
-      model: { ...model, stage: pet.stage, form: pet.form },
+      model: { ...model, stage: pet.stage, teenForm: pet.teenForm, form: pet.form },
       lines: [
-        pet.form ? FORM_INFO[pet.form].name : pet.stage.toUpperCase(),
+        name ? FORM_INFO[name].name : pet.stage.toUpperCase(),
         `${pet.days} DAY${pet.days === 1 ? '' : 'S'}, ${pet.cause === 'age' ? 'OLD AGE' : 'NEGLECT'}`,
       ],
     };
@@ -374,8 +399,8 @@ class StatsScene implements Scene {
   tick(): void {}
 
   private bars(): [string, number][] {
-    const { hunger, happy, energy, hygiene, health } = this.app.pet;
-    return [['FOOD', hunger], ['HAPPY', happy], ['ENERGY', energy], ['CLEAN', hygiene], ['HEALTH', health]];
+    const { hunger, happy, energy, hygiene, health, discipline } = this.app.pet;
+    return [['FOOD', hunger], ['HAPPY', happy], ['ENERGY', energy], ['CLEAN', hygiene], ['HEALTH', health], ['BEHAVE', discipline]];
   }
 
   draw(s: Screen): void {
@@ -383,7 +408,7 @@ class StatsScene implements Scene {
     if (this.page === 0) {
       s.centered('STATS', 5);
       this.bars().forEach(([label, value], i) => {
-        const y = 17 + i * 13;
+        const y = 16 + i * 11;
         s.text(label, 5, y + 1);
         s.frame(33, y, 58, 7);
         s.rect(35, y + 2, Math.round((value / 100) * 54), 3);
