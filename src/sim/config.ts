@@ -9,6 +9,9 @@ export const CHILD_AT = 2 * HOUR;
 export const TEEN_AT = 2 * DAY;
 export const ADULT_AT = 4 * DAY;
 
+/** Each pet grows up to this much faster or slower, so nobody knows the exact time. */
+export const PACE_SPREAD = 0.1;
+
 /** Life lasts 7 days, plus up to 3 more for good care. */
 export const LIFESPAN_MIN = 7 * DAY;
 export const LIFESPAN_BONUS = 3 * DAY;

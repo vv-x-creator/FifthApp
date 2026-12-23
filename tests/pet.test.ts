@@ -7,7 +7,8 @@ const D = 24 * H;
 const START = 9 * H; // 09:00 UTC on day zero
 const hour = (ms: number) => Math.floor(ms / H) % 24;
 const adv = (p: Pet, ms: number) => advance(p, p.lastTick + ms, hour);
-const hatch = (seed = 1) => adv(newEgg(START, seed), C.EGG_MINUTES * C.MINUTE);
+/** Hatched, and growing at exactly the average pace. */
+const hatch = (seed = 1): Pet => ({ ...adv(newEgg(START, seed), C.EGG_MINUTES * C.MINUTE), pace: 1 });
 const ok = (p: Pet, a: Parameters<typeof act>[1]) => {
   const r = act(p, a);
   expect(r.refused).toBeNull();
@@ -69,12 +70,24 @@ describe('life cycle', () => {
   });
 
   it.each(['egg', 'baby', 'child', 'teen'] as const)('predicts exactly when a %s grows', (stage) => {
-    const ages = { egg: 0, baby: 7, child: C.CHILD_AT + 7, teen: C.TEEN_AT + 7 };
+    const ages = { egg: 0, baby: 7, child: 3 * C.HOUR, teen: 2.5 * C.DAY };
     const p: Pet = { ...newEgg(START, 1), stage, ageMinutes: ages[stage] };
     const left = minutesToNextStage(p)!;
     expect(adv(p, (left - 1) * C.MINUTE).stage).toBe(stage);
     expect(adv(p, left * C.MINUTE).stage).not.toBe(stage);
     expect(minutesToNextStage({ ...p, stage: 'adult' })).toBeNull();
+  });
+
+  it('varies growth a little between pets, but not lifespan', () => {
+    const eggs = Array.from({ length: 200 }, (_, seed) => newEgg(START, seed));
+    const paces = eggs.map((p) => p.pace);
+    expect(Math.min(...paces)).toBeGreaterThanOrEqual(0.9);
+    expect(Math.max(...paces)).toBeLessThanOrEqual(1.1);
+    expect(Math.max(...paces) - Math.min(...paces)).toBeGreaterThan(0.15);
+
+    const old: Pet = { ...hatch(), stage: 'adult', form: 'ok', careMinutes: 1e6, careTotal: 5e7, ageMinutes: 8 * C.DAY };
+    const deathAge = (pace: number) => adv({ ...old, pace }, 2 * D).ageMinutes;
+    expect(deathAge(0.9)).toBe(deathAge(1.1));
   });
 
   it('every adult form is reachable', () => {

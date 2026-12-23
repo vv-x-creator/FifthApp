@@ -18,6 +18,8 @@ export interface Pet {
   lastTick: number;
   eggMinutes: number;
   ageMinutes: number;
+  /** Multiplies the ages at which it grows. Doesn't affect lifespan, to keep that fair. */
+  pace: number;
   hunger: number;
   happy: number;
   energy: number;
@@ -51,6 +53,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n));
 export function newEgg(now: number, seed: number): Pet {
   return {
     stage: 'egg', teenForm: null, form: null, lastTick: now, eggMinutes: 0, ageMinutes: 0,
+    pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
     careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, seed: seed | 0,
@@ -59,19 +62,23 @@ export function newEgg(now: number, seed: number): Pet {
 
 export const isAlive = (p: Pet) => p.stage !== 'egg' && p.stage !== 'dead';
 export const averageCare = (p: Pet) => (p.careMinutes ? p.careTotal / p.careMinutes : 50);
+const GROWS_AT = { child: C.CHILD_AT, teen: C.TEEN_AT, adult: C.ADULT_AT };
+/** Age in minutes at which this particular pet reaches a stage. */
+export const growsAt = (p: Pet, stage: keyof typeof GROWS_AT) => Math.ceil(GROWS_AT[stage] * p.pace);
+
 /** The growth stage a pet of this age has reached, which also works after its death. */
 export function stageAtAge(p: Pet): 'baby' | 'child' | 'teen' | 'adult' {
-  if (p.ageMinutes >= C.ADULT_AT) return 'adult';
-  if (p.ageMinutes >= C.TEEN_AT) return 'teen';
-  return p.ageMinutes >= C.CHILD_AT ? 'child' : 'baby';
+  if (p.ageMinutes >= growsAt(p, 'adult')) return 'adult';
+  if (p.ageMinutes >= growsAt(p, 'teen')) return 'teen';
+  return p.ageMinutes >= growsAt(p, 'child') ? 'child' : 'baby';
 }
 /** Minutes until the pet hatches or grows, or null once it's fully grown. */
 export function minutesToNextStage(p: Pet): number | null {
   switch (p.stage) {
     case 'egg': return C.EGG_MINUTES - p.eggMinutes;
-    case 'baby': return C.CHILD_AT - p.ageMinutes;
-    case 'child': return C.TEEN_AT - p.ageMinutes;
-    case 'teen': return C.ADULT_AT - p.ageMinutes;
+    case 'baby': return growsAt(p, 'child') - p.ageMinutes;
+    case 'child': return growsAt(p, 'teen') - p.ageMinutes;
+    case 'teen': return growsAt(p, 'adult') - p.ageMinutes;
     default: return null;
   }
 }
@@ -180,11 +187,11 @@ function updateStage(p: Pet): void {
   if (p.health <= 0) return die(p, 'neglect');
   const care = averageCare(p);
   if (p.ageMinutes >= C.LIFESPAN_MIN + (C.LIFESPAN_BONUS * care) / 100) return die(p, 'age');
-  if (p.stage === 'baby' && p.ageMinutes >= C.CHILD_AT) p.stage = 'child';
-  else if (p.stage === 'child' && p.ageMinutes >= C.TEEN_AT) {
+  if (p.stage === 'baby' && p.ageMinutes >= growsAt(p, 'child')) p.stage = 'child';
+  else if (p.stage === 'child' && p.ageMinutes >= growsAt(p, 'teen')) {
     p.stage = 'teen';
     p.teenForm = care < C.OK_CARE ? 'gloomy' : p.discipline >= C.GOOD_MANNERS ? 'tidy' : 'wild';
-  } else if (p.stage === 'teen' && p.ageMinutes >= C.ADULT_AT) {
+  } else if (p.stage === 'teen' && p.ageMinutes >= growsAt(p, 'adult')) {
     p.stage = 'adult';
     p.form = adultForm(p, care);
     p.tantrum = 0;

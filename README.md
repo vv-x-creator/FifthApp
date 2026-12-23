@@ -23,7 +23,7 @@ Add `?speed=60` to the address to raise a separate test pet at 60 times normal s
 
 ## Rules
 
-- The egg hatches after 5 minutes. The pet is a baby for 2 hours, a child until day 2, a teen until day 4, then an adult.
+- The egg hatches after 5 minutes. The pet is a baby for a couple of hours, a child until about day 2, a teen until about day 4, then an adult. Each pet grows at a slightly different pace.
 - It lives 7 to 10 days. Good care gives a longer life. Care, manners, minigame wins and snacks decide which of three teens and six adults it becomes.
 - Children and teens sometimes throw a tantrum: they call for you with nothing wrong. Scold them then to teach manners. A snack also stops it, but spoils them.
 - It sleeps from 22:00 to 08:00, and its needs pause.

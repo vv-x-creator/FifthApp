@@ -81,7 +81,8 @@ function isPet(value: unknown): value is Pet {
     if (sample !== null && typeof pet[key] !== typeof sample) return false;
     if (typeof sample === 'number' && !Number.isFinite(pet[key])) return false;
   }
-  return STAGES.includes(pet.stage as string)
+  return (pet.pace as number) > 0
+    && STAGES.includes(pet.stage as string)
     && ['awake', 'nap', 'night'].includes(pet.sleep as string)
     && (pet.form === null || isForm(pet.form))
     && (pet.teenForm === null || isTeenForm(pet.teenForm));
@@ -97,6 +98,7 @@ export function parseSave(text: string | null): Save | null {
       snacks: 0,
       wins: 0,
       tantrum: 0,
+      pace: 1,
       teenForm: null,
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
