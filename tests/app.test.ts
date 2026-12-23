@@ -98,6 +98,20 @@ it('gives pets from before manners a fair start', () => {
   expect(load('teen').discipline).toBe(50);
 });
 
+it('only hints at when the pet grows next', () => {
+  const about = (changes: Partial<Pet>) => {
+    const { app, press } = setup(changes);
+    press('AAAAAAABA');
+    return app.describe();
+  };
+  const child = (minutesLeft: number) => about({ stage: 'child', ageMinutes: 2 * 1440 - minutesLeft });
+  expect(child(30 * 60)).toBe('Stage child, age 0 DAYS, grows: NOT SOON.');
+  expect(child(20 * 60)).toBe('Stage child, age 1 DAY, grows: IN A WHILE.');
+  expect(child(3 * 60)).toContain('grows: SOON');
+  expect(child(20)).toContain('grows: ANY MOMENT');
+  expect(about({ stage: 'adult', form: 'ok', ageMinutes: 5 * 1440 })).toContain('FULLY GROWN');
+});
+
 it('scolds from the menu, fairly or not', () => {
   const { app, press } = setup({ tantrum: 60 });
   expect(app.describe()).toContain('throwing a tantrum');

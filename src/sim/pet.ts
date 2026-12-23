@@ -65,6 +65,16 @@ export function stageAtAge(p: Pet): 'baby' | 'child' | 'teen' | 'adult' {
   if (p.ageMinutes >= C.TEEN_AT) return 'teen';
   return p.ageMinutes >= C.CHILD_AT ? 'child' : 'baby';
 }
+/** Minutes until the pet hatches or grows, or null once it's fully grown. */
+export function minutesToNextStage(p: Pet): number | null {
+  switch (p.stage) {
+    case 'egg': return C.EGG_MINUTES - p.eggMinutes;
+    case 'baby': return C.CHILD_AT - p.ageMinutes;
+    case 'child': return C.TEEN_AT - p.ageMinutes;
+    case 'teen': return C.ADULT_AT - p.ageMinutes;
+    default: return null;
+  }
+}
 export const ageInDays = (p: Pet) => Math.floor(p.ageMinutes / C.DAY);
 
 export function needsAttention(p: Pet): boolean {
