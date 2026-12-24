@@ -6,11 +6,13 @@ import type { AdultForm, Needs, Stage, TeenForm } from '../sim/pet';
  */
 
 /** Every score list. A streak counts how many rounds in a row were won. */
-export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory', 'bubbles', 'tower'] as const;
+export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory', 'bubbles', 'tower', 'fishing'] as const;
 /** What games from before versions were sent know. They refuse a family with anything else in it. */
 export const FIRST_BOARDS: readonly BoardId[] = BOARDS.slice(0, 6);
 /** Sent with every request, so that the server only tells a game what it can understand. */
-export const GAME_VERSION = 2;
+export const GAME_VERSION = 3;
+/** The score lists a version of the game knows. */
+export const boardsOf = (version: number): readonly BoardId[] => (version >= 3 ? BOARDS : version === 2 ? BOARDS.slice(0, 8) : FIRST_BOARDS);
 export type BoardId = (typeof BOARDS)[number];
 
 export const GIFTS = ['flower', 'cake', 'ball'] as const;
@@ -36,6 +38,8 @@ export interface PetCard {
   home?: string[];
   /** What it has inherited, likewise. */
   traits?: string[];
+  /** What it does in its spare time, likewise. */
+  hobby?: string;
 }
 
 /** `at` is when it was played, or null for a best score from before joining. */
@@ -91,6 +95,25 @@ export type DuelReport =
   | { id: string; kind: 'answer'; score: number }
   | { id: string; kind: 'seen' };
 
+/** A ready-made greeting on a postcard. Any words will do, so that new ones don't trouble older versions. */
+export interface Card { id: string; from: string; text: string }
+export interface CardReport { id: string; to: string; text: string }
+
+/** A ball that two pets throw to each other, one throw at a time, whenever their players have a moment. */
+export interface Ball {
+  /** The other one. */
+  with: string;
+  /** Whether it's on its way to the member. */
+  mine: boolean;
+  /** Throws in a row without a miss, now and at best. */
+  count: number;
+  best: number;
+  /** All throws ever, which tells a new throw from one that was already delivered. */
+  moves: number;
+}
+/** A throw. `moves` is how many there had been before it, and `hit` whether the ball was caught first. */
+export interface ThrowReport { to: string; moves: number; hit: boolean }
+
 /** What a family looks like to one of its members. */
 export interface FamilyView {
   code: string;
@@ -107,11 +130,15 @@ export interface FamilyView {
   duels?: Duel[];
   /** This week's weekend work. Missing from older servers. */
   weekend?: Weekend;
+  /** Greetings that haven't been read. Missing from older servers. */
+  cards?: Card[];
+  /** The balls in the air between the member and others. Missing from older servers. */
+  balls?: Ball[];
 }
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string; version?: number }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; /** Games played on a weekend of working together, counted like wins. */ parts?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; /** Games played on a weekend of working together, counted like wins. */ parts?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; cards?: CardReport[]; throws?: ThrowReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
 /** Something the whole family builds together over a weekend. */
 export const WEEKENDS = ['snowman', 'eggs', 'meadow', 'bonfire', 'castle', 'leaves'] as const;
 export type WeekendKind = (typeof WEEKENDS)[number];
@@ -165,6 +192,7 @@ const isName = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= MAX_NICK && /^[\p{L}\d .,:!?'/+<>-]*$/u.test(value);
 export const isNick = (value: unknown): value is string => isName(value) && value.trim() !== '';
 
+const isWord = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= 20;
 const isWords = (value: unknown, most: number) =>
   value === undefined || (Array.isArray(value) && value.length <= most && value.every((w) => typeof w === 'string' && w.length <= 20));
 
@@ -172,7 +200,7 @@ export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
     && (value.away === undefined || typeof value.away === 'boolean')
-    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.traits, 5);
+    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby));
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>
@@ -220,6 +248,30 @@ const isDuel = (value: unknown): value is Duel =>
   isObject(value) && isId(value.id) && isId(value.from) && isId(value.to) && typeof value.game === 'string' && isPoints(value.score)
   && (value.answer === null || isPoints(value.answer));
 
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+export const isCardReport = (value: unknown): value is CardReport => isObject(value) && isId(value.id) && isId(value.to) && isWord(value.text);
+const isGreeting = (value: unknown): value is Card => isObject(value) && isId(value.id) && isId(value.from) && isWord(value.text);
+export const isThrow = (value: unknown): value is ThrowReport => isObject(value) && isId(value.to) && isCount(value.moves) && typeof value.hit === 'boolean';
+const isBall = (value: unknown): value is Ball =>
+  isObject(value) && isId(value.with) && typeof value.mine === 'boolean' && isCount(value.count) && isCount(value.best) && isCount(value.moves);
+
+/** What the phone sends to keep a copy of the game, locked with a key that only the player's code opens. */
+export interface BackupRequest {
+  /** Made from the code, but doesn't give it away. */
+  id: string;
+  /** Which phone the copy belongs to. A pet that has moved is no longer overwritten by its old phone. */
+  phone: string;
+  data: string;
+  /** Taking the copy over, after restoring the pet from it. */
+  claim?: boolean;
+}
+export const MAX_BACKUP = 200_000;
+const isHash = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+export const isBackupId = isHash;
+export const isBackup = (value: unknown): value is BackupRequest =>
+  isObject(value) && isHash(value.id) && isId(value.phone) && typeof value.data === 'string' && /^[\w+/=.]{20,}$/.test(value.data)
+  && (value.claim === undefined || typeof value.claim === 'boolean');
+
 const isChallenge = (value: unknown): value is Challenge =>
   isObject(value) && Number.isInteger(value.goal) && (value.goal as number) > 0
   && Array.isArray(value.wins) && value.wins.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
@@ -235,6 +287,8 @@ export function isView(value: unknown): value is FamilyView {
   const { members, scores, inbox } = value;
   if (value.duels !== undefined && !(Array.isArray(value.duels) && value.duels.every(isDuel))) return false;
   if (value.weekend !== undefined && !isWeekendWork(value.weekend)) return false;
+  if (value.cards !== undefined && !(Array.isArray(value.cards) && value.cards.every(isGreeting))) return false;
+  if (value.balls !== undefined && !(Array.isArray(value.balls) && value.balls.every(isBall))) return false;
   if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
   if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
   return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))

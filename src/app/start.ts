@@ -1,5 +1,7 @@
 import { getLanguage, setLanguage, t, translatePage } from '../i18n';
-import { fromCode, toCode, type Save } from './save';
+import { openCode } from './backup';
+import { toCode, type Save } from './save';
+import type { Vault } from './vault';
 
 /** Chrome's install prompt, which TypeScript doesn't know. */
 interface InstallPrompt extends Event {
@@ -35,7 +37,7 @@ const isInApp = () => /FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
  * In a browser, asks the player to install the app first. In a newly installed app, offers a new egg
  * or an existing pet. Resolves when the game may start, with a pet if one was brought along.
  */
-export async function showStartPages(found: Save | null): Promise<Save | null> {
+export async function showStartPages(found: Save | null, vault: Vault | null): Promise<Save | null> {
   for (const button of document.querySelectorAll('.language')) {
     button.addEventListener('click', () => {
       setLanguage(getLanguage() === 'fi' ? 'en' : 'fi');
@@ -46,7 +48,7 @@ export async function showStartPages(found: Save | null): Promise<Save | null> {
     await installPage(found);
     return null;
   }
-  return found ? null : welcomePage();
+  return found ? null : welcomePage(vault);
 }
 
 function installPage(found: Save | null): Promise<void> {
@@ -104,7 +106,7 @@ function installPage(found: Save | null): Promise<void> {
   });
 }
 
-function welcomePage(): Promise<Save | null> {
+function welcomePage(vault: Vault | null): Promise<Save | null> {
   const page = find('welcome');
   const code = find<HTMLTextAreaElement>('welcome-code');
   const message = find('welcome-message');
@@ -120,10 +122,20 @@ function welcomePage(): Promise<Save | null> {
       find('welcome-paste').hidden = false;
       code.focus();
     });
-    find('welcome-restore').addEventListener('click', () => {
-      const save = fromCode(code.value);
-      if (save) finish(save);
-      else message.textContent = t().ui.codeBad;
+    const restore = find<HTMLButtonElement>('welcome-restore');
+    restore.addEventListener('click', async () => {
+      const text = code.value;
+      restore.disabled = true;
+      message.textContent = t().ui.backupWait;
+      const found = await openCode(text, vault);
+      restore.disabled = false;
+      if (page.hidden) return; // started with a new egg after all
+      if (typeof found === 'string') {
+        message.textContent = found;
+        return;
+      }
+      vault?.adopt(text);
+      finish(found);
     });
   });
 }

@@ -1,6 +1,7 @@
 import { MESSAGES } from '../src/i18n.ts';
 import type { DuelReport, StayReport, VisitKind } from '../src/family/protocol.ts';
 import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
+import { forgetBackups } from './backup.ts';
 import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
 import type { Database, Env, Statement } from './worker.ts';
 
@@ -16,7 +17,7 @@ const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
 /** News that names someone: a visitor, a relative who asks or answers, a rival, or a pet in care. */
-type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled';
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'throw';
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
@@ -71,7 +72,7 @@ export function forgetPhone(db: Database, id: string): Statement[] {
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'weekend:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'weekend:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%' OR key LIKE 'card:%' OR key LIKE 'ball:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -119,6 +120,24 @@ export async function tellAboutDuels(db: Database, me: string, reports: DuelRepo
     ).bind(me, id, now).all<{ phone: string; offset: number; who: string }>();
     if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `duel:${id}`, kind: asked ? 'duel' : 'duelled', who, due: afterNight(now, offset), tries: 0 })));
   }
+}
+
+/** One note per sender, however many greetings. */
+export async function tellAboutCards(db: Database, sender: string, now: number): Promise<void> {
+  const { results } = await db.prepare(
+    `SELECT DISTINCT phones.id AS phone, phones."offset" AS "offset", members.nick AS who
+     FROM cards JOIN phones ON phones.member = cards.receiver JOIN members ON members.id = cards.sender WHERE cards.sender = ? AND cards.at = ?`,
+  ).bind(sender, now).all<{ phone: string; offset: number; who: string }>();
+  if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `card:${sender}`, kind: 'card', who, due: afterNight(now, offset), tries: 0 })));
+}
+
+/** Tells whoever the ball is on its way to. Not at once: they may both be playing just now. */
+export async function tellAboutBalls(db: Database, me: string, now: number): Promise<void> {
+  const { results } = await db.prepare(
+    `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who
+     FROM balls JOIN phones ON phones.member = balls.turn JOIN members ON members.id = ?1 WHERE ?1 IN (one, two) AND turn <> ?1 AND at = ?2`,
+  ).bind(me, now).all<{ phone: string; offset: number; who: string }>();
+  if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `ball:${me}`, kind: 'throw', who, due: afterNight(now + 60_000, offset), tries: 0 })));
 }
 
 /** Plans a note for everyone else if this member just completed the family's challenge, or its weekend work. */
@@ -171,6 +190,7 @@ export async function deliver(env: Env, now = Date.now()): Promise<void> {
       await db.batch([
         db.prepare('DELETE FROM notes WHERE phone IN (SELECT id FROM phones WHERE seen < ?)').bind(now - FORGET_AFTER),
         db.prepare('DELETE FROM phones WHERE seen < ?').bind(now - FORGET_AFTER),
+        forgetBackups(db, now),
       ]);
     }
     return;

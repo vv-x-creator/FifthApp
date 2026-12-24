@@ -5,17 +5,20 @@ import { ListScene, type Scene } from '../app/scenes';
 import { unwrapCues } from '../app/unwrap';
 import { drawPet } from '../display/pet-view';
 import { drawGarden, drawRoom } from '../display/room';
-import { WIDTH, type Screen } from '../display/screen';
+import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { PRESENT, type Moment } from '../display/moments';
-import { GIFT_SPRITES, HEART } from '../display/sprites';
+import { BUBBLE, FISH, GIFT_SPRITES, HEART, NOTE, SNACK_BALL, STAR } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
+import type { Hobby } from '../hobby';
 import { isIndoors } from '../home';
 import { t } from '../i18n';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
 import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
 import type { Bond, FamilyClient } from './client';
+import { openBalls } from './ball';
+import { openCards } from './cards';
 import { openDuels } from './duel';
 import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
@@ -30,6 +33,9 @@ const WALK_MS = 1300;
 const PLAY_MS = 2600;
 const UNWRAPPED_MS = WALK_MS + PRESENT.end;
 
+/** Stands for each hobby in a thought. */
+const HOBBY_THOUGHTS: Record<Hobby, Sprite> = { music: NOTE, football: SNACK_BALL, painting: STAR, gardening: GIFT_SPRITES.flower, fishing: FISH };
+
 const petTitle = (member: Member) => member.card.name || formName(member.card);
 
 export function openFamily(app: App, family: FamilyClient, back: () => void, index = 0): void {
@@ -41,8 +47,23 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   const words = t().family;
   const again = (at: number) => () => openFamily(app, family, back, at);
   app.go(new ListScene(app, words.title, back, [
+    { label: words.visit, run: () => openRelatives(app, family, again(0)) },
+    { label: t().cards.menu, run: () => openCards(app, family, again(1)) },
+    { label: t().ball.menu, note: () => (family.throwers.length ? String(family.throwers.length) : ''), run: () => openBalls(app, family, again(2)) },
+    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(3)) },
+    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(4)); } },
+    { label: t().stay.menu, run: () => openSitters(app, family, again(5)) },
+    { label: words.invite, run: () => app.openFamily() },
+  ], index));
+}
+
+/** How the family is doing: its goals, and who is best at what. */
+function openTogether(app: App, family: FamilyClient, back: () => void, index = 0): void {
+  if (!app.save.family) return back();
+  const words = t().family;
+  const again = (at: number) => () => openTogether(app, family, back, at);
+  app.go(new ListScene(app, words.together, back, [
     { label: words.scores, run: () => { app.beep('confirm'); app.go(new RankingScene(app, family, again(0))); } },
-    { label: words.visit, run: () => openRelatives(app, family, again(1)) },
     {
       label: t().challenge.menu,
       note: () => (family.challenge ? `${family.challenge.total}/${family.challenge.goal}` : ''),
@@ -52,16 +73,13 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
           return app.beep('refuse');
         }
         app.beep('confirm');
-        app.go(new ChallengeScene(app, family, again(2)));
+        app.go(new ChallengeScene(app, family, again(1)));
       },
     },
-    { label: t().stay.menu, run: () => openSitters(app, family, again(3)) },
-    { label: words.invite, run: () => app.openFamily() },
-    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(5)) },
     {
       label: t().weekend.menu,
       note: () => (family.weekend ? `${family.weekend.total}/${family.weekend.goal}` : ''),
-      run: () => { app.beep('confirm'); app.go(new WeekendScene(app, family, again(6))); },
+      run: () => { app.beep('confirm'); app.go(new WeekendScene(app, family, again(2))); },
     },
   ], index));
 }
@@ -248,6 +266,12 @@ class VisitScene implements Scene {
     const bond = this.family.bondWith(this.member);
     const playing = this.playedFor >= 0;
     drawTogether(s, this.app.pet, guestPet(this.member), playing && bond ? this.playedFor : this.time, playing, bond);
+    // What the host likes to do comes to its mind every now and then.
+    const { hobby } = guestPet(this.member);
+    if (hobby && !playing && this.time > WALK_MS + 500 && this.time % 6000 < 3500) {
+      s.sprite(BUBBLE, 40, 24);
+      s.sprite(HOBBY_THOUGHTS[hobby], 44, 27);
+    }
     if (this.playedFor < 0) s.centered(t().family.visitKeys, 87);
   }
 

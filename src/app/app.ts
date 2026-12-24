@@ -6,9 +6,12 @@ import { DuelScene, VerdictScene } from '../family/duel';
 import { TriumphScene } from '../family/challenge';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { FriendScene } from '../family/friends';
+import { BallScene } from '../family/ball';
+import { ReadScene } from '../family/cards';
 import { MailScene } from '../family/scenes';
 import { BuiltScene, WeekendScene } from '../family/weekend';
 import type { WeekendKind } from '../family/protocol';
+import { nextSkill, practise } from '../hobby';
 import { addPhoto, posing, type Photo, type PhotoKind } from '../photo';
 import { sway } from '../display/dizzy';
 import type { Screen } from '../display/screen';
@@ -16,6 +19,7 @@ import type { Button } from '../games/types';
 import { act, advance, advanceInCare, drunkenness, isAlive, needsAttention, resume, withoutTreats, type Action, type HourOf, type Pet } from '../sim/pet';
 import { nextTrouble } from './adult-life';
 import { awayReport } from './away';
+import { SkillScene } from './hobbies';
 import { HolidayScene } from './holiday';
 import { Interlude } from './interlude';
 import { NewOutfitScene, nextOutfit } from './wardrobe';
@@ -235,10 +239,12 @@ export class App {
   }
 
   /** Ticks off a task, if this was one of today's. */
-  did(deed: TaskId): void {
+  did(deed: TaskId | 'throw'): void {
+    const learned = practise(this.pet, deed);
+    if (learned !== this.pet) this.setPet(learned);
     const { daily, coins } = this.save;
-    if (daily.day !== this.today || !daily.tasks.includes(deed) || daily.done.includes(deed)) return;
-    const done = [...daily.done, deed];
+    if (daily.day !== this.today || !daily.tasks.includes(deed as TaskId) || daily.done.includes(deed as TaskId)) return;
+    const done = [...daily.done, deed as TaskId];
     const all = done.length === daily.tasks.length;
     const paid = DAILY_COINS + (all ? DAILY_BONUS : 0);
     this.update({ daily: { ...daily, done }, coins: coins + paid });
@@ -336,6 +342,8 @@ export class App {
     if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
     const next = relaxing ? null : this.family?.nextMail();
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
+    const card = relaxing ? null : this.family?.nextCard();
+    if (card) return this.go(new ReadScene(this, this.family!, card.id, card.from, card.text));
     const asking = relaxing ? undefined : this.family?.asking[0];
     if (asking) return this.go(new AskScene(this, this.family!, asking));
     const leaving = relaxing ? undefined : this.family?.leaving[0];
@@ -348,6 +356,8 @@ export class App {
     }
     const duel = relaxing || !awake || this.pet.sick ? null : this.family?.nextDuel();
     if (duel) return this.go(new DuelScene(this, this.family!, duel.duel, duel.from));
+    const thrower = relaxing || !awake || this.pet.sick ? null : this.family?.nextBall();
+    if (thrower) return this.go(new BallScene(this, this.family!, thrower, () => this.home()));
     const week = relaxing ? null : this.family?.nextTriumph() ?? null;
     if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
     const friend = relaxing || !awake ? null : this.family?.nextFriend();
@@ -361,6 +371,8 @@ export class App {
     }
     const item = nextOutfit(this.save, this.now());
     if (item) return this.go(new NewOutfitScene(this, item));
+    const learned = relaxing || !awake || this.pet.sick ? null : nextSkill(this.pet);
+    if (learned) return this.go(new SkillScene(this, learned));
     const trouble = relaxing ? null : nextTrouble(this);
     if (trouble) return this.go(trouble);
     const surprise = this.scene instanceof HomeScene ? nextSurprise(this, this.scene.lingered) : null;

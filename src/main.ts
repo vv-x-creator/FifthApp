@@ -7,6 +7,7 @@ import { setUpName } from './app/name';
 import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
 import { Beeper } from './app/sound';
+import { Vault, WHEN_LEAVING } from './app/vault';
 import { isInstalled, showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
 import { HEIGHT, Screen, WIDTH } from './display/screen';
@@ -37,11 +38,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 const store = localStorageOrNothing();
+// Without an address the game simply has no family menu. Test pets stay out of it.
+const familyUrl: string = import.meta.env.VITE_FAMILY_URL ?? '';
+const vault = familyUrl && speed === 1 && globalThis.crypto?.subtle ? new Vault(familyUrl, store, 'pet-backup') : null;
 const found = readSave(store, saveKey);
 if (found) setLanguage(found.language);
 translatePage();
 // Test pets skip the pages before the game. The egg's clock starts only after them.
-const brought = speed > 1 ? null : await showStartPages(found);
+const brought = speed > 1 ? null : await showStartPages(found, vault);
 // Read again: the installed app may have played on while a browser page was waiting.
 const save = { ...(brought ?? readSave(store, saveKey) ?? newSave(Date.now())), language: getLanguage() };
 writeSave(store, saveKey, save); // so that an egg closed within its first minute isn't lost
@@ -67,10 +71,8 @@ const app = new App({
   openAge: () => age.open(),
   openShare: (photo) => share.open(photo),
 });
-const backup = setUpBackup(app);
+const backup = setUpBackup(app, vault);
 const age = setUpAge(app);
-// Without an address the game simply has no family menu. Test pets stay out of it.
-const familyUrl: string = import.meta.env.VITE_FAMILY_URL ?? '';
 if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
 const familyWindow = app.family && setUpFamily(app, app.family);
 void app.family?.sync();
@@ -78,6 +80,9 @@ setInterval(() => { if (!document.hidden) void app.family?.sync(); }, 5 * 60_000
 addEventListener('online', () => { void app.family?.sync(); });
 if (familyUrl && speed === 1) app.notifier = new Notifier(app, familyUrl, store, 'pet-notify');
 const notifyWindow = app.notifier && setUpNotify(app, app.notifier);
+// A copy of the game goes to the server by itself every now and then.
+void vault?.update(app.save);
+setInterval(() => { if (!document.hidden) void vault?.update(app.save); }, 60_000);
 /** Whatever has been told is on the screen now. */
 async function clearNotifications(): Promise<void> {
   const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
@@ -178,6 +183,7 @@ for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListen
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     beeper.release();
+    void vault?.update(app.save, WHEN_LEAVING);
     void app.notifier?.update();
   } else {
     void app.family?.sync();

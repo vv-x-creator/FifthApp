@@ -119,3 +119,33 @@ CREATE TABLE IF NOT EXISTS weekends (
   done INTEGER,
   PRIMARY KEY (family, week)
 );
+-- Ready-made greetings between relatives.
+CREATE TABLE IF NOT EXISTS cards (
+  id TEXT PRIMARY KEY,
+  sender TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  taken INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS cards_by_receiver ON cards (receiver, taken, at);
+-- Balls thrown back and forth. One per pair, whose ids are in order. Turn is who it's on its way to.
+CREATE TABLE IF NOT EXISTS balls (
+  one TEXT NOT NULL,
+  two TEXT NOT NULL,
+  turn TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  best INTEGER NOT NULL,
+  moves INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (one, two)
+);
+CREATE INDEX IF NOT EXISTS balls_by_two ON balls (two);
+-- Copies of games, which only the player's own code opens. The id is a hash of what the phone sends.
+CREATE TABLE IF NOT EXISTS backups (
+  id TEXT PRIMARY KEY,
+  phone TEXT NOT NULL,
+  data TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS backups_by_at ON backups (at);

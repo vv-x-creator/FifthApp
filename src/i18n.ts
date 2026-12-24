@@ -1,4 +1,6 @@
 import type { WeekendKind } from './family/protocol';
+import type { Greeting } from './family/greetings';
+import type { Hobby } from './hobby';
 import type { HomeItem, Season } from './home';
 import type { Outfit } from './outfits';
 import type { AdultForm, Refusal, Stage, TeenForm, Trait } from './sim/pet';
@@ -39,7 +41,7 @@ const EN = {
   menu: { feed: 'feed', play: 'play', clean: 'clean', sleep: 'sleep', medicine: 'medicine', scold: 'scold', stats: 'stats', more: 'more' },
   list: {
     feed: 'FEED', meal: 'MEAL', snack: 'SNACK', play: 'PLAY',
-    more: 'MORE', album: 'ALBUM', name: 'NAME', share: 'SHARE', settings: 'SETTINGS', notify: 'REMINDERS',
+    more: 'MORE', own: 'MY PET', album: 'ALBUM', name: 'NAME', share: 'SHARE', settings: 'SETTINGS', notify: 'REMINDERS',
     sound: 'SOUND', on: 'ON', off: 'OFF', shell: 'SHELL', language: 'LANGUAGE', backup: 'BACKUP',
     help: 'HOW TO PLAY', age: 'AGE', chocolate: 'CHOCOLATE', glogi: 'MULLED WINE', wine: 'WINE', water: 'WATER',
     coffee: 'COFFEE', beer: 'BEER', sparkling: 'SPARKLING WINE', snaps: 'SNAPS', juice: 'JUICE',
@@ -60,11 +62,31 @@ const EN = {
   farewell: 'GOODBYE',
 
   family: {
-    title: 'FAMILY', scores: 'SCORES', visit: 'VISIT', invite: 'INVITE',
+    title: 'FAMILY', scores: 'SCORES', visit: 'VISIT', invite: 'INVITE', together: 'GOALS',
     week: 'THIS WEEK', ever: 'ALL TIME', empty: 'NO SCORES YET', keys: 'A GAME  B TIME  C BACK',
     offline: 'NO CONNECTION', alone: 'INVITE FAMILY FIRST', tomorrow: 'AGAIN TOMORROW',
     visitKeys: 'A PLAY  B BRING  C BYE', gift: 'BRING WHAT?', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!',
     mail: { play: 'CAME TO PLAY', party: "LET'S PARTY!", flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
+  },
+  /** Ready-made greetings. */
+  cards: {
+    menu: 'POSTCARD', who: 'TO WHOM?', which: 'WHAT TO SAY?', to: (nick: string) => `TO ${nick}`, sent: 'CARD SENT!',
+    keys: { write: 'B SEND  C BACK', read: 'B REPLY  C CLOSE' },
+    texts: {
+      morning: 'GOOD MORNING!', night: 'GOOD NIGHT!', miss: 'I MISS YOU!', hug: 'A BIG HUG!', congrats: 'WELL DONE!', thanks: 'THANK YOU!', luck: 'GOOD LUCK!', visit: 'COME AND VISIT!',
+      christmas: 'MERRY CHRISTMAS!', newyear: 'HAPPY NEW YEAR!', easter: 'HAPPY EASTER!', vappu: 'HAPPY MAY DAY!', midsummer: 'HAPPY MIDSUMMER!',
+    } as Record<Greeting, string>,
+  },
+  /** A ball thrown back and forth with a relative. */
+  ball: {
+    menu: 'BALL', who: 'THROW TO WHOM?', yours: 'YOURS!', first: 'A NEW BALL!', missed: 'MISSED! A NEW BALL!', now: 'PRESS WHEN IT ARRIVES!',
+    score: (count: number, best: number) => `NOW ${count}  BEST ${best}`, inRow: (count: number) => `${count} IN A ROW!`,
+    keys: { first: 'B THROW  C BACK', catch: 'B CATCH  C LATER', waiting: 'THEIR TURN  C BACK' },
+  },
+  hobby: {
+    fresh: 'A NEW HOBBY!', better: 'GETTING BETTER!',
+    names: { music: 'MUSIC', football: 'FOOTBALL', painting: 'PAINTING', gardening: 'GARDENING', fishing: 'FISHING' } as Record<Hobby, string>,
+    levels: ['BEGINNER', 'SKILLED', 'MASTER'],
   },
   /** The family's shared goal for the week. */
   challenge: {
@@ -247,6 +269,8 @@ const EN = {
       return: (nick: string) => `${nick} sent me home. Come and fetch me!`,
       duel: (nick: string) => `${nick} dares you to beat their score!`,
       duelled: (nick: string) => `${nick} has played your contest. Come and see who won!`,
+      card: (nick: string) => `${nick} sent you a card!`,
+      throw: (nick: string) => `${nick} threw me the ball. Catch!`,
       guest: (name: string) => `${name} is in your care and needs something.`,
     },
   },
@@ -255,6 +279,7 @@ const EN = {
     blocked: "Notifications are blocked. Allow them for Tamagotcha in your phone's settings, then try again here.",
     offline: "Couldn't turn on notifications. Check your connection and try again.",
   },
+  savedAt: (when: string) => `Last saved ${when}.`,
   familyInvite: (code: string, link: string) =>
     `Join our Tamagotcha family! Put the game on your home screen: ${link} Then choose MORE > FAMILY and enter the code ${code}`,
   away: {
@@ -272,7 +297,7 @@ const EN = {
   stats: {
     title: 'STATS', about: 'ABOUT',
     bars: { hunger: 'FOOD', happy: 'HAPPY', energy: 'ENERGY', hygiene: 'CLEAN', health: 'HEALTH', discipline: 'BEHAVE' },
-    rows: { name: 'NAME', stage: 'STAGE', age: 'AGE', grows: 'GROWS', number: 'PET NO.', trait: 'TRAIT' },
+    rows: { name: 'NAME', stage: 'STAGE', age: 'AGE', grows: 'GROWS', number: 'PET NO.', trait: 'TRAIT', hobby: 'HOBBY' },
     grown: 'FULLY GROWN', notSoon: 'NOT SOON', inAWhile: 'IN A WHILE', soon: 'SOON', anyMoment: 'ANY MOMENT',
   },
   result: { win: 'YOU WIN!', lose: 'YOU LOSE', score: (n: number) => `SCORE ${n}`, best: 'NEW BEST!', first: 'BEST IN FAMILY!' },
@@ -286,6 +311,7 @@ const EN = {
     memory: { title: 'MEMORY', help: ['REPEAT THE BEEPS', 'IN ORDER', 'USE A, B AND C', '5 WINS'] },
     darts: { title: 'DARTS', help: ['STOP THE AIM TWICE:', 'SIDEWAYS, THEN UP/DOWN', '5 DARTS, ANY BUTTON', '100 POINTS WINS'] },
     bubbles: { title: 'BUBBLES', help: ['POP THEM IN THE RINGS', 'BUT NOT THE SPIKY ONES', 'A, B AND C: ONE EACH', '12 BUBBLES WINS'] },
+    fishing: { title: 'FISHING', help: ['WAIT UNTIL THE FLOAT', 'GOES UNDER, THEN PULL!', 'A TWITCH IS NO BITE.', '8 FISH WINS'] },
     tower: { title: 'TOWER', help: ['BUILD AS HIGH AS YOU', 'CAN. WHAT STICKS OUT', 'FALLS. ANY BUTTON: DROP', '8 STOREYS WINS'] },
   },
   play: {
@@ -334,13 +360,24 @@ const EN = {
     buttonA: 'A: next', buttonB: 'B: confirm', buttonC: 'C: back',
     close: 'Close',
     backupTitle: 'Backup',
-    backupLabel: "Your pet's code. Use it to move to another device or browser.",
+    backupWhy: 'Your phone keeps a copy of the pet on our server by itself. If the phone breaks or changes, you get the pet back with this code. Write it down!',
+    backupPrivacy: 'The copy is locked: only this code opens it, and we can’t read it. Your age is not in it.',
+    backupNone: 'Nothing saved yet. The first copy is made once the egg has hatched.',
+    backupFailed: 'The server can’t be reached. The copy will be saved later.',
+    backupOff: 'Stop, and delete the copy',
+    backupOffSure: 'Yes, delete the copy',
+    backupOn: 'Turn automatic backup on',
+    backupIsOff: 'Automatic backup is off.',
+    backupLong: 'Long code',
+    backupWait: 'One moment…',
+    backupOffline: 'The pet couldn’t be fetched. Check your connection and try again.',
+    backupLabel: 'The whole game as one long code. It works without a connection.',
     backupCopy: 'Copy code',
-    restoreLabel: 'Paste a code to restore it here.',
+    restoreLabel: 'Bring a pet back by typing its backup code here.',
     restore: 'Restore',
     restoreSure: 'Yes, replace my pet',
     restoreWarning: 'This replaces the pet, scores and album on this device.',
-    codeBad: "That code doesn't work. Check that you copied all of it.",
+    codeBad: "That code doesn't work. Check that every letter is right.",
     copied: 'Copied. Keep it somewhere safe.',
     copyYourself: 'Copy the selected code yourself.',
     shareTitle: 'Share your pet',
@@ -412,7 +449,7 @@ const EN = {
     welcomeWhy: 'An egg is waiting for you. It hatches in 5 minutes.',
     welcomeStart: 'Start with a new egg',
     welcomeHave: 'I already have a pet',
-    welcomePaste: "Paste your pet's code here.",
+    welcomePaste: "Type your pet's backup code here.",
     welcomeRestore: 'Bring my pet here',
   },
 };
@@ -452,7 +489,7 @@ const FI: Messages = {
   menu: { feed: 'ruoki', play: 'leiki', clean: 'siivoa', sleep: 'nukkumaan', medicine: 'lääke', scold: 'toru', stats: 'tiedot', more: 'lisää' },
   list: {
     feed: 'RUOKI', meal: 'ATERIA', snack: 'HERKKU', play: 'LEIKI',
-    more: 'LISÄÄ', album: 'ALBUMI', name: 'NIMI', share: 'JAA', settings: 'ASETUKSET', notify: 'ILMOITUKSET',
+    more: 'LISÄÄ', own: 'OMA LEMMIKKI', album: 'ALBUMI', name: 'NIMI', share: 'JAA', settings: 'ASETUKSET', notify: 'ILMOITUKSET',
     sound: 'ÄÄNET', on: 'PÄÄLLÄ', off: 'POIS', shell: 'KUORI', language: 'KIELI', backup: 'VARMUUSKOPIO',
     help: 'PELIN OHJEET', age: 'IKÄ', chocolate: 'SUKLAA', glogi: 'GLÖGI', wine: 'VIINI', water: 'VESI',
     coffee: 'KAHVI', beer: 'OLUT', sparkling: 'KUOHUVIINI', snaps: 'SNAPSI', juice: 'MEHU',
@@ -473,11 +510,29 @@ const FI: Messages = {
   farewell: 'HYVÄSTI',
 
   family: {
-    title: 'PERHE', scores: 'TULOKSET', visit: 'KYLÄILE', invite: 'KUTSU',
+    title: 'PERHE', scores: 'TULOKSET', visit: 'KYLÄILE', invite: 'KUTSU', together: 'TAVOITTEET',
     week: 'TÄMÄ VIIKKO', ever: 'KAIKKI AJAT', empty: 'EI VIELÄ TULOKSIA', keys: 'A PELI  B AIKA  C POIS',
     offline: 'EI YHTEYTTÄ', alone: 'KUTSU ENSIN PERHE', tomorrow: 'HUOMENNA UUDESTAAN',
     visitKeys: 'A LEIKI  B TUO  C HEI', gift: 'MITÄ TUOT?', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!',
     mail: { play: 'KÄVI LEIKKIMÄSSÄ', party: 'NYT JUHLITAAN!', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
+  },
+  cards: {
+    menu: 'POSTIKORTTI', who: 'KENELLE?', which: 'MITÄ SANOT?', to: (nick) => `SAAJA: ${nick}`, sent: 'KORTTI LÄHTI!',
+    keys: { write: 'B LÄHETÄ  C TAKAISIN', read: 'B VASTAA  C SULJE' },
+    texts: {
+      morning: 'HYVÄÄ HUOMENTA!', night: 'HYVÄÄ YÖTÄ!', miss: 'IKÄVÄ SINUA!', hug: 'ISO HALAUS!', congrats: 'HIENOA, ONNEA!', thanks: 'KIITOS!', luck: 'TSEMPPIÄ!', visit: 'TULE KYLÄÄN!',
+      christmas: 'HYVÄÄ JOULUA!', newyear: 'HYVÄÄ UUTTA VUOTTA!', easter: 'HYVÄÄ PÄÄSIÄISTÄ!', vappu: 'HAUSKAA VAPPUA!', midsummer: 'HYVÄÄ JUHANNUSTA!',
+    },
+  },
+  ball: {
+    menu: 'PALLO', who: 'KENELLE HEITÄT?', yours: 'SINULLE!', first: 'UUSI PALLO!', missed: 'OHI! UUSI PALLO!', now: 'PAINA, KUN SE TULEE!',
+    score: (count, best) => `NYT ${count}  ENNÄTYS ${best}`, inRow: (count) => `${count} PERÄKKÄIN!`,
+    keys: { first: 'B HEITÄ  C TAKAISIN', catch: 'B OTA KOPPI  C MYÖH.', waiting: 'HÄNEN VUORONSA  C POIS' },
+  },
+  hobby: {
+    fresh: 'UUSI HARRASTUS!', better: 'TAIDOT KARTTUVAT!',
+    names: { music: 'MUSIIKKI', football: 'JALKAPALLO', painting: 'MAALAUS', gardening: 'PUUTARHA', fishing: 'KALASTUS' },
+    levels: ['ALOITTELIJA', 'TAITAVA', 'MESTARI'],
   },
   challenge: {
     menu: 'HAASTE', title: 'VIIKON HAASTE', done: 'TAVOITE SAAVUTETTU!', prize: 'PALKINTO: UUSI ASU',
@@ -648,6 +703,8 @@ const FI: Messages = {
       return: (nick) => `${nick} lähetti minut kotiin. Tule hakemaan!`,
       duel: (nick) => `${nick} haastaa sinut kisaan!`,
       duelled: (nick) => `${nick} pelasi kisanne. Tule katsomaan, kumpi voitti!`,
+      card: (nick) => `${nick} lähetti sinulle kortin!`,
+      throw: (nick) => `${nick} heitti minulle pallon. Ota koppi!`,
       guest: (name) => `Hoidossasi oleva ${name} tarvitsee jotain.`,
     },
   },
@@ -656,6 +713,7 @@ const FI: Messages = {
     blocked: 'Ilmoitukset on estetty. Salli ne Tamagotchalle puhelimen asetuksissa ja yritä sitten täällä uudelleen.',
     offline: 'Ilmoituksia ei saatu päälle. Tarkista verkkoyhteys ja yritä uudelleen.',
   },
+  savedAt: (when) => `Tallennettu viimeksi ${when}.`,
   familyInvite: (code, link) =>
     `Liity Tamagotcha-perheeseemme! Lisää peli kotinäytölle: ${link} Valitse sitten LISÄÄ > PERHE ja kirjoita koodi ${code}`,
   away: {
@@ -673,7 +731,7 @@ const FI: Messages = {
   stats: {
     title: 'VOINTI', about: 'TIEDOT',
     bars: { hunger: 'RUOKA', happy: 'ILO', energy: 'VIRTA', hygiene: 'PUHTAUS', health: 'TERVEYS', discipline: 'TAVAT' },
-    rows: { name: 'NIMI', stage: 'VAIHE', age: 'IKÄ', grows: 'KASVAA', number: 'NUMERO', trait: 'LUONNE' },
+    rows: { name: 'NIMI', stage: 'VAIHE', age: 'IKÄ', grows: 'KASVAA', number: 'NUMERO', trait: 'LUONNE', hobby: 'HARRASTUS' },
     grown: 'ON AIKUINEN', notSoon: 'EI VIELÄ', inAWhile: 'MYÖHEMMIN', soon: 'PIAN', anyMoment: 'IHAN KOHTA',
   },
   result: { win: 'VOITIT!', lose: 'HÄVISIT', score: (n) => `PISTEET ${n}`, best: 'UUSI ENNÄTYS!', first: 'PERHEEN PARAS!' },
@@ -687,6 +745,7 @@ const FI: Messages = {
     memory: { title: 'MUISTI', help: ['TOISTA ÄÄNET', 'SAMASSA JÄRJESTYKSESSÄ', 'NAPIT A, B JA C', 'VOITTO: 5 KIERROSTA'] },
     darts: { title: 'TIKKA', help: ['PYSÄYTÄ TÄHTÄIN ENSIN', 'SIVU-, SITTEN PYSTY-', 'SUUNNASSA. 5 TIKKAA.', '100 PISTETTÄ VOITTAA'] },
     bubbles: { title: 'KUPLAT', help: ['PUHKO KUPLAT RENKAISSA', 'MUTTA VARO PIIKKEJÄ!', 'A, B JA C: OMA RENGAS', '12 KUPLAA VOITTAA'] },
+    fishing: { title: 'ONKIMINEN', help: ['ODOTA, ETTÄ KOHO', 'UPPOAA, JA VEDÄ!', 'PIKKU NYKÄYS EI RIITÄ.', '8 KALAA VOITTAA'] },
     tower: { title: 'TORNI', help: ['RAKENNA KORKEA TORNI!', 'YLI JÄÄVÄ OSA PUTOAA.', 'MIKÄ NAPPI: PUDOTA', '8 KERROSTA VOITTAA'] },
   },
   play: {
@@ -733,13 +792,24 @@ const FI: Messages = {
     buttonA: 'A: seuraava', buttonB: 'B: valitse', buttonC: 'C: takaisin',
     close: 'Sulje',
     backupTitle: 'Varmuuskopio',
-    backupLabel: 'Lemmikkisi koodi. Sen avulla voit siirtää lemmikin toiseen laitteeseen tai selaimeen.',
+    backupWhy: 'Puhelin tallentaa lemmikistäsi itse kopion palvelimellemme. Jos puhelin hajoaa tai vaihtuu, saat lemmikin takaisin tällä koodilla. Kirjoita se talteen!',
+    backupPrivacy: 'Kopio on lukittu: vain tämä koodi avaa sen, emmekä voi lukea sitä. Ikääsi siinä ei ole.',
+    backupNone: 'Kopiota ei vielä ole. Ensimmäinen tehdään, kun muna on kuoriutunut.',
+    backupFailed: 'Palvelimeen ei saada yhteyttä. Kopio tallennetaan myöhemmin.',
+    backupOff: 'Lopeta ja poista kopio',
+    backupOffSure: 'Kyllä, poista kopio',
+    backupOn: 'Ota varmuuskopiointi käyttöön',
+    backupIsOff: 'Automaattinen varmuuskopiointi on pois päältä.',
+    backupLong: 'Pitkä koodi',
+    backupWait: 'Hetkinen…',
+    backupOffline: 'Lemmikkiä ei saatu haettua. Tarkista verkkoyhteys ja yritä uudelleen.',
+    backupLabel: 'Koko peli yhtenä pitkänä koodina. Se toimii myös ilman verkkoyhteyttä.',
     backupCopy: 'Kopioi koodi',
-    restoreLabel: 'Palauta lemmikki liittämällä koodi tähän.',
+    restoreLabel: 'Palauta lemmikki kirjoittamalla sen varmuuskoodi tähän.',
     restore: 'Palauta',
     restoreSure: 'Kyllä, korvaa lemmikkini',
     restoreWarning: 'Tämä korvaa tämän laitteen lemmikin, pisteet ja albumin.',
-    codeBad: 'Koodi ei toimi. Tarkista, että kopioit sen kokonaan.',
+    codeBad: 'Koodi ei toimi. Tarkista, että jokainen kirjain on oikein.',
     copied: 'Kopioitu. Säilytä koodi varmassa paikassa.',
     copyYourself: 'Kopioi valittu koodi itse.',
     shareTitle: 'Jaa lemmikkisi',
@@ -811,7 +881,7 @@ const FI: Messages = {
     welcomeWhy: 'Muna odottaa sinua. Se kuoriutuu viidessä minuutissa.',
     welcomeStart: 'Aloita uudella munalla',
     welcomeHave: 'Minulla on jo lemmikki',
-    welcomePaste: 'Liitä lemmikkisi koodi tähän.',
+    welcomePaste: 'Kirjoita lemmikkisi varmuuskoodi tähän.',
     welcomeRestore: 'Tuo lemmikkini tänne',
   },
 };

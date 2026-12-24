@@ -6,6 +6,7 @@ import { Screen } from '../src/display/screen';
 import type { Button } from '../src/games/types';
 import { MESSAGES, setLanguage } from '../src/i18n';
 import { act, newEgg, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const SUMMER = new Date(2026, 6, 1, 12).getTime();
 const WINTER = new Date(2026, 1, 1, 12).getTime();
@@ -19,7 +20,7 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}, now = SUMMER)
   const app = new App({ save, now: () => now, persist: () => {}, beep: () => {}, bigMoments: () => true });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
-  return { app, press, wait, enter: () => press('AAAAAAAAB' + 'AAAAAAA' + 'B') };
+  return { app, press, wait, enter: () => choose(app, 'more', 'HOME', 'SAUNA') };
 }
 type Game = ReturnType<typeof play>;
 /** Throws water whenever it gets too cool, as a careful player would. */

@@ -9,6 +9,7 @@ import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { CARE_MIN_HEALTH } from '../src/sim/config';
 import { act, advanceInCare, newEgg, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const NOON = new Date(2026, 5, 3, 12).getTime();
 const HOUR = 3_600_000;
@@ -46,7 +47,8 @@ async function twoPhones(changes: Partial<Pet> = {}): Promise<[Phone, Phone]> {
   return [a, b];
 }
 const ask = async (p: Phone) => {
-  p.press('AAAAAAAAB' + 'AAAAAB' + 'AAAB' + 'B' + 'B');
+  choose(p.app, 'more', 'FAMILY', 'PET SITTING');
+  p.press('BB');
   p.wait(2300);
   await settle();
 };

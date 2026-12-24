@@ -1,6 +1,7 @@
 import { hasGlyph } from '../display/font';
-import { isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, WEEKENDS, weekOf, type CareLog, type DuelReport, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
+import { isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
+import { MAX_SKILL, tidyHobby, tidyPractice } from '../hobby';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type GameId, type Language } from '../i18n';
 import { tidyPhotos, type Photo } from '../photo';
@@ -59,6 +60,9 @@ export interface Membership {
   parts: WinReport[];
   /** How often the pets have met each relative's, and how close a friendship has been celebrated. */
   friends: Record<string, { met: number; told: number }>;
+  /** Greetings and throws of the ball, still to be delivered. */
+  cards: CardReport[];
+  throws: ThrowReport[];
 }
 export interface Guest { needs: Needs; log: CareLog }
 
@@ -193,6 +197,7 @@ function parseFamily(value: unknown): Membership | null {
     visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
     wins: list(family.wins, isWins), since: Number.isInteger(family.since) ? family.since! : 0,
     stays: list(family.stays, isStayReport), duels: list(family.duels, isDuelReport), parts: list(family.parts, isWins),
+    cards: list(family.cards, isCardReport), throws: list(family.throws, isThrow),
     friends: Object.fromEntries(Object.entries(family.friends ?? {}).filter(([, f]) => Number.isInteger(f?.met) && Number.isInteger(f?.told)).map(([id, { met, told }]) => [id, { met, told }])),
     guests: Object.fromEntries(Object.entries(family.guests ?? {}).filter(([, g]) => isNeeds(g?.needs) && isLog(g?.log))),
   };
@@ -254,6 +259,9 @@ export function parseSave(text: string | null): Save | null {
       upset: 0,
       caffeine: 0,
       toy: 0,
+      practice: {},
+      hobby: null,
+      skill: 0,
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
       ...(data.pet as Partial<Pet>),
@@ -262,6 +270,9 @@ export function parseSave(text: string | null): Save | null {
     pet.name = cleanName(pet.name);
     pet.worn = tidyOutfits(pet.worn);
     pet.traits = tidyTraits(pet.traits);
+    pet.practice = tidyPractice(pet.practice);
+    pet.hobby = tidyHobby(pet.hobby);
+    pet.skill = pet.hobby ? Math.max(1, Math.min(MAX_SKILL, Math.floor(pet.skill))) : 0;
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     const holiday = Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null;
     return {

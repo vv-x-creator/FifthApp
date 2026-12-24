@@ -9,6 +9,7 @@ import { GARDEN_HAPPY } from '../sim/config';
 import { cheer, isAlive } from '../sim/pet';
 import type { App } from './app';
 import { drawPlant, PatchScene, PLANTS } from './patch';
+import { SaunaScene } from './sauna';
 import { ListScene, type Scene } from './scenes';
 import { onSale } from './seasons';
 
@@ -20,8 +21,6 @@ export function openHome(app: App, back: () => void, index = 0): void {
   const again = (at: number) => () => openHome(app, back, at);
   const shop = (row: number, items: HomeItem[]) => () => { app.beep('confirm'); app.go(new ShopScene(app, items, again(row))); };
   app.go(new ListScene(app, words.sign(app.save.coins), back, [
-    { label: words.room, run: shop(0, HOME_ITEMS.filter(isIndoors)) },
-    { label: words.garden, run: shop(1, HOME_ITEMS.filter((item) => !isIndoors(item))) },
     {
       label: words.goOut,
       run: () => {
@@ -32,9 +31,12 @@ export function openHome(app: App, back: () => void, index = 0): void {
           return app.beep('refuse');
         }
         app.beep('confirm');
-        app.go(new GardenScene(app, again(2)));
+        app.go(new GardenScene(app, again(0)));
       },
     },
+    { label: t().sauna.title, run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); } },
+    { label: words.room, run: shop(2, HOME_ITEMS.filter(isIndoors)) },
+    { label: words.garden, run: shop(3, HOME_ITEMS.filter((item) => !isIndoors(item))) },
   ], index));
 }
 

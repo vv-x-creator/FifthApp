@@ -10,6 +10,7 @@ import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { OUTFITS, tidyOutfits, toggleOutfit } from '../src/outfits';
 import { FORMS, TEEN_FORMS, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const day = (month: number, date: number) => new Date(2026, month - 1, date, 12).getTime();
 afterEach(() => setLanguage('fi'));
@@ -71,7 +72,8 @@ it('rewards what has been done, also before outfits existed', () => {
 
 it('hands over sunglasses at the beach', () => {
   const game = play();
-  game.press('AAAAAAAAB' + 'AAAAAA' + 'BB');
+  choose(game.app, 'more', 'MY PET', 'HOLIDAY');
+  game.press('B');
   game.wait(2100);
   expect(game.app.describe()).toContain('on holiday');
   game.wait(1000);
@@ -84,7 +86,7 @@ it('hands over sunglasses at the beach', () => {
 
 it('puts things on and off in the wardrobe, one per place', () => {
   const game = play({ outfits: ['santa', 'crown', 'scarf'] });
-  game.press('AAAAAAAAB' + 'AAAAA' + 'B');
+  choose(game.app, 'more', 'MY PET', 'OUTFITS');
   expect(game.app.describe()).toBe('OUTFITS 1/16: SANTA HAT, IN THE CLOSET');
   game.press('B');
   expect(game.app.describe()).toBe('OUTFITS 1/16: SANTA HAT, WEARING IT');

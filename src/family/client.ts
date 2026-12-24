@@ -4,9 +4,10 @@ import { advanceInCare, needsOf, resume, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
 import { duelGame } from './duel';
 import { guestPet } from './guest';
+import { isGreeting, type Greeting } from './greetings';
 import {
   BOARDS, GAME_VERSION, isView, isWeekend, weekendOf, weekOf,
-  type BoardId, type FamilyError, type CareLog, type Duel, type DuelReport, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
+  type Ball, type BoardId, type FamilyError, type CareLog, type Duel, type DuelReport, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
   type Stay, type StayReport, type SyncRequest, type VisitKind, type WeekendKind, type WinReport,
 } from './protocol';
 
@@ -26,7 +27,7 @@ const bondAfter = (met: number): Bond => (met >= BEST_FRIENDS_AT ? 2 : met >= FR
 const TIMEOUT_MS = 12_000;
 
 export const cardOf = ({ pet, holiday, home }: Save): PetCard =>
-  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }) });
+  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }), ...(pet.hobby && { hobby: pet.hobby }) });
 
 /**
  * Keeps in touch with the family server. The game never waits for it: scores and visits are kept in
@@ -93,7 +94,7 @@ export class FamilyClient {
     const reply = await this.post<JoinReply>(code === null ? '/create' : '/join', request);
     if ('error' in reply) return reply.error;
     if (!isView(reply.view)) return 'offline';
-    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view), stays: [], guests: {}, duels: [], parts: [], friends: {} } });
+    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view), stays: [], guests: {}, duels: [], parts: [], friends: {}, cards: [], throws: [] } });
     this.keep(reply.view);
     return null;
   }
@@ -136,8 +137,8 @@ export class FamilyClient {
   private async deliverOnce(): Promise<void> {
     const sent = this.app.save.family;
     if (!sent) return;
-    const { scores, visits, taken, wins, stays, duels, parts } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, duels, parts, parties: true, version: GAME_VERSION };
+    const { scores, visits, taken, wins, stays, duels, parts, cards, throws } = sent;
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, duels, parts, cards, throws, parties: true, version: GAME_VERSION };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
 
     const { family } = this.app.save;
@@ -158,6 +159,8 @@ export class FamilyClient {
             parts: family.parts.filter((w) => !reply.view.weekend || w.week >= reply.view.week || !parts.includes(w)),
             stays: family.stays.filter((s) => !reply.view.stays || !stays.includes(s)),
             duels: family.duels.filter((d) => !reply.view.duels || !duels.includes(d)),
+            cards: family.cards.filter((c) => !reply.view.cards || !cards.includes(c)),
+            throws: family.throws.filter((b) => !reply.view.balls || !throws.includes(b)),
             guests: Object.fromEntries(Object.entries(family.guests).filter(([id]) => !reply.view.stays || reply.view.stays.some((s) => s.id === id))),
           },
         });
@@ -197,6 +200,77 @@ export class FamilyClient {
     const family = this.app.save.family!;
     this.app.update({ family: { ...family, taken: [...family.taken, mail.id], friends: met(family.friends, mail.from) } });
     void this.sync();
+  }
+
+  /** The next greeting to read. One that this version can't show waits for a newer one. */
+  nextCard(): { id: string; text: Greeting; from: Member } | null {
+    for (const { id, from: sender, text } of this.current?.cards ?? []) {
+      const from = this.members.find((m) => m.id === sender);
+      if (from && isGreeting(text) && !this.app.save.family!.taken.includes(id)) return { id, text, from };
+    }
+    return null;
+  }
+
+  /** Whoever sent it can be answered at once, even if they've been greeted today. */
+  takeCard(id: string, from: Member): void {
+    const family = this.app.save.family!;
+    const { [cardKey(from)]: _, ...visited } = family.visited;
+    this.app.update({ family: { ...family, taken: [...family.taken, id], visited } });
+    void this.sync();
+  }
+
+  /** False with a server from before greetings and balls. */
+  get knowsCards(): boolean {
+    return this.current?.cards !== undefined;
+  }
+
+  canGreet = (to: Member): boolean => this.app.save.family?.visited[cardKey(to)] !== today(this.app.now());
+
+  greet(to: Member, text: Greeting): void {
+    const { family } = this.app.save;
+    if (!family) return;
+    this.app.update({ family: { ...family, cards: [...family.cards, { id: newId(), to: to.id, text }], visited: { ...this.todaysVisits(), [cardKey(to)]: today(this.app.now()) } } });
+    void this.sync();
+  }
+
+  // --- The ball ------------------------------------------------------------
+
+  get knowsBalls(): boolean {
+    return this.current?.balls !== undefined;
+  }
+
+  /** The ball between the player and a relative, counting a throw that hasn't been delivered yet. */
+  ballWith(member: Member): Ball {
+    const ball = this.current?.balls?.find((b) => b.with === member.id) ?? { with: member.id, mine: true, count: 0, best: 0, moves: 0 };
+    const thrown = this.app.save.family?.throws.find((b) => b.to === member.id && b.moves === ball.moves);
+    if (!thrown) return ball;
+    const count = thrown.hit ? ball.count + 1 : 1;
+    return { ...ball, mine: false, count, best: Math.max(ball.best, count), moves: ball.moves + 1 };
+  }
+
+  throwTo(member: Member, hit: boolean): void {
+    const { family } = this.app.save;
+    const { mine, moves } = this.ballWith(member);
+    if (!family || !mine) return;
+    this.app.update({ family: { ...family, throws: [...family.throws.filter((b) => b.to !== member.id), { to: member.id, moves, hit }] } });
+    this.app.did('throw');
+    void this.sync();
+  }
+
+  /** Balls the player has seen coming but left for later. */
+  private readonly leftBalls = new Set<string>();
+  leaveBall(member: Member): void {
+    this.leftBalls.add(`${member.id}:${this.ballWith(member).moves}`);
+  }
+
+  /** Relatives whose ball is on its way to the player, and who are there to get it back. */
+  get throwers(): Member[] {
+    return this.relatives.filter((member) => canPlayBall(member) && this.ballWith(member).moves > 0 && this.ballWith(member).mine);
+  }
+
+  /** The next one to bring up by itself. */
+  nextBall(): Member | null {
+    return this.throwers.find((member) => !this.leftBalls.has(`${member.id}:${this.ballWith(member).moves}`)) ?? null;
   }
 
   /** Reports a finished game, best or not: it may still be this week's best, a win for the challenge, or part of the weekend's work. */
@@ -478,16 +552,20 @@ export class FamilyClient {
     return this.app.save.family?.visited[visitKey(to, kind)] !== today(this.app.now());
   }
 
+  /** Older days don't matter any more. */
+  private todaysVisits(): Record<string, number> {
+    const day = today(this.app.now());
+    return Object.fromEntries(Object.entries(this.app.save.family?.visited ?? {}).filter(([, when]) => when === day));
+  }
+
   visit(to: Member, kind: VisitKind): void {
     const { family } = this.app.save;
     if (!family) return;
-    const day = today(this.app.now());
-    const recent = Object.entries(family.visited).filter(([, when]) => when === day);
     this.app.update({
       family: {
         ...family,
         visits: [...family.visits, { id: newId(), to: to.id, kind }],
-        visited: { ...Object.fromEntries(recent), [visitKey(to, kind)]: day },
+        visited: { ...this.todaysVisits(), [visitKey(to, kind)]: today(this.app.now()) },
         friends: met(family.friends, to.id),
       },
     });
@@ -507,6 +585,9 @@ function addWin(wins: WinReport[], week: number): WinReport[] {
   const count = (wins.find((w) => w.week === week)?.count ?? 0) + 1;
   return [...wins.filter((w) => w.week !== week).slice(-3), { week, count }];
 }
+/** A pet that's an egg, gone or on holiday can't catch. */
+export const canPlayBall = ({ card: { stage, away } }: Member) => stage !== 'egg' && stage !== 'dead' && !away;
+const cardKey = (to: Member) => `${to.id}:card`;
 const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' || kind === 'party' ? kind : 'gift'}`;
 /** Changes at midnight, wherever the phone is. */
 const today = (now: number) => Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);

@@ -7,6 +7,7 @@ import { drawPet } from '../src/display/pet-view';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { act, advance, FORMS, inheritance, rewardPlay, TEEN_FORMS, tidyTraits, TRAITS, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 afterEach(() => setLanguage('fi'));
 const dayOf = (now: number) => { const d = new Date(now); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; };
@@ -153,13 +154,13 @@ it('shows the generations in the family tree', () => {
   let save = play(now, {}, { form: 'good', stage: 'dead', causeOfDeath: 'age', ageMinutes: 9 * 1440 }).app.save;
   save = nextGeneration(remember(save), now);
   const { app, press } = play(now, { past: save.past, generation: 2 }, { name: 'PIP', traits: save.pet.traits });
-  press('AAAAAAAAB' + 'AB' + 'AAB');
+  choose(app, 'more', 'MY PET', 'ALBUM', 'FAMILY TREE');
   expect(app.describe()).toBe('FAMILY TREE: 2. PIP (KIND); 1. LUNA (NOTHING INHERITED)');
   app.draw(new Screen());
   press('CC');
-  expect(app.describe()).toBe('MORE menu: ALBUM');
+  expect(app.describe()).toBe('MY PET menu: ALBUM');
   const egg = play(now, { past: save.past, generation: 2, pet: save.pet });
   egg.app.setPet(save.pet);
-  egg.press('AAAAAAAAB' + 'AB' + 'AAB');
+  choose(egg.app, 'more', 'MY PET', 'ALBUM', 'FAMILY TREE');
   expect(egg.app.describe()).toBe('FAMILY TREE: 2. - (???); 1. LUNA (NOTHING INHERITED)');
 });

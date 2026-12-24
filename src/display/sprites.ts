@@ -504,3 +504,14 @@ export const HEDGEHOG: Sprite = ['.....#.#.#.....', '...#.#####.#...', '..######
 export const BULLFINCH: Sprite = ['...####.....', '..######....', '.###o####...', '######o###..', '..oooo#####.', '.#oooo######', '.#ooooo#####', '..#oooo####.', '...#ooo###..', '....#####...', '.....#.#....', '....##.##...'];
 export const APPLE: Sprite = ['....#....', '...#.....', '.###.###.', '#oo###oo#', '#ooooooo#', '#ooooooo#', '.#ooooo#.', '..##.##..'];
 export const CHEST: Sprite = ['..########..', '.#oooooooo#.', '#oooooooooo#', '############', '#oooo##oooo#', '#oooo##oooo#', '#oooooooooo#', '############'];
+export const FISH: Sprite = ['...###...#', '.##ooo#.##', '#o#ooo###.', '#ooooo###.', '.##ooo#.##', '...###...#'];
+// Postcards.
+export const CLOVER: Sprite = ['..##.##..', '.#oo#oo#.', '#oooooo##', '.#ooooo#.', '##oo#ooo#', '#oo###oo#', '.##.#.##.', '....#....', '...#.....', '..#......'];
+export const EASTER_EGG: Sprite = ['..###..', '.#ooo#.', '#o#o#o#', '##o#o##', '#ooooo#', '#######', '#o#o#o#', '.#ooo#.', '..###..'];
+// Hobbies.
+export const DRUM: Sprite = ['.#############.', '#ooooooooooooo#', '.#############.', '.#x#oo#x#oo#x#.', '.##ooo##ooo###.', '.#oo##oo##oo##.', '.#x#oo#x#oo#x#.', '..###########..'];
+export const EASEL: Sprite = [
+  '......#......', '#############', '#ooooooooooo#', '#ooooooooooo#', '#ooooooooooo#', '#ooooooooooo#', '#ooooooooooo#', '#ooooooooooo#', '#ooooooooooo#',
+  '#ooooooooooo#', '#############', '...#..#..#...', '...#..#..#...', '..#...#...#..', '..#...#...#..', '.#....#....#.', '.#.........#.',
+];
+export const CAN: Sprite = ['....####..', '...#....#.', '#..######.', '##.#ooooo#', '.###ooooo#', '..##ooooo#', '...#ooooo#', '....#####.'];

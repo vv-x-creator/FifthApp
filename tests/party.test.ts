@@ -7,6 +7,7 @@ import { cardOf } from '../src/family/client';
 import type { Button } from '../src/games/types';
 import { MESSAGES, setLanguage } from '../src/i18n';
 import { act, advance, drunkenness, isHungover, needsOf, newEgg, type Action, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const CHRISTMAS = new Date(2026, 11, 24, 12).getTime();
 const SUMMER = new Date(2026, 6, 1, 12).getTime();
@@ -152,7 +153,8 @@ it('passes out on the floor, and wakes with a headache', () => {
 
 it('is settled from the settings, and leaves no trace when turned off', () => {
   const game = play({}, { drunk: 60, hangover: 100, chocolate: 2 });
-  game.press('AAAAAAAAB' + 'AAAAB' + 'AAAA');
+  choose(game.app, 'more', 'SETTINGS');
+  game.press('AAAA');
   expect(game.app.describe()).toBe('SETTINGS menu: AGE');
   game.press('B');
   expect(game.state.asked).toBe(1);
@@ -172,7 +174,7 @@ it('gives children no hint that adults get more', () => {
     };
     app.setAdult(adult);
     look();
-    press('AAAAAAAAB' + 'AAAAB');
+    choose(app, 'more', 'SETTINGS');
     for (let i = 0; i < 5; i++) { look(); press('A'); }
     return texts;
   };

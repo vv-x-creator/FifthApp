@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string) => page.locator(`[data-button="${name}"]`);
-const status = (page: Page) => page.getByRole('status');
+const status = (page: Page) => page.locator('#status');
 const savedPet = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).pet);
 
 /** Pretends the page was opened from the home screen. */
@@ -25,6 +25,29 @@ async function begin(page: Page) {
   await page.getByRole('button', { name: 'In English' }).click();
   await page.getByRole('button', { name: 'Start with a new egg' }).click();
   await answerAge(page, '9');
+}
+
+/** Goes through the rows of the open menu to these, one menu after another, and opens each. */
+async function pick(page: Page, ...rows: string[]) {
+  // The status follows a moment after the tap.
+  const tap = async (key: string) => {
+    const before = (await status(page).textContent())!;
+    await button(page, key).tap();
+    await expect(status(page)).not.toHaveText(before);
+  };
+  for (const [i, row] of rows.entries()) {
+    await expect(status(page)).toContainText(/^Valikko|menu:/);
+    for (let n = 0; n < 20 && !(await status(page).textContent())!.includes(`: ${row}`); n++) await tap('A');
+    await expect(status(page)).toContainText(`: ${row}`);
+    if (i < rows.length - 1) await tap('B');
+    else await button(page, 'B').tap(); // may well open a window instead
+  }
+}
+/** Opens the last icon, and then these rows. */
+async function more(page: Page, ...rows: string[]) {
+  for (const key of 'AAAAAAAAB') await button(page, key).tap();
+  await expect(status(page)).toContainText(/^Valikko LISÄÄ|MORE menu/);
+  await pick(page, ...rows);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -76,11 +99,12 @@ test('one tap is one press, and the keyboard works too', async ({ page }) => {
 
 test('a backup restores the pet in a different browser', async ({ page, browser }) => {
   const openBackup = async (p: Page) => {
-    for (const key of 'AAAAAAAABAAAABAAAB') await button(p, key).tap();
+    await more(p, 'SETTINGS', 'BACKUP');
     await expect(p.getByRole('dialog')).toBeVisible();
   };
   await begin(page);
-  for (const key of 'AAAAAAAABAAAABABCCC') await button(page, key).tap();
+  await more(page, 'SETTINGS', 'SHELL');
+  for (const key of 'CCC') await button(page, key).tap();
   await expect(page.locator('body')).toHaveAttribute('data-shell', 'blue');
   await openBackup(page);
   const code = await page.locator('#backup-code').inputValue();
@@ -102,7 +126,7 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
 
 test('shares a picture through the phone, or saves it where sharing is missing', async ({ page }) => {
   const openShare = async () => {
-    for (const key of 'AAAAAAAABAAAB') await button(page, key).tap();
+    await more(page, 'MY PET', 'SHARE');
     await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
   };
   await page.addInitScript(() => {
@@ -285,7 +309,7 @@ async function grownPet(browser: Browser, name: string, { outfits = ['santa', 's
 
 test('two relatives form a family, compare scores and send a gift', async ({ browser }) => {
   const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
-  const openFamily = async (page: Page) => { for (const key of 'AAAAAAAABAAAAAB') await button(page, key).tap(); };
+  const openFamily = async (page: Page) => { await more(page, 'PERHE'); };
 
   await openFamily(äiti);
   await äiti.locator('#family-nick').fill('Äiti');
@@ -304,12 +328,15 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await expect(ville.locator('#family-members')).toHaveText('VILLE, ÄITI');
   await ville.getByRole('button', { name: 'Sulje' }).tap();
 
-  await button(ville, 'B').tap(); // the menu is still on the family row
-  for (const key of 'BBAAAA') await button(ville, key).tap(); // all-time scores, fifth game
+  await pick(ville, 'PERHE', 'TAVOITTEET', 'TULOKSET');
+  for (const key of 'BAAAA') await button(ville, key).tap(); // all-time scores, fifth game
   await expect(status(ville)).toContainText('HYPPY, KAIKKI AJAT: 1. VILLE 5, 2. ÄITI 4');
-  for (const key of 'CAAB') await button(ville, key).tap();
+  await button(ville, 'C').tap();
+  await pick(ville, 'HAASTE');
   await expect(status(ville)).toContainText('VIIKON HAASTE: 20 VOITTOA YHDESSÄ, 0/20');
-  for (const key of 'CAAAAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
+  for (const key of 'CC') await button(ville, key).tap();
+  await pick(ville, 'KYLÄILE');
+  for (const key of 'BBB') await button(ville, key).tap(); // give Äiti a flower
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
 
   await äiti.reload();
@@ -321,7 +348,8 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
     await button(äiti, 'C').tap(); // past the flower, and the scarf it earns
     await expect(status(äiti)).toContainText('LUNA', { timeout: 500 });
   }).toPass();
-  for (const key of 'AAAAAAAABAAAAAB' + 'AAAB' + 'BB') await button(äiti, key).tap();
+  await more(äiti, 'PERHE', 'VIE HOITOON');
+  for (const key of 'BB') await button(äiti, key).tap();
   await expect(status(äiti)).toContainText('LUNA on hoidossa: VILLE. ODOTTAA VASTAUSTA');
   await expect(async () => {
     await ville.reload();
@@ -345,7 +373,7 @@ test('two relatives see the New Year in together, with fireworks over the page',
   const date = '2026-12-31T20:00:00Z';
   const [äiti, ville] = [await grownPet(browser, 'LUNA', { adult: true, date }), await grownPet(browser, 'PULLA', { date })];
   const form = async (page: Page, nick: string, code: string | null) => {
-    for (const key of 'AAAAAAAABAAAAAB') await button(page, key).tap();
+    await more(page, 'PERHE');
     await page.locator('#family-nick').fill(nick);
     if (code) await page.locator('#family-code').fill(code);
     await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
@@ -355,7 +383,8 @@ test('two relatives see the New Year in together, with fireworks over the page',
     return invite;
   };
   await form(ville, 'Ville', await form(äiti, 'Äiti', null));
-  for (const key of 'BABB' + 'BAAAB') await button(ville, key).tap();
+  await pick(ville, 'PERHE', 'KYLÄILE');
+  for (const key of 'B' + 'BAAAB') await button(ville, key).tap();
   await expect(status(ville)).toHaveText('KIPPIS!'); // a child's pet has juice, without a question
   await expect(status(ville)).toHaveText('HYVÄÄ UUTTA VUOTTA!', { timeout: 15_000 });
   await ville.waitForTimeout(1200);
@@ -384,7 +413,7 @@ test('turns on notifications, and shows one that arrives', async ({ browser }) =
     }) as unknown as PushSubscription;
   });
   await page.reload();
-  for (const key of 'AAAAAAAABAAAAB' + 'AAAAB') await button(page, key).tap();
+  await more(page, 'ASETUKSET', 'ILMOITUKSET');
   await page.getByRole('button', { name: 'Ota ilmoitukset käyttöön' }).tap();
   await expect(page.locator('#notify-message')).toHaveText('Ilmoitukset ovat päällä. Ensimmäinen on jo matkalla.');
   await page.getByRole('button', { name: 'Sulje' }).tap();
@@ -448,7 +477,8 @@ test('asks about notifications when first opened from the home screen, but not i
 
 test('a pet on holiday stays there until called home', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA');
-  for (const key of 'AAAAAAAAB' + 'AAAAAAAB' + 'B') await button(page, key).tap();
+  await more(page, 'OMA LEMMIKKI', 'LOMA');
+  await button(page, 'B').tap();
   await expect(status(page)).toContainText('LUNA on lomalla rannalla');
   const before = await savedPet(page);
   await page.reload();
@@ -496,7 +526,8 @@ test('asks the age once, and gives grown-ups more to play with', async ({ browse
 
 test('spends an evening at the bar', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA', { adult: true, date: '2026-10-13T18:00:00Z' });
-  for (const key of 'AAB' + 'AAAAAAAA' + 'B') await button(page, key).tap();
+  for (const key of 'AAB') await button(page, key).tap();
+  await pick(page, 'BAARI');
   await expect(status(page)).toHaveText('Valikko BAARI: 20 KOLIKKOA: TIKKA 0');
   for (const key of 'AB') await button(page, key).tap();
   await expect(status(page)).toContainText('KOLIKOT 20, PANOS 5');
@@ -511,7 +542,7 @@ test('spends an evening at the bar', async ({ browser }) => {
 
 test('takes the pet to the sauna and into the water', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA', { date: '2026-07-01T12:00:00Z' });
-  for (const key of 'AAAAAAAAB' + 'AAAAAAAAB') await button(page, key).tap();
+  await more(page, 'KOTI', 'SAUNA');
   await expect(status(page)).toHaveText('SAUNA: saisi olla lämpimämpi. A LÖYLYÄ C ULOS');
   for (let i = 0; i < 2; i++) {
     await button(page, 'A').tap();
@@ -534,4 +565,57 @@ test('unwraps the Santa hat at Christmas and wears it from then on', async ({ br
   await button(page, 'B').tap();
   await expect(status(page)).toContainText('LUNA (aikuinen)');
   expect((await savedPet(page)).worn).toEqual(['santa']);
+});
+
+test('a lost phone is no loss: the pet comes back with its code', async ({ browser }) => {
+  const old = await grownPet(browser, 'MÖYKKY');
+  await more(old, 'ASETUKSET', 'VARMUUSKOPIO');
+  await expect(old.locator('#own-code')).toHaveText(/^\w{4}-\w{4}-\w{4}$/);
+  const code = (await old.locator('#own-code').textContent())!;
+  await expect(old.locator('#backup-status')).toContainText('Tallennettu viimeksi');
+
+  const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+  const next = await context.newPage();
+  await installed(next);
+  await next.goto('/');
+  await next.getByRole('button', { name: 'Minulla on jo lemmikki' }).tap();
+  await next.locator('#welcome-code').fill('AAAA-AAAA-AAAA');
+  await next.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
+  await expect(next.locator('#welcome-message')).toContainText('Koodi ei toimi');
+  await next.locator('#welcome-code').fill(code.toLowerCase());
+  await next.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
+  // Asked again, because the copy doesn't have the answer. The introduction isn't needed twice.
+  await next.locator('#age-input').fill('9');
+  await next.locator('#age button').tap();
+  await expect(status(next)).toContainText('MÖYKKY (aikuinen)');
+  await more(next, 'ASETUKSET', 'VARMUUSKOPIO');
+  await expect(next.locator('#own-code')).toHaveText(code); // the copy came along
+});
+
+test('relatives send a postcard and play ball', async ({ browser }) => {
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  let code = '';
+  for (const [page, nick] of [[äiti, 'Äiti'], [ville, 'Ville']] as const) {
+    await more(page, 'PERHE');
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    code = (await page.locator('#family-invite').textContent())!;
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+  }
+  await pick(ville, 'PERHE', 'POSTIKORTTI', 'ÄITI', 'TSEMPPIÄ!');
+  await ville.waitForTimeout(500);
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toHaveText('KORTTI LÄHTI!');
+  await button(ville, 'A').tap();
+  await pick(ville, 'PALLO', 'ÄITI');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('1');
+
+  await äiti.reload();
+  await expect(status(äiti)).toContainText('VILLE: TSEMPPIÄ!');
+  await äiti.waitForTimeout(1000);
+  await button(äiti, 'C').tap();
+  await expect(status(äiti)).toContainText('VILLE. '); // and the ball after the card
 });

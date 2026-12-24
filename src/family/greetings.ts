@@ -1,0 +1,21 @@
+import { seasonAt, type SeasonId } from '../app/seasons';
+import { isChristmas } from '../app/wardrobe';
+
+/** What a postcard can say. Ready-made, so that nobody has to read anything else. The words are in i18n.ts. */
+const ALWAYS = ['morning', 'night', 'miss', 'hug', 'congrats', 'thanks', 'luck', 'visit'] as const;
+const SEASONAL = ['christmas', 'newyear', 'easter', 'vappu', 'midsummer'] as const;
+export const GREETINGS = [...ALWAYS, ...SEASONAL];
+export type Greeting = (typeof GREETINGS)[number];
+
+export const isGreeting = (text: string): text is Greeting => (GREETINGS as string[]).includes(text);
+
+/** What there is to say just now, with the season's greetings first. */
+export function greetingsAt(now: number): Greeting[] {
+  const season = seasonAt(now);
+  const date = new Date(now);
+  const timely = SEASONAL.filter((text) => text === season as SeasonId | null
+    || (text === 'christmas' && isChristmas(now) && date.getMonth() === 11 && season !== 'newyear')
+    // The new year is wished in advance, and for some days after.
+    || (text === 'newyear' && ((date.getMonth() === 11 && date.getDate() >= 27) || (date.getMonth() === 0 && date.getDate() <= 7))));
+  return [...timely, ...ALWAYS];
+}
