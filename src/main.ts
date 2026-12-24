@@ -120,11 +120,17 @@ function paint(): void {
 
 let last = performance.now();
 function frame(time: number): void {
-  // Long gaps (a hidden tab) must not fast-forward a minigame; the pet catches up by clock.
-  app.tick(Math.min(50, Math.max(0, time - last)));
+  requestAnimationFrame(frame); // first, so that a mistake somewhere can't stop the game for good
+  const passed = Math.min(50, Math.max(0, time - last));
   last = time;
-  paint();
-  requestAnimationFrame(frame);
+  try {
+    // Long gaps (a hidden tab) must not fast-forward a minigame; the pet catches up by clock.
+    app.tick(passed);
+    paint();
+  } catch (error) {
+    console.error(error);
+    app.home();
+  }
 }
 requestAnimationFrame(frame);
 

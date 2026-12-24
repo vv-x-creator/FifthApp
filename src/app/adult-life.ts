@@ -177,7 +177,8 @@ class CrisisScene implements Scene {
     s.sprite(sprite, 72 - sprite[0]!.length / 2, 38 + Math.sin(this.time / 400) * 2);
     [[52, 48, 2], [48, 53, 1]].forEach(([x, y, size]) => s.rect(x!, y!, size!, size!));
     s.text(life.price(TOY_PRICE), 47, 60);
-    s.text(life.have(this.app.save.coins), 47, 69);
+    const have = life.have(this.app.save.coins);
+    s.text(have, Math.min(47, WIDTH - have.length * 4), 69); // a fortune takes more room
     s.centered(life.crisisKeys, 87);
   }
   describe(): string {
