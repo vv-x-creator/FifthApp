@@ -5,6 +5,7 @@ import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { newEgg, type Pet } from '../sim/pet';
 import type { App } from './app';
+import { LATEST_NEWS } from './releases';
 import type { Scene } from './scenes';
 
 const FLOOR = 46;
@@ -32,7 +33,7 @@ export class IntroScene implements Scene {
     if (button === 'A') {
       if (this.page > 0) this.turn(-1);
     } else if (button === 'C' || this.page === PAGES - 1) {
-      app.update({ introduced: true });
+      app.update({ introduced: true, caughtUp: LATEST_NEWS });
       this.done();
     } else this.turn(1);
   }

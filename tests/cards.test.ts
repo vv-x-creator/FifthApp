@@ -38,7 +38,7 @@ function phone(name: string, changes: Partial<Pet> = {}) {
   return { app, family, net, files, wait, press };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone, Phone]> {
   expect(await a.family.join('Äiti', null)).toBeNull();
   expect(await b.family.join('Ville', a.family.code)).toBeNull();

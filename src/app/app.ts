@@ -6,6 +6,8 @@ import type { Weather } from '../family/protocol';
 import { ActScene } from '../family/acts';
 import { PresentScene } from '../family/present';
 import { DrawingScene } from '../family/drawing';
+import { LATEST_NEWS } from './releases';
+import { WhatsNewScene } from './whats-new';
 import type { Sender } from '../family/wall-window';
 import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
@@ -405,6 +407,8 @@ export class App {
     // The beach is a fine place to put on sunglasses, but visitors wait at home.
     const relaxing = this.scene instanceof HolidayScene && this.scene.settled && !this.notice;
     if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
+    // After an update, before anything else.
+    if (this.save.introduced && this.save.caughtUp < LATEST_NEWS) return this.go(new WhatsNewScene(this, () => this.home(), this.save.caughtUp));
     const arrival = relaxing ? null : this.family?.nextArrival();
     if (arrival) {
       this.say(t().family.here(arrival.nick));

@@ -309,7 +309,7 @@ async function grownPet(browser: Browser, name: string, { outfits = ['santa', 's
       energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
       snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
     };
-    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult }));
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult, caughtUp: 99 }));
   }, { petName: name, outfits, adult });
   await page.goto('/');
   return page;
@@ -847,4 +847,26 @@ test('the family writes and draws on its wall, and a drawing goes as a gift', as
   const [gift] = await äiti.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).gifts);
   expect(gift).toMatchObject({ kind: 'drawing', nick: 'VILLE' });
   expect(gift.art).toMatch(/^[\w-]{171}$/);
+});
+
+test('after an update the next start opens a present with what is new, once', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA');
+  await page.evaluate(() => {
+    const { caughtUp: _, ...old } = JSON.parse(localStorage.getItem('pet-save')!);
+    localStorage.setItem('pet-save', JSON.stringify(old));
+  });
+  await page.reload();
+  await expect(status(page)).toContainText('UUTTA PELISSÄ! 5 UUTTA JUTTUA');
+  await expect(page.locator('#stage')).toBeVisible();
+  await expect(page.locator('#stage')).toBeHidden({ timeout: 15_000 });
+  for (const title of ['PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
+    await button(page, 'B').tap();
+    await expect(status(page)).toContainText(title);
+  }
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('LUNA');
+  await page.reload();
+  await expect(status(page)).toContainText('LUNA');
+  await page.waitForTimeout(500);
+  await expect(status(page)).toContainText('LUNA');
 });

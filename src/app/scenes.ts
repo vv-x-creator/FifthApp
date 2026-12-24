@@ -23,6 +23,7 @@ import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './c
 import { CareScene } from '../family/stay';
 import { DailyScene } from './daily';
 import { openHome } from './home';
+import { WhatsNewScene } from './whats-new';
 import { IntroScene } from './intro';
 import { PhotosScene } from './photos';
 import { HolidayHelpScene } from './holiday';
@@ -385,6 +386,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     // Looks the same whatever the answer was, so that nobody learns there's something to gain.
     { label: words.age, run: () => app.openAge() },
     { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, 6 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
+    { label: t().whatsNew.menu, run: () => { app.beep('confirm'); app.go(new WhatsNewScene(app, () => openSettings(app, back, 7 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
   ], index));
 }
 

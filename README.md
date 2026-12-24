@@ -22,6 +22,9 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 
 After the question about age comes a short introduction (`src/app/intro.ts`), the same for everyone. It can be read again in the settings.
 
+After an update, the next start opens a present with everything new in it, a page for each thing (`src/app/whats-new.ts`). It's shown once, and can
+be read again in SETTINGS > WHAT'S NEW. New players don't get it. To tell of something new, add a release to `src/app/releases.ts`, with words in `src/i18n.ts` and a picture.
+
 ## Controls
 
 | Button | Keys | Does |

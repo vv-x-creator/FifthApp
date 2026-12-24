@@ -263,6 +263,18 @@ const EN = {
     nextWeek: 'NEW QUIZ ON MONDAY', won: 'YOU WON THE QUIZ!', lost: 'SO CLOSE!', you: 'YOU',
   },
   /** What the game is about, for new players. The same for everyone. */
+  /** Shown after an update. */
+  whatsNew: {
+    title: 'NEW IN THE GAME!', many: (n: number) => (n === 1 ? '1 NEW THING' : `${n} NEW THINGS`), menu: "WHAT'S NEW", hello: 'HELLO!',
+    keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B TO THE GAME', only: 'B TO THE GAME' },
+    pages: {
+      wall: { title: "THE FAMILY'S WALL", lines: ['WRITE TO YOUR FAMILY IN', 'YOUR OWN WORDS, AND', 'GIVE HEARTS TO OTHERS.'], where: 'FAMILY > WALL' },
+      drawing: { title: 'DRAWINGS', lines: ['DRAW WITH YOUR FINGER.', 'HANG IT ON THE WALL OR', 'GIVE IT ON A VISIT.'], where: 'FAMILY > VISIT' },
+      visits: { title: 'MORE FUN ON VISITS', lines: ['WAVE, HAVE COFFEE, PLAY', 'AND BRING GIFTS WHILE', 'BOTH ARE IN THE GAME.'], where: 'FAMILY > VISIT' },
+      quick: { title: 'QUICK MENU', lines: ['PRESS B AT HOME AND', 'SEE AT ONCE WHAT IS', 'GOOD TO DO JUST NOW.'], where: 'HOME > B' },
+      weather: { title: 'REAL WEATHER', lines: ['WHEN IT SNOWS OUTSIDE,', 'IT SNOWS IN THE GAME.', 'CHOOSE YOUR TOWN.'], where: 'SETTINGS > WEATHER' },
+    },
+  },
   intro: {
     keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B START' },
     pages: [
@@ -811,6 +823,17 @@ const FI: Messages = {
   quiz: {
     menu: 'TIETOVISA', title: 'VIIKON TIETOVISA', rules: ['6 KYSYMYSTÄ, 1 YRITYS', 'VASTASSA VAKIOVIERAAT'], keys: 'B ALOITA  C POIS',
     nextWeek: 'UUSI VISA MAANANTAINA', won: 'VOITIT VISAN!', lost: 'EI AIVAN RIITTÄNYT!', you: 'SINÄ',
+  },
+  whatsNew: {
+    title: 'UUTTA PELISSÄ!', many: (n) => (n === 1 ? '1 UUSI JUTTU' : `${n} UUTTA JUTTUA`), menu: 'MITÄ UUTTA', hello: 'MOIKKA!',
+    keys: { first: 'B SEURAAVA  C OHITA', middle: 'A TAKAS B SEUR. C OHITA', last: 'A TAKAISIN  B PELIIN', only: 'B PELIIN' },
+    pages: {
+      wall: { title: 'PERHEEN SEINÄ', lines: ['KIRJOITA PERHEELLE', 'OMIN SANOIN JA ANNA', 'MUILLE SYDÄMIÄ.'], where: 'PERHE > SEINÄ' },
+      drawing: { title: 'PIIRROKSET', lines: ['PIIRRÄ SORMELLA KUVA.', 'RIPUSTA SE SEINÄLLE TAI', 'ANNA LAHJAKSI KYLÄSSÄ.'], where: 'PERHE > KYLÄILE' },
+      visits: { title: 'KYLÄSSÄ TAPAHTUU', lines: ['VILKUTA, JUO KAHVIT,', 'LEIKI JA TUO LAHJOJA,', 'KUN OLETTE YHTÄ AIKAA.'], where: 'PERHE > KYLÄILE' },
+      quick: { title: 'PIKAVALIKKO', lines: ['PAINA KOTONA B, NIIN', 'NÄET HETI, MITÄ NYT', 'KANNATTAA TEHDÄ.'], where: 'KOTONA > B' },
+      weather: { title: 'OIKEA SÄÄ', lines: ['KUN ULKONA SATAA LUNTA,', 'PELISSÄKIN SATAA.', 'VALITSE KAUPUNKI.'], where: 'ASETUKSET > SÄÄ' },
+    },
   },
   intro: {
     keys: { first: 'B SEURAAVA  C OHITA', middle: 'B SEURAAVA  C OHITA', last: 'A TAKAISIN  B ALOITA' },

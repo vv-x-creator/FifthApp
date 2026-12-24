@@ -1,3 +1,4 @@
+import { LATEST_NEWS } from './releases';
 import { hasGlyph } from '../display/font';
 import { TOWNS, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type Town, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
 import { PLACES, PLANT_KINDS, tidyBook, type Book, type Place } from '../book';
@@ -146,6 +147,8 @@ export interface Save {
   music: boolean;
   /** Whether the player has been told what the game is about. */
   introduced: boolean;
+  /** The latest release whose new features the player has been told of. New players needn't be. */
+  caughtUp: number;
 }
 export const SEEDS = PLANT_KINDS;
 export type Seed = (typeof SEEDS)[number];
@@ -167,7 +170,7 @@ const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 export function newSave(now: number, language: Language = 'fi'): Save {
   return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
-    yard: { owned: [], placed: [], day: 0 }, introduced: false,
+    yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: LATEST_NEWS,
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
 }
 
@@ -380,6 +383,7 @@ export function parseSave(text: string | null): Save | null {
       cups: { told: Number.isInteger(data.cups?.told) ? data.cups!.told : 0, seen: Number.isInteger(data.cups?.seen) ? data.cups!.seen : 0 },
       music: data.music !== false,
       // Whoever has told their age before this existed knows the game already.
+      caughtUp: Number.isInteger(data.caughtUp) ? data.caughtUp! : 0,
       introduced: typeof data.introduced === 'boolean' ? data.introduced : typeof data.adult === 'boolean',
     };
   } catch {
