@@ -1,6 +1,7 @@
 import type { Weather, WeatherKind } from '../family/protocol';
 import { noise } from './moments';
 import type { Screen } from './screen';
+import { CLOUD } from './sprites';
 
 /** No sun, moon or stars to be seen. */
 export const isOvercast = (sky: Weather | null): boolean => sky !== null && sky.kind !== 'sun';
@@ -9,7 +10,7 @@ const wrap = (n: number, size: number) => ((n % size) + size) % size;
 /** What comes down between two edges. `shift` moves it along with the ground. */
 export function drawFall(s: Screen, kind: WeatherKind, time: number, left: number, right: number, top: number, floor: number, shift = 0): void {
   const [width, height] = [right - left, floor - top];
-  const many = Math.max(4, Math.round((width * height) / 330));
+  const many = Math.max(4, Math.round((width * height) / (kind === 'snow' ? 190 : 230)));
   if (kind === 'snow') {
     for (let i = 0; i < many; i++) s.set(left + wrap(noise(i + 40) * width + Math.sin(time / 700 + i) * 3 - shift, width), top + Math.floor(wrap(time / (50 + (i % 4) * 12) + noise(i) * height, height)));
   } else if (kind === 'rain' || kind === 'thunder') {
@@ -30,11 +31,6 @@ export function drawFall(s: Screen, kind: WeatherKind, time: number, left: numbe
 /** Heavy clouds, in place of the sun. */
 export function drawClouds(s: Screen, time: number, shift = 0): void {
   for (let i = 0; i < 4; i++) {
-    const x = wrap(time / 420 + i * 34 - shift / 4, 136) - 30;
-    const y = 18 + (i % 2) * 6;
-    s.rect(x + 5, y - 3, 11, 3);
-    s.rect(x, y, 24, 4);
-    s.rect(x + 6, y - 2, 9, 2, false);
-    s.rect(x + 1, y, 22, 3, false);
+    s.sprite(CLOUD, Math.round(wrap(time / 420 + i * 34 - shift / 4, 136) - 24), 13 + (i % 2) * 5);
   }
 }

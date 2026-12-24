@@ -30,8 +30,8 @@ export function drawAct(s: Screen, own: Pet, other: Pet, kind: ActKind, mine: bo
   }
   if (kind === 'coffee') {
     const sip = time % 1400 > 800;
-    drawPet(s, own, LEFT, FLOOR, { ...pose, mood: sip ? 'eating' : 'happy', look: 1 });
-    drawPet(s, other, RIGHT, FLOOR, { ...pose, mood: sip ? 'happy' : 'eating', look: -1 });
+    drawPet(s, own, LEFT - 6, FLOOR, { ...pose, mood: sip ? 'eating' : 'happy', look: 1 });
+    drawPet(s, other, RIGHT + 7, FLOOR, { ...pose, mood: sip ? 'happy' : 'eating', look: -1 });
     s.rect(37, 69, 21, 2);
     s.rect(47, 71, 2, 8);
     for (const x of [38, 49]) {

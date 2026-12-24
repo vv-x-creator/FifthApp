@@ -346,6 +346,8 @@ export const SHELF_SPRITES = {
   teddy: ['.##...##.', '#oo###oo#', '#ooooooo#', '.#o#o#o#.', '.#oo#oo#.', '.#ooooo#.', '#oo###oo#', '#oo#.#oo#', '.##...##.'],
   necklace: ['.#.....#.', '#.......#', '#.......#', '#.......#', '.#.....#.', '..#...#..', '...###...', '..#ooo#..', '...###...'],
 } satisfies Record<string, Sprite>;
+export const CLOUD: Sprite = ['.......#####........', '....###ooooo##......', '..##oooooooooo###...', '.#ooooooooooooooo##.', '#oooooooooooooooooo#', '#oooooooooooooooooo#', '.##################.'];
+export const COTTAGE: Sprite = ['....#....', '..##o##..', '##ooooo##', '#########', '.#ooooo#.', '.#o##oo#.', '.#o##oo#.', '.#######.'];
 export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];
 export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'];
 

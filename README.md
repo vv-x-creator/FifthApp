@@ -27,7 +27,7 @@ After the question about age comes a short introduction (`src/app/intro.ts`), th
 | Button | Keys | Does |
 |---|---|---|
 | A | Left arrow, A, 1 | Next |
-| B | Down arrow, Enter, Space, B, 2 | Confirm |
+| B | Down arrow, Enter, Space, B, 2 | Confirm. At home with nothing chosen: a quick menu of what the pet needs, visitors, visits and going out (`src/app/shortcuts.ts`) |
 | C | Right arrow, Escape, C, 3 | Back |
 
 ## Rules
@@ -147,7 +147,7 @@ nothing happens to the pet meanwhile. It sends a postcard halfway and brings a s
 
 ## Pet sitting
 
-FAMILY > PET SITTING asks a relative to look after the pet. The owner's phone keeps the pet itself, on holiday: only its needs
+MORE > MY PET > PET SITTING asks a relative to look after the pet. The owner's phone keeps the pet itself, on holiday: only its needs
 (hunger, joy and so on) travel, and come back when it's fetched home. So it can always be fetched, even without a connection,
 and is then as it left. In care it doesn't age, grow or die, and its health stops falling at 30. The relative's phone does the
 looking after (`src/family/stay.ts`), and the server passes messages on. The first pet looked after earns the relative a chef's hat.
@@ -179,9 +179,26 @@ water each other's plants: it makes up for a day without water. The yard is deco
 
 ## Visitors
 
-While someone visits, their pet walks onto the host's home screen, if the host has the game open. Phones ask the server every ten seconds who is
-there and whether there is any mail (`/here`, kept light on purpose), and a visitor stays for two minutes after its player has left. Gifts brought on
-visits are kept in ALBUM > GIFTS (`src/app/gifts.ts`), the latest 60 of them.
+While someone visits, their pet walks onto the host's home screen, if the host has the game open. Phones ask the server every ten seconds, or every
+two and a half while two players are together, who is there and whether there is any mail (`/here`, kept light on purpose), and a visitor stays for two minutes after its player has left. Gifts brought on
+visits are kept in ALBUM > GIFTS (`src/app/gifts.ts`), the latest 60 of them. One can be put on display at home.
+
+The host and the visitor can wave, have coffee and play, and each sees at once what the other does (`src/family/acts.ts`). The day's first moment
+with someone makes the pet happier.
+
+Besides the free flower, cake and ball, a visitor can bring one gift a day bought with coins, with a ready-made greeting (`src/gifts.ts`,
+`src/family/present.ts`). These travel as postcards, so older versions leave them waiting until they're updated.
+
+## Family news
+
+FAMILY > NEWS lists the last two weeks: visits, gifts, records, new and grown pets, new members and goals reached (`server/news.ts`,
+`src/family/family-news.ts`). Friends from other families aren't in it.
+
+## Weather
+
+SETTINGS > WEATHER brings the real weather of Jyväskylä, Tampere or Helsinki into the garden, the shared yard and the window at home. It's off until
+a town is chosen. The phone tells only the town to our own server, which asks [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) at most twice an hour
+for each (`server/weather.ts`, `src/weather.ts`). Without an answer the last known weather stays for three hours.
 
 ## Tournament
 
@@ -201,7 +218,7 @@ silent while the pet sleeps or is ill, and in the games where one has to listen.
 
 ## Postcards
 
-FAMILY > POSTCARD sends a picture of your pet with one of a few ready-made greetings, once a day to each relative. A card can always be
+FAMILY > CARDS AND GAMES > POSTCARD sends a picture of your pet with one of a few ready-made greetings, once a day to each relative. A card can always be
 answered. Nobody can write their own words, so nothing needs watching over. Greetings are in `src/family/greetings.ts`, some only in
 their season; a phone that doesn't know one yet keeps it until it's updated.
 
@@ -241,7 +258,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

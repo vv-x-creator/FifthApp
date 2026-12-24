@@ -10,7 +10,7 @@ import type { KeptGift } from '../gifts';
 import type { Scene } from './scenes';
 
 const PER_SHELF = 5;
-const SHELVES = [31, 48, 65];
+const SHELVES = [28, 44, 60];
 const PER_PAGE = PER_SHELF * SHELVES.length;
 
 /** Everything visitors have brought, the newest first, and who it's from. */
@@ -61,10 +61,10 @@ export class GiftsScene implements Scene {
       s.sprite(SHELF_SPRITES[kind], x + 1, y - 10);
     });
     const { kind, nick, note } = gifts[at]!;
-    s.centered(`${giftName(kind)} ${photoDate(gifts[at]!)}`, 69);
-    s.centered(nick, 75);
-    if (note) s.centered(`'${t().cards.texts[note]}'`, 81);
-    s.centered(this.keys, 89);
+    s.centered(`${giftName(kind)} ${photoDate(gifts[at]!)}`, 65);
+    s.centered(nick, 72);
+    if (note) s.centered(`'${t().cards.texts[note]}'`, 79);
+    s.centered(this.keys, 88);
   }
 
   describe(): string {
