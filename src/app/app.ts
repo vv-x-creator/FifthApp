@@ -1,5 +1,7 @@
 import { setLanguage, t, type GameId } from '../i18n';
 import type { FamilyClient } from '../family/client';
+import type { Vault } from './vault';
+import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
 import { DuelScene, VerdictScene } from '../family/duel';
@@ -59,6 +61,8 @@ export class App {
   family: FamilyClient | null = null;
   /** Set where there is a server to send notifications. */
   notifier: Notifier | null = null;
+  /** Keeps the backup, unless there's no server. */
+  vault: Vault | null = null;
   private notice: { text: string; ms: number } | null = null;
   /** News that needs no answer, along the bottom of the screen. */
   private banner: { text: string; ms: number } | null = null;
@@ -375,6 +379,8 @@ export class App {
     if (learned) return this.go(new SkillScene(this, learned));
     const trouble = relaxing ? null : nextTrouble(this);
     if (trouble) return this.go(trouble);
+    // Once there's a copy to get back, and the player isn't on the way to something else.
+    if (this.scene instanceof HomeScene && this.scene.lingered > 3000 && this.vault?.unseen) return this.go(new CodeScene(this));
     const surprise = this.scene instanceof HomeScene ? nextSurprise(this, this.scene.lingered) : null;
     if (surprise) this.go(surprise);
   }

@@ -28,10 +28,13 @@ export async function saveBackup(
   return { ok: true };
 }
 
-export async function readBackup(db: Database, { id }: Record<string, unknown>): Promise<{ data: string | null; at: number } | null> {
+/** Wrong codes are counted, so nobody can sit and try them. */
+export async function readBackup(db: Database, { id }: Record<string, unknown>, limit: () => Promise<void>): Promise<{ data: string | null; at: number } | null> {
   if (!isBackupId(id)) return null;
   const found = await db.prepare('SELECT data, at FROM backups WHERE id = ?').bind(await hash(id)).first<{ data: string; at: number }>();
-  return found ? { ...found } : { data: null, at: 0 };
+  if (found) return { ...found };
+  await limit();
+  return { data: null, at: 0 };
 }
 
 export async function dropBackup(db: Database, { id, phone }: Record<string, unknown>): Promise<{ ok: true } | null> {

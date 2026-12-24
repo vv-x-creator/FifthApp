@@ -179,11 +179,12 @@ Every game played helps, won or lost, and everyone gets the same reward when it'
 ## Backup
 
 The phone sends a copy of the game to the server every couple of hours and when the game is closed. MORE > SETTINGS > BACKUP shows a
-12-character code that brings it back on another phone, as it was when the copy was made. The code is made on the phone and
+code of four everyday Finnish words (`src/app/code-words.ts`, never remove any) that brings it back on another phone, as it was when the copy was made. The code is made on the phone and
 never sent: the copy is locked with it, and stored under a name worked out from it, so the server can neither read a copy nor tell whose
 it is. Whether the player is an adult, and anything that would show it, is left out, so the new phone asks again. A pet lives on one phone: once
 it has moved, the old phone gets a new code of its own. The player can stop the copying, which deletes the copy; copies untouched
-for 400 days are deleted too. The long `PET1-` codes from before still work, also without a connection. See `src/app/vault.ts` and
+for 400 days are deleted too. The game reminds of the code once, when the first copy has been made, and the player can send it to themselves. The 12-character
+codes made before there were words still work, and can be swapped for words. The long `PET1-` codes from before still work, also without a connection. See `src/app/vault.ts` and
 `server/backup.ts`.
 
 ## Family server

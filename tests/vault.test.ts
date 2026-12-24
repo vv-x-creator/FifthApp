@@ -3,6 +3,9 @@ import { deliver } from '../server/notify';
 import { memoryDatabase } from '../server/sqlite';
 import { handle, type Env } from '../server/worker';
 import { newSave, type Save } from '../src/app/save';
+import { App } from '../src/app/app';
+import { CODE_WORDS } from '../src/app/code-words';
+import { Screen } from '../src/display/screen';
 import { EVERY, portable, tidyCode, Vault, WHEN_LEAVING } from '../src/app/vault';
 import type { Pet } from '../src/sim/pet';
 
@@ -35,7 +38,7 @@ it('brings a pet to a new phone with nothing but its code', async () => {
   const old = phone();
   const save = game('MÖYKKY', { hunger: 40 });
   expect(await old.vault.update(save)).toBe(true);
-  expect(old.vault.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  expect(old.vault.code).toMatch(/^[A-ZÄÖ]+(-[A-ZÄÖ]+){3}$/);
   expect(old.vault.savedAt).toBe(NOON);
   clock += 9 * DAY;
   const found = await phone().vault.fetch(` ${old.vault.code.toLowerCase().replaceAll('-', ' ')}`);
@@ -163,4 +166,75 @@ it('has room for the biggest game there can be', async () => {
   const { vault } = phone();
   expect(await vault.update(big)).toBe(true);
   expect((await vault.fetch(vault.code) as Save).photos).toHaveLength(40);
+});
+
+it('makes codes of everyday words, and forgives how they are typed', () => {
+  expect(CODE_WORDS.length).toBeGreaterThanOrEqual(1000);
+  const plain = CODE_WORDS.map((w) => w.normalize('NFD').replace(/\p{M}/gu, ''));
+  expect(new Set(plain).size).toBe(CODE_WORDS.length);
+  for (const word of plain) expect(word).toMatch(/^[A-Z]{3,8}$/);
+  const code = 'KARHU-MÄYRÄ-SAUNA-KUU';
+  for (const text of ['karhu mayra sauna kuu', ' Karhu, Mäyrä, Sauna, Kuu. ', 'KARHU–MÄYRÄ–SAUNA–KUU', code.normalize('NFD'), 'karhu\nmäyrä\nsauna\nkuu',
+    `Tamagotchani varmuuskoodi:\n${code}\n\nSillä lemmikin saa takaisin: https://vv-x-creator.github.io/Tamagotcha/`]) expect(tidyCode(text), text).toBe(code);
+  for (const text of ['karhu mäyrä sauna', 'karhu mäyrä sauna kuu kissa', 'karhu mäyrä sauna xyzzy', 'https://vv-x-creator.github.io/Tamagotcha/']) expect(tidyCode(text), text).toBeNull();
+  // Twelve letters that could be of the old kind, too.
+  expect(tidyCode('kuu maa puu jää')).toBe('KUU-MAA-PUU-JÄÄ');
+  expect(new Set(Array.from({ length: 200 }, () => phone().vault.code)).size).toBe(200);
+});
+
+it('keeps an old code working, until the player swaps it for words', async () => {
+  const files = new Map([['pet-backup', JSON.stringify({ on: true, code: 'MDXCPR5KBEN7', phone: 'ABCDEFGHJKMNPQRS', at: 0, claim: false })]]);
+  const { vault, net } = phone(files);
+  await vault.update(game('LUNA'));
+  expect([vault.code, vault.oldCode]).toEqual(['MDXC-PR5K-BEN7', true]);
+  expect(await phone().vault.fetch('Koodi: mdxc-pr5k-ben7')).toMatchObject({ pet: { name: 'LUNA' } });
+  net.up = false;
+  expect(await vault.renew(game('LUNA'))).toBe(false);
+  expect(vault.code).toBe('MDXC-PR5K-BEN7');
+  net.up = true;
+  expect(await vault.renew(game('LUNA'))).toBe(true);
+  expect(vault.oldCode).toBe(false);
+  expect(await phone().vault.fetch(vault.code)).toMatchObject({ pet: { name: 'LUNA' } });
+  expect(await phone().vault.fetch('MDXC-PR5K-BEN7')).toBe('bad-code');
+  expect(await rows()).toHaveLength(1);
+});
+
+it('reminds of the code once, when there is a copy', async () => {
+  const { vault } = phone();
+  const save = { ...game('LUNA', { happy: 80, hunger: 80, energy: 80, hygiene: 90 }), language: 'en' as const, outfits: ['bow' as const], surprise: { day: 1e6, feted: 0 } };
+  let opened = 0;
+  const app = new App({ save, now: () => clock, persist: () => {}, beep: () => {}, hourOf: () => 12, openBackup: () => { opened++; } });
+  app.vault = vault;
+  const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
+  wait(5000);
+  expect(app.describe()).toContain('Your teen LUNA'); // nothing to open yet
+  await vault.update(app.save);
+  app.home();
+  wait(2000);
+  expect(app.describe()).toContain('Your teen LUNA');
+  wait(3000);
+  expect(app.describe()).toContain('KEEP YOUR CODE SAFE!');
+  app.press('B');
+  expect(opened).toBe(1);
+  wait(10_000);
+  expect(app.describe()).toContain('Your teen LUNA');
+  expect(vault.unseen).toBe(false);
+  // A new code needs keeping again. A restored pet's code is already known.
+  await vault.turnOff();
+  vault.turnOn();
+  await vault.update(app.save, 0);
+  expect(vault.unseen).toBe(true);
+  vault.adopt(vault.code);
+  await vault.update(app.save, 0);
+  expect(vault.unseen).toBe(false);
+});
+
+it('stops anyone from trying codes one after another', async () => {
+  const ask = async (n: number) => (await handle(new Request('https://x.test/restore', {
+    method: 'POST', body: JSON.stringify({ id: String(n).padStart(64, '0') }), headers: { 'CF-Connecting-IP': '192.0.2.1' },
+  }), env, clock)).status;
+  const answers: number[] = [];
+  for (let i = 0; i < 45; i++) answers.push(await ask(i));
+  expect(answers.filter((s) => s === 200)).toHaveLength(40);
+  expect(answers.at(-1)).toBe(429);
 });

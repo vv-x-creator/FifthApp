@@ -1,10 +1,13 @@
 import type { BackupRequest } from '../family/protocol';
 import { isAlive, resume, withoutTreats } from '../sim/pet';
+import { CODE_WORDS } from './code-words';
 import { parseSave, type Save, type Store } from './save';
 
-/** No letters or digits that look alike: the code is meant to be written on paper. */
+/** Codes made before there were words. They still work. No letters or digits in them look alike. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LENGTH = 12;
+/** With a thousand words this is far too many codes to try. */
+const WORDS = 4;
 const ROUNDS = 150_000;
 const SALT = 'tamagotcha-backup';
 const TIMEOUT_MS = 15_000;
@@ -24,6 +27,8 @@ interface Lock {
   at: number;
   /** True until the server knows that a pet restored here belongs to this phone now. */
   claim: boolean;
+  /** Whether the player has been shown the code. */
+  told: boolean;
 }
 
 export type Fetched = Save | 'bad-code' | 'offline';
@@ -37,12 +42,36 @@ const random = (length: number): string => {
   }
   return text;
 };
-/** Forgives lower case, spaces and dashes. Null if it can't be a code. */
-export function tidyCode(text: string): string | null {
-  const code = text.toUpperCase().replace(/[\s-]/g, '');
-  return code.length === LENGTH && [...code].every((c) => ALPHABET.includes(c)) ? code : null;
+/** Four words, every one as likely as any other. */
+function randomCode(): string {
+  const words: string[] = [];
+  while (words.length < WORDS) {
+    const [n] = crypto.getRandomValues(new Uint16Array(1));
+    const word = CODE_WORDS[n! % CODE_WORDS.length]!;
+    if (n! < 65536 - (65536 % CODE_WORDS.length) && !words.includes(word)) words.push(word);
+  }
+  return words.join('-');
 }
-export const prettyCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-');
+
+/** Dots are easily left out when typing, or missing from the keyboard. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+const spelling = new Map(CODE_WORDS.map((word) => [plain(word), word]));
+
+/** Forgives lower case, missing dots, any spaces and dashes, and a whole message pasted with the code in it. Null if there's no code. */
+export function tidyCode(text: string): string | null {
+  const clean = plain(text).replace(/[\u2010-\u2015\u2212]/g, '-');
+  for (const part of [clean, ...clean.split(/\s+/)]) {
+    const words = part.split(/[^A-Z0-9]+/).filter(Boolean).map((word) => spelling.get(word));
+    if (words.length === WORDS && words.every(Boolean)) return words.join('-');
+  }
+  for (const part of [clean, ...clean.split(/\s+/)]) {
+    const code = part.replace(/[\s-]/g, '');
+    if (code.length === LENGTH && [...code].every((c) => ALPHABET.includes(c)) && (part === clean || part.includes('-'))) return code;
+  }
+  return null;
+}
+const isOld = (code: string) => !code.includes('-');
+export const prettyCode = (code: string) => (isOld(code) ? code.replace(/(.{4})(?=.)/g, '$1-') : code);
 
 /** One half of what the code turns into names the copy, the other locks it. The server only ever sees the first. */
 async function keysOf(code: string): Promise<{ id: string; key: CryptoKey }> {
@@ -79,14 +108,14 @@ export class Vault {
   /** Read afresh each time, since another tab may have changed it. */
   private get lock(): Lock {
     try {
-      const { on, code, phone, at, claim } = JSON.parse(this.store.getItem(this.key) ?? '') as Partial<Lock>;
+      const { on, code, phone, at, claim, told } = JSON.parse(this.store.getItem(this.key) ?? '') as Partial<Lock>;
       if (tidyCode(code ?? '') === code && typeof phone === 'string' && phone.length === 16) {
-        return { on: on !== false, code: code!, phone, at: Number.isFinite(at) ? at! : 0, claim: claim === true };
+        return { on: on !== false, code: code!, phone, at: Number.isFinite(at) ? at! : 0, claim: claim === true, told: told === true };
       }
     } catch {
       // None yet.
     }
-    return this.keep({ on: true, code: random(LENGTH), phone: random(16), at: 0, claim: false });
+    return this.keep({ on: true, code: randomCode(), phone: random(16), at: 0, claim: false, told: false });
   }
 
   private keep(lock: Lock): Lock {
@@ -103,6 +132,19 @@ export class Vault {
   }
   get code(): string {
     return prettyCode(this.lock.code);
+  }
+  /** From before there were words. */
+  get oldCode(): boolean {
+    return isOld(this.lock.code);
+  }
+  /** True when there's a copy, but the player hasn't been shown the code that opens it. */
+  get unseen(): boolean {
+    const { on, at, told } = this.lock;
+    return on && at > 0 && !told;
+  }
+  seen(): void {
+    const { lock } = this;
+    if (!lock.told) this.keep({ ...lock, told: true });
   }
   /** When the server last took a copy, or 0. */
   get savedAt(): number {
@@ -162,7 +204,7 @@ export class Vault {
           this.keep({ ...lock, at: this.now(), claim: false });
           return true;
         }
-        this.keep({ ...lock, code: random(LENGTH), at: 0, claim: false });
+        this.keep({ ...lock, code: randomCode(), at: 0, claim: false, told: false });
       }
     } catch (error) {
       // An old browser, or a page without https. The long code still works.
@@ -196,7 +238,7 @@ export class Vault {
   /** From now on this phone keeps the copy up to date, and the one the pet came from no longer does. */
   adopt(text: string): void {
     const code = tidyCode(text);
-    if (code) this.keep({ ...this.lock, on: true, code, at: 0, claim: true });
+    if (code) this.keep({ ...this.lock, on: true, code, at: 0, claim: true, told: true });
   }
 
   turnOn(): void {
@@ -205,11 +247,20 @@ export class Vault {
 
   /** Deletes the copy, too. Returns false if the server couldn't be reached. */
   async turnOff(): Promise<boolean> {
+    await this.running; // or it might arrive after this
     const { code, phone } = this.lock;
     const { id } = await this.keysFor(code);
     if (!await this.post('/backup/off', { id, phone })) return false;
     // A later copy gets a new code, so that an old note never opens it by surprise.
-    this.keep({ on: false, code: random(LENGTH), phone, at: 0, claim: false });
+    this.keep({ on: false, code: randomCode(), phone, at: 0, claim: false, told: false });
+    return true;
+  }
+
+  /** Swaps the code for one made of words. The old one stops working. Returns false if the server couldn't be reached. */
+  async renew(save: Save): Promise<boolean> {
+    if (!await this.turnOff()) return false;
+    this.turnOn();
+    await this.update(save, 0);
     return true;
   }
 }

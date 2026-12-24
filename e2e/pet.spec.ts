@@ -9,6 +9,9 @@ const installed = (page: Page) => page.addInitScript(() => {
   Object.assign(navigator, { standalone: true });
   // Notifications have their own tests. Blank pages have no storage.
   if (location.protocol === 'http:') localStorage.getItem('pet-notify') ?? localStorage.setItem('pet-notify', '{"offered":true}');
+  // So does the reminder of the backup code. Every phone has a code of its own.
+  const some = (length: number) => Array.from({ length }, () => 'ABCDEFGHJK'[Math.floor(Math.random() * 10)]).join('');
+  if (location.protocol === 'http:') localStorage.getItem('pet-backup') ?? localStorage.setItem('pet-backup', JSON.stringify({ on: true, code: some(12), phone: some(16), at: 0, claim: false, told: true }));
 });
 /** Answers the question about age, which everyone gets once, and skips the introduction after it. */
 async function answerAge(page: Page, age: string, skip = true) {
@@ -36,6 +39,8 @@ async function pick(page: Page, ...rows: string[]) {
     await expect(status(page)).not.toHaveText(before);
   };
   for (const [i, row] of rows.entries()) {
+    // What was tapped just before must show first.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(status(page)).toContainText(/^Valikko|menu:/);
     for (let n = 0; n < 20 && !(await status(page).textContent())!.includes(`: ${row}`); n++) await tap('A');
     await expect(status(page)).toContainText(`: ${row}`);
@@ -288,11 +293,12 @@ test('keeps big moments on the pixel screen for people who want less motion', as
 });
 
 /** A phone with a grown pet, already on the home screen. */
-async function grownPet(browser: Browser, name: string, { outfits = ['santa', 'shades'], date = '', adult = false as boolean | null } = {}) {
+async function grownPet(browser: Browser, name: string, { outfits = ['santa', 'shades'], date = '', adult = false as boolean | null, reminded = true } = {}) {
   const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, timezoneId: 'UTC' });
   const page = await context.newPage();
   page.on('pageerror', (error) => { throw error; });
   await installed(page);
+  if (!reminded) await page.addInitScript(() => { if (!localStorage.getItem('pet-save')) localStorage.removeItem('pet-backup'); });
   if (date) await page.clock.setFixedTime(new Date(date));
   await page.addInitScript(({ petName, outfits, adult }) => {
     if (localStorage.getItem('pet-save')) return;
@@ -569,9 +575,17 @@ test('unwraps the Santa hat at Christmas and wears it from then on', async ({ br
 
 test('a lost phone is no loss: the pet comes back with its code', async ({ browser }) => {
   const old = await grownPet(browser, 'MÖYKKY');
+  await old.evaluate(() => Object.assign(navigator, { share: async ({ text }: ShareData) => { document.title = text!; } }));
   await more(old, 'ASETUKSET', 'VARMUUSKOPIO');
   await expect(old.locator('#own-code')).toHaveText(/^\w{4}-\w{4}-\w{4}$/);
+  await old.getByRole('button', { name: 'Vaihda helpompaan sanakoodiin' }).tap();
+  await expect(old.locator('#backup-message')).toContainText('Tässä on uusi koodisi');
+  await expect(old.locator('#own-code')).toHaveText(/^[A-ZÄÖ]+(-[A-ZÄÖ]+){3}$/);
   const code = (await old.locator('#own-code').textContent())!;
+  // The whole message can be pasted on the new phone.
+  await old.getByRole('button', { name: 'Lähetä koodi itselleni' }).tap();
+  const shared = await old.title();
+  expect(shared).toContain(code);
   await expect(old.locator('#backup-status')).toContainText('Tallennettu viimeksi');
 
   const context = await browser.newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
@@ -582,7 +596,7 @@ test('a lost phone is no loss: the pet comes back with its code', async ({ brows
   await next.locator('#welcome-code').fill('AAAA-AAAA-AAAA');
   await next.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
   await expect(next.locator('#welcome-message')).toContainText('Koodi ei toimi');
-  await next.locator('#welcome-code').fill(code.toLowerCase());
+  await next.locator('#welcome-code').fill(shared);
   await next.getByRole('button', { name: 'Tuo lemmikkini tänne' }).tap();
   // Asked again, because the copy doesn't have the answer. The introduction isn't needed twice.
   await next.locator('#age-input').fill('9');
@@ -618,4 +632,18 @@ test('relatives send a postcard and play ball', async ({ browser }) => {
   await äiti.waitForTimeout(1000);
   await button(äiti, 'C').tap();
   await expect(status(äiti)).toContainText('VILLE. '); // and the ball after the card
+});
+
+test('reminds of the backup code once, and shows it', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { reminded: false });
+  await expect(status(page)).toContainText('OTA KOODI TALTEEN!', { timeout: 20_000 });
+  await page.waitForTimeout(1000);
+  await button(page, 'B').tap();
+  await expect(page.locator('#own-code')).toHaveText(/^[A-ZÄÖ]+(-[A-ZÄÖ]+){3}$/);
+  await expect(page.locator('#backup-title')).toBeFocused(); // and no keyboard covers it
+  await expect(page.getByRole('button', { name: 'Vaihda helpompaan' })).toBeHidden();
+  await page.locator('#backup-close').tap();
+  await page.reload();
+  await page.waitForTimeout(5000);
+  await expect(status(page)).toContainText('LUNA (aikuinen)');
 });
