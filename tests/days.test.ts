@@ -16,6 +16,7 @@ import { HOME_ITEMS, seasonOf } from '../src/home';
 import { MESSAGES, setLanguage } from '../src/i18n';
 import { addPhoto, PHOTO_KINDS, posing, type Photo } from '../src/photo';
 import type { Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const DAY = 86_400_000;
 const JUNE = new Date(2026, 5, 3, 12).getTime(); // a Wednesday
@@ -154,14 +155,14 @@ it('makes room by letting go of the most ordinary first', () => {
 
 it('leafs through the album, newest first, and shares a picture', () => {
   const { app, press, shared } = play({ photos: [photo({ kind: 'hatch' }), photo({ kind: 'duel', guests: [{ ...photo().pet, name: 'PULLA' }] })] });
-  press('AAAAAAAAB' + 'AB' + 'B');
+  choose(app, 'more', 'MY PET', 'ALBUM', 'PHOTOS');
   expect(app.describe()).toBe('PHOTOS 1/2: WON A CONTEST LUNA + PULLA, 4.10.2024. A NEXT B SHARE C BACK');
   press('AB');
   expect(shared).toEqual([app.save.photos[0]]);
   press('C');
   expect(app.describe()).toBe('ALBUM menu: PHOTOS 2');
   const none = play();
-  none.press('AAAAAAAAB' + 'AB' + 'B');
+  choose(none.app, 'more', 'MY PET', 'ALBUM', 'PHOTOS');
   expect(none.app.describe()).toContain('NO PHOTOS YET');
   none.press('B');
   expect(none.shared).toEqual([]);
@@ -186,7 +187,8 @@ it.each(['fi', 'en'] as const)('draws every kind of photo (%s)', (language) => {
 
 it('grows a plant by watering it on different days, and forgives missed ones', () => {
   const { app, press, wait, later } = play({ coins: 10, daily: { day: dayOf(JUNE), tasks: ['water'], done: [] }, home: { owned: [], placed: [], day: dayOf(JUNE) } });
-  press('AAAAAAAAB' + 'A'.repeat(8) + 'B' + 'AAB' + 'B');
+  choose(app, 'more', 'HOME', 'GO OUTSIDE');
+  press('B');
   expect(app.describe()).toBe('STRAWBERRY: PRICE 3, YOURS 10. A NEXT  B SOW  C BACK');
   press('B');
   expect(app.save.patch).toEqual({ seed: 'strawberry', growth: 0, day: 0 });
@@ -224,7 +226,8 @@ it('sells decorations only in their season, but they can be used all year', () =
   expect(sold(6, 5)).toEqual([]);
   const { app, press } = play({ coins: 99, home: { owned: ['lights'], placed: [], day: 0 } });
   const toLights = 'A'.repeat(HOME_ITEMS.indexOf('lights'));
-  press('AAAAAAAAB' + 'A'.repeat(8) + 'B' + 'B' + toLights + 'B');
+  choose(app, 'more', 'HOME', 'FURNISH');
+  press(toLights + 'B');
   expect(app.save.home.placed).toEqual(['lights']);
   press('A');
   expect(app.describe()).toContain('EASTER EGGS 19/21: SOLD AT EASTER');
@@ -279,7 +282,7 @@ it('introduces the game page by page, and can be read again', () => {
   press('B');
   expect(done).toBe(1);
   expect(app.save.introduced).toBe(true);
-  press('AAAAAAAAB' + 'AAAAB' + 'AAAAA' + 'B');
+  choose(app, 'more', 'SETTINGS', 'HOW TO PLAY');
   expect(app.describe()).toContain('WELCOME!');
   press('C');
   expect(app.describe()).toBe('SETTINGS menu: HOW TO PLAY');

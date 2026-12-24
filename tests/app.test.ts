@@ -11,6 +11,7 @@ import { MESSAGES, setLanguage, type Language } from '../src/i18n';
 import type { StopBarSession } from '../src/games/stop-bar';
 import type { Button } from '../src/games/types';
 import type { Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const MIN = 60_000;
 const EN = MESSAGES.en;
@@ -69,7 +70,7 @@ it('remembers forms and past pets in the album', () => {
   expect(app.save.past).toMatchObject([{ generation: 1, stage: 'adult', form: 'good' }]);
   wait(8000);
   press('B');
-  press('AAAAAAAABAB' + 'AB');
+  choose(app, 'more', 'MY PET', 'ALBUM', 'CHARACTERS');
   expect(app.describe()).toContain('ALBUM 1/9: ???');
   press('AAA');
   expect(app.describe()).toBe('ALBUM 4/9: HOPPER, CARE AND MANNERS');
@@ -82,7 +83,7 @@ it('remembers forms and past pets in the album', () => {
 
 it('changes sound and shell from the menu', () => {
   const { app, press, stored } = setup();
-  press('AAAAAAAABAAAABB');
+  choose(app, 'more', 'SETTINGS', 'SOUND');
   expect(app.describe()).toBe('SETTINGS menu: SOUND OFF');
   press('AB');
   expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
@@ -223,7 +224,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, introduced: false, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [] }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, introduced: false, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -252,7 +253,7 @@ it('asks for a name right after hatching, once', () => {
 it('shows the name in stats, the album and shared text', () => {
   const { app, clock, press, wait, naming } = setup({ name: 'MÖYKKY', ageMinutes: 3 * 1440 });
   expect(app.describe()).toBe('Your teen MÖYKKY is fine.');
-  press('AAAAAAAABAAB');
+  choose(app, 'more', 'MY PET', 'NAME');
   expect(naming()).toBe(1);
   expect(shareText(app.save)).toContain('My pixel pet Möykky is 3 days old!');
   drawShareCard(new Screen(), app.save);
@@ -260,7 +261,8 @@ it('shows the name in stats, the album and shared text', () => {
   wait(8000);
   press('B');
   expect(app.pet.name).toBe('');
-  press('AAAAAAAABAB' + 'AB' + 'A'.repeat(9));
+  choose(app, 'more', 'MY PET', 'ALBUM', 'CHARACTERS');
+  press('A'.repeat(9));
   expect(app.describe()).toContain('MÖYKKY, NO.1:');
 });
 
@@ -268,7 +270,8 @@ it('speaks Finnish unless told otherwise, and switches from the settings', () =>
   expect(newSave(0).language).toBe('fi');
   const { app, press, stored } = setup({}, 'fi');
   expect(app.describe()).toBe('Lemmikkisi (teini): kaikki hyvin.');
-  press('AAAAAAAABAAAABAA');
+  choose(app, 'more', 'ASETUKSET');
+  press('AA');
   expect(app.describe()).toBe('Valikko ASETUKSET: KIELI SUOMI');
   press('B');
   expect(app.describe()).toBe('SETTINGS menu: LANGUAGE ENGLISH');
@@ -281,7 +284,7 @@ it('speaks Finnish unless told otherwise, and switches from the settings', () =>
 });
 
 it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (language) => {
-  const { ui: _u, say: _s, shareText: _t, menu: _m, stages, games, stats, forms, refusals, notices, away, list, shells, ...m } = MESSAGES[language];
+  const { ui: _u, savedAt: _v, say: _s, shareText: _t, menu: _m, stages, games, stats, forms, refusals, notices, away, list, shells, ...m } = MESSAGES[language];
   const fits = (text: string, max: number) => {
     expect(text.length, text).toBeLessThanOrEqual(max);
     for (const c of text.toUpperCase().replaceAll(' ', '')) expect(hasGlyph(c), `${c} in ${text}`).toBe(true);
@@ -325,6 +328,16 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(daily), pays(3, 5), oneDone(3), allDone(8)]) fits(text, 23);
   const { grew, kinds, empty, ...photos } = m.photos;
   for (const text of [...Object.values(grew), ...Object.values(kinds), ...empty, ...Object.values(photos)]) fits(text, 23);
+  const { texts, to, keys: cardKeys, ...cards } = m.cards;
+  for (const text of [...Object.values(texts), to('ÄÄÄÄÄÄÄÄÄÄ'), ...Object.values(cardKeys), ...Object.values(cards)]) fits(text, 23);
+  fits(cards.sent, 21);
+  // In a list, next to the edge of the screen.
+  for (const text of Object.values(texts)) fits(text, 19);
+  const { keys: ballKeys, score: rally, inRow, ...ball } = m.ball;
+  for (const text of [...Object.values(ballKeys), ...Object.values(ball), rally(999, 999), inRow(999)]) fits(text, 23);
+  fits(`ÄÄÄÄÄÄÄÄÄÄ ${ball.yours}`, 20);
+  for (const name of Object.values(m.hobby.names)) { fits(name, 11); for (const level of m.hobby.levels) fits(`${name}: ${level}`, 23); }
+  for (const text of [m.hobby.fresh, m.hobby.better]) fits(text, 23);
   for (const text of m.friends.notes) fits(text, 7); // next to a nickname
   for (const text of m.friends.titles) fits(text, 23);
   const { names: builds, built, starts, progress: played, ...weekend } = m.weekend;

@@ -9,6 +9,7 @@ import { isView, type FamilyView, type JoinReply } from '../src/family/protocol'
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import type { Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const NOON = new Date(2026, 5, 3, 12).getTime();
 const DAY = 86_400_000;
@@ -41,7 +42,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
   await a.family.sync();
   return [a, b];
 }
-const openDuels = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAAB' + 'AAAAAB');
+const openDuels = (p: Phone) => choose(p.app, 'more', 'FAMILY', 'CONTESTS');
 
 /** Lets the pet run into cactuses after some jumps, and leaves the result. */
 function playJump(p: Phone): number {
@@ -229,7 +230,7 @@ it('finds its way home when the last relative leaves during a contest', async ()
 
 it('goes home from the pages of a family that is no more', async () => {
   const [a, b] = await twoPhones();
-  a.press('AAAAAAAAB' + 'AAAAAB' + 'AB' + 'B'); // visiting Ville
+  choose(a.app, 'more', 'FAMILY', 'VISIT', 'VILLE'); // visiting Ville
   expect(a.app.describe()).toContain('PULLA');
   env.DB = memoryDatabase(); // the server has forgotten everyone
   await a.family.sync();

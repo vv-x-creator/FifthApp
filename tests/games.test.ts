@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES, isUnlocked } from '../src/games';
 import { CatchSession, LANES } from '../src/games/catch';
+import { biteTime, FishingSession } from '../src/games/fishing';
 import { JumpSession } from '../src/games/jump';
 import { leftRight } from '../src/games/left-right';
 import { MemorySession } from '../src/games/memory';
@@ -33,7 +34,7 @@ describe.each(GAMES)('$id', (game) => {
 
 it('unlocks games as the pet grows', () => {
   const open = (stage: Pet['stage']) => GAMES.filter((g) => isUnlocked(g, stage)).length;
-  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 4, 6, 8, 8]);
+  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 4, 7, 9, 9]);
 });
 
 it('left or right takes five guesses and is won by about half of guessers', () => {
@@ -148,4 +149,39 @@ describe.each(GAMES.filter((g) => g.streak))('endless $id', ({ streak }) => {
     expect(average).toBeLessThan(1.3);
     expect(Math.max(...scores)).toBeGreaterThan(5);
   });
+});
+
+/** Watches the float, and pulls this long after it goes under. */
+function fish(seed: number, reaction: number, seconds = 400): FishingSession {
+  const game = new FishingSession(ctx(seed));
+  let since = 0;
+  run(game, seconds, () => {
+    since = game.phase === 'bite' ? since + 16 : 0;
+    if (since >= reaction) game.press();
+  });
+  return game;
+}
+
+it('fishing rewards patience, and gets harder until the quickest miss', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    expect(fish(seed, 400).score).toBeGreaterThanOrEqual(8);
+    const quick = fish(seed, 300);
+    expect(quick.result).toMatchObject({ won: true });
+    expect(quick.score).toBeLessThan(30);
+  }
+  expect(biteTime(0)).toBeGreaterThan(900);
+  expect(biteTime(99)).toBe(260);
+});
+
+it('fishing cannot be won by hammering the button', () => {
+  for (const every of [16, 100, 250, 400]) {
+    let caught = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const game = new FishingSession(ctx(seed));
+      let wait = 0;
+      run(game, 200, () => { if ((wait -= 16) <= 0) { game.press(); wait = every; } });
+      caught += game.score;
+    }
+    expect(caught / 30, `every ${every} ms`).toBeLessThan(3);
+  }
 });

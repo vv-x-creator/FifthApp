@@ -146,14 +146,27 @@
     </dialog>
     <dialog id="backup" aria-labelledby="backup-title">
       <h1 id="backup-title" data-t="backupTitle"></h1>
-      <label for="backup-code" data-t="backupLabel"></label>
-      <textarea id="backup-code" rows="3" readonly></textarea>
-      <button type="button" id="backup-copy" data-t="backupCopy"></button>
+      <div id="backup-auto">
+        <div id="backup-on">
+          <p data-t="backupWhy"></p>
+          <p id="own-code"></p>
+          <button type="button" id="own-copy" data-t="backupCopy"></button>
+        </div>
+        <p id="backup-status" class="small" role="status"></p>
+      </div>
       <label for="restore-code" data-t="restoreLabel"></label>
-      <textarea id="restore-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <textarea id="restore-code" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <button type="button" id="restore" data-t="restore"></button>
       <p id="backup-message" role="alert"></p>
       <button type="button" id="backup-close" class="plain" data-t="close"></button>
+      <details id="backup-long">
+        <summary data-t="backupLong"></summary>
+        <label for="backup-code" data-t="backupLabel"></label>
+        <textarea id="backup-code" rows="3" readonly></textarea>
+        <button type="button" id="backup-copy" data-t="backupCopy"></button>
+      </details>
+      <p class="small" data-t="backupPrivacy"></p>
+      <button type="button" id="backup-toggle" class="link"></button>
     </dialog>
     <dialog id="share" aria-labelledby="share-title">
       <h1 id="share-title" data-t="shareTitle"></h1>

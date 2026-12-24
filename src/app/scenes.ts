@@ -25,7 +25,6 @@ import { BigMoment } from './interlude';
 import { seasonalFood } from './seasons';
 import { treats } from './party';
 import { TreeScene } from './tree';
-import { SaunaScene } from './sauna';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
@@ -223,7 +222,7 @@ export function openMore(app: App, back: () => void, index = 0): void {
   const words = t().list;
   const guests = app.family?.guests ?? [];
   // Pets in the player's care come first, and move the rest down.
-  const openAt = (row: number) => () => openMore(app, back, 1 + row + guests.length);
+  const openAt = (row: number) => () => openMore(app, back, row + guests.length);
   const { daily } = app.save;
   app.go(new ListScene(app, words.more, back, [
     ...guests.map(({ id, nick, pet }, i) => ({
@@ -233,41 +232,39 @@ export function openMore(app: App, back: () => void, index = 0): void {
     {
       label: t().daily.menu,
       note: () => (daily.day === app.today && daily.tasks.length ? `${daily.done.length}/${daily.tasks.length}` : ''),
-      run: () => { app.beep('confirm'); app.go(new DailyScene(app, openAt(-1))); },
+      run: () => { app.beep('confirm'); app.go(new DailyScene(app, openAt(0))); },
     },
-    { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(0)); } },
-    {
-      label: words.name,
-      run: () => {
-        if (app.pet.stage !== 'egg') return app.openName();
-        app.say(t().refusals['STILL AN EGG']);
-        app.beep('refuse');
-      },
-    },
-    { label: words.share, run: () => app.openShare() },
-    { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, openAt(3)); } },
-    ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, openAt(4)) }] : []),
+    ...(app.family ? [{ label: t().family.title, run: () => openFamily(app, app.family!, openAt(1)) }] : []),
+    ...(app.onHoliday ? [] : [{
+      label: t().home.title,
+      run: () => { app.beep('confirm'); openHome(app, openAt(app.family ? 2 : 1)); },
+    }]),
+    { label: words.own, run: () => { app.beep('confirm'); openOwn(app, openAt((app.family ? 2 : 1) + (app.onHoliday ? 0 : 1))); } },
+    { label: words.settings, run: () => { app.beep('confirm'); openSettings(app, openAt((app.family ? 3 : 2) + (app.onHoliday ? 0 : 1))); } },
+  ], index));
+}
+
+/** The pet itself: what it wears, what it's called, and what there is to remember. */
+function openOwn(app: App, back: () => void, index = 0): void {
+  const words = t().list;
+  const openAt = (row: number) => () => openOwn(app, back, row);
+  const refuseEgg = () => {
+    app.say(t().refusals['STILL AN EGG']);
+    app.beep('refuse');
+  };
+  app.go(new ListScene(app, words.own, back, [
     {
       label: t().wardrobe.title,
       run: () => {
-        if (!isAlive(app.pet)) {
-          app.say(t().refusals['STILL AN EGG']);
-          return app.beep('refuse');
-        }
+        if (!isAlive(app.pet)) return refuseEgg();
         app.beep('confirm');
-        app.go(new WardrobeScene(app, openAt(app.family ? 5 : 4)));
+        app.go(new WardrobeScene(app, openAt(0)));
       },
     },
-    ...(app.onHoliday ? [] : [{
-      label: t().holiday.title,
-      run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(app.family ? 6 : 5))); },
-    }, {
-      label: t().sauna.title,
-      run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); },
-    }, {
-      label: t().home.title,
-      run: () => { app.beep('confirm'); openHome(app, openAt(app.family ? 8 : 7)); },
-    }]),
+    { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(1)); } },
+    { label: words.name, run: () => (app.pet.stage === 'egg' ? refuseEgg() : app.openName()) },
+    { label: words.share, run: () => app.openShare() },
+    ...(app.onHoliday ? [] : [{ label: t().holiday.title, run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(4))); } }]),
   ], index));
 }
 
@@ -643,10 +640,11 @@ class StatsScene implements Scene {
         [words.grows, this.nextStage()],
         [words.number, `${save.generation}`],
         [words.trait, pet.stage !== 'egg' && pet.traits[0] ? t().tree.traits[pet.traits[0]] : '-'],
+        [words.hobby, pet.hobby ? t().hobby.names[pet.hobby] : '-'],
       ];
       rows.forEach(([label, value], i) => {
-        s.text(label!, 8, 18 + i * 11);
-        s.text(value!, 48, 18 + i * 11);
+        s.text(label!, 8, 16 + i * 10);
+        s.text(value!, 48, 16 + i * 10);
       });
     }
     s.centered(t().keys.stats, 86);
@@ -654,8 +652,8 @@ class StatsScene implements Scene {
 
   describe(): string {
     if (this.page === 1) {
-      const { name, stage } = this.app.pet;
-      return t().say.about(name, t().stages[stage], this.age(), this.nextStage());
+      const { name, stage, hobby, skill } = this.app.pet;
+      return t().say.about(name, t().stages[stage], this.age(), this.nextStage()) + (hobby ? ` ${t().stats.rows.hobby}: ${t().hobby.names[hobby]}, ${t().hobby.levels[skill - 1]}.` : '');
     }
     return this.bars().map(([label, value]) => `${label} ${Math.round(value)}`).join(', ');
   }

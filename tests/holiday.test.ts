@@ -7,6 +7,7 @@ import type { FamilyView } from '../src/family/protocol';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { advance, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const NOON = new Date(2026, 5, 3, 12).getTime();
 const DAY = 86_400_000;
@@ -20,7 +21,7 @@ function play(changes: Partial<Pet> = {}, given?: Save, start = NOON) {
   const app = new App({ save, now: () => state.now, persist: (s) => { state.saved = JSON.stringify(s); }, beep: () => {} });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
-  return { app, state, press, wait, leave: () => { press('AAAAAAAAB' + 'AAAAAA' + 'B' + 'B'); wait(2300); } };
+  return { app, state, press, wait, leave: () => { choose(app, 'more', 'MY PET', 'HOLIDAY'); press('B'); wait(2300); } };
 }
 
 it('keeps a pet exactly as it was, however long the holiday', () => {
@@ -115,8 +116,9 @@ it('shows relatives who is away, and holds visitors until the pet is home', () =
   const files = new Map([['view', JSON.stringify(view)]]);
   const store = { getItem: (k: string) => files.get(k) ?? null, setItem: () => {} };
   game.app.family = new FamilyClient(game.app, 'https://x.test', store, 'view', (async () => { throw new TypeError('offline'); }) as typeof fetch);
-  game.press('AAAAAAAAB' + 'AAAAAAA' + 'BB'); // one further down, below the family
-  game.app.update({ family: { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {}, duels: [], parts: [], friends: {} } });
+  choose(game.app, 'more', 'MY PET', 'HOLIDAY');
+  game.press('B');
+  game.app.update({ family: { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {}, duels: [], parts: [], friends: {}, cards: [], throws: [] } });
   expect(cardOf(game.app.save).away).toBe(true);
   game.wait(3000);
   expect(game.app.describe()).toContain('on holiday');
@@ -127,6 +129,7 @@ it('shows relatives who is away, and holds visitors until the pet is home', () =
   expect(game.app.describe()).toBe('VILLE: BROUGHT A CAKE');
   game.wait(1000);
   game.press('A');
-  game.press('AAAAAAAAB' + 'AAAAAB' + 'AB' + 'B');
+  choose(game.app, 'more', 'FAMILY', 'VISIT');
+  game.press('B');
   expect(game.app.describe()).toBe('ON HOLIDAY');
 });

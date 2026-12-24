@@ -8,6 +8,7 @@ import type { FamilyView } from '../src/family/protocol';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { newEgg, type Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 afterEach(() => setLanguage('fi'));
 
@@ -88,7 +89,7 @@ it.each(['cake', 'play'] as const)('unwraps a gift once the guest is there, but 
     code: 'ABCDEFGH', me: 'member-0001', week: 1, scores: [], inbox: [{ id: 'visit-0001', from: 'member-0002', kind }],
     members: [{ id: 'member-0001', nick: 'ÄITI', card }, { id: 'member-0002', nick: 'VILLE', card }],
   };
-  const family = { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {}, duels: [], parts: [], friends: {} };
+  const family = { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {}, duels: [], parts: [], friends: {}, cards: [], throws: [] };
   // Has the scarf already, which would otherwise come next.
   const game = play({}, { changes: { family, outfits: ['scarf'] } });
   const store = { getItem: () => JSON.stringify(view), setItem: () => {} };
@@ -108,7 +109,8 @@ it.each(['cake', 'play'] as const)('unwraps a gift once the guest is there, but 
 
 it('flies to its holiday and back', () => {
   const game = play({}, { changes: { outfits: ['shades'] } });
-  game.press('AAAAAAAAB' + 'AAAAAA' + 'BB');
+  choose(game.app, 'more', 'MY PET', 'HOLIDAY');
+  game.press('B');
   expect(game.app.scene.moment).toMatchObject({ kind: 'leave' });
   game.wait(3100);
   expect(game.app.scene.moment).toBeUndefined();

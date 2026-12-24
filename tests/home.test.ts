@@ -12,6 +12,7 @@ import { HOME_ITEMS, priceOf, tidyHome, toggleHome } from '../src/home';
 import { setLanguage } from '../src/i18n';
 import { makeRng } from '../src/sim/rng';
 import type { Pet } from '../src/sim/pet';
+import { choose, pick } from './menu';
 
 const JUNE = new Date(2026, 5, 3, 12).getTime();
 afterEach(() => setLanguage('fi'));
@@ -23,14 +24,14 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}) {
   const app = new App({ save, now: () => state.now, persist: () => {}, beep: () => {}, hourOf: () => 12 });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
-  return { app, state, press, wait, open: () => press('AAAAAAAAB' + 'A'.repeat(8) + 'B') };
+  return { app, state, press, wait, open: () => choose(app, 'more', 'HOME') };
 }
 
 it('sells things for the home, and puts them in place', () => {
   const { app, press, open } = play({ coins: 25 });
   open();
-  expect(app.describe()).toBe('HOME: 25 COINS menu: FURNISH');
-  press('B');
+  expect(app.describe()).toBe('HOME: 25 COINS menu: GO OUTSIDE');
+  pick(app, 'FURNISH');
   expect(app.describe()).toBe('STRIPES 1/21: PRICE 10, YOURS 25. A NEXT  B BUY  C BACK');
   press('B');
   expect(app.save).toMatchObject({ coins: 15, home: { owned: ['stripes'], placed: ['stripes'] } });
@@ -50,7 +51,7 @@ it('sells things for the home, and puts them in place', () => {
 it('lets the pet out, for joy once a day', () => {
   const { app, state, press, wait, open } = play({ home: { owned: ['swing'], placed: ['swing'], day: 0 } });
   open();
-  press('AAB');
+  press('B');
   expect(app.describe()).toBe('GARDEN. A PLAY B PLANT C BACK');
   press('A');
   expect(app.pet.happy).toBe(60);
@@ -70,19 +71,19 @@ it('keeps sleeping and sick pets inside', () => {
   for (const [changes, why] of [[{ sleep: 'nap', energy: 20 }, 'ASLEEP'], [{ sick: true }, 'TOO SICK'], [{ stage: 'egg', ageMinutes: 0 }, 'STILL AN EGG']] as const) {
     const { app, press, open } = play({}, changes);
     open();
-    press('AAB');
+    press('B');
     expect(app.describe()).toBe(why);
   }
 });
 
 it('draws every thing, by itself and with the rest', () => {
   for (const month of [0, 5]) for (const hour of [12, 23]) for (const item of HOME_ITEMS) {
-    const { app, state, press, wait, open } = play({ coins: 999, home: { owned: [...HOME_ITEMS], placed: [item], day: 0 } });
+    const { app, state, press, wait, open } = play({ coins: 999, home: { owned: [...HOME_ITEMS], placed: [item], day: 0 }, outfits: ['santa', 'garland'] });
     state.now = new Date(2026, month, 3, hour).getTime();
     app.setPet({ ...app.pet, lastTick: state.now, sleep: 'awake' });
     wait(100);
     open();
-    press('AAB');
+    press('B');
     wait(100);
   }
 });

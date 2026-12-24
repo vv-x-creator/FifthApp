@@ -9,6 +9,7 @@ import { FamilyClient } from '../src/family/client';
 import { easter, isView, isWeekend, WEEKENDS, weekendOf, weekOf } from '../src/family/protocol';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
+import { choose } from './menu';
 
 const DAY = 86_400_000;
 const FRIDAY = new Date(2026, 11, 25, 12).getTime();
@@ -89,6 +90,9 @@ it('counts every game played over the weekend, and rewards everyone alike', asyn
   a.wait(2000);
   a.press('B');
   await a.family.sync();
+  a.wait(1500);
+  expect(a.app.describe()).toBe('A NEW HOBBY! FOOTBALL: BEGINNER');
+  a.press('A');
   a.wait(500);
   expect(a.app.describe()).toContain('Your adult LUNA');
 });
@@ -118,11 +122,11 @@ it('shows what comes next between weekends, and forgets who has left', async () 
   clock = FRIDAY;
   const [a, b] = await twoPhones();
   expect(a.family.weekend).toBeNull();
-  a.press('AAAAAAAAB' + 'AAAAAB' + 'AAAAAAB');
+  choose(a.app, 'more', 'FAMILY', 'GOALS', 'WEEKEND WORK');
   a.wait(600);
   expect(a.app.describe()).toBe('THE FAMILY BUILDS: A SNOWMAN. BEGINS ON SAT 26.12.');
   a.press('A');
-  expect(a.app.describe()).toBe('FAMILY menu: WEEKEND WORK');
+  expect(a.app.describe()).toBe('GOALS menu: WEEKEND WORK');
   clock = SATURDAY;
   quiet(b);
   b.app.recordScore('jump', 1, false);
@@ -179,7 +183,7 @@ it('makes friends of pets that visit each other, on both phones', async () => {
     expect(p.app.describe()).not.toContain('FRIENDS');
     expect(p.app.save.photos).toMatchObject([{ kind: 'friend' }]);
   }
-  a.press('AAAAAAAAB' + 'AAAAAB' + 'AB');
+  choose(a.app, 'more', 'FAMILY', 'VISIT');
   expect(a.app.describe()).toBe('VISIT menu: VILLE FRIEND');
   a.press('B');
   a.wait(1500);

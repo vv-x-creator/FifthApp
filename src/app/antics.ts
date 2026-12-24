@@ -4,10 +4,11 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { BUBBLE, BUTTERFLY, CUP, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
 import { drawToy } from './adult-life';
+import { drawHobby } from './hobbies';
 import { drawParty } from './party';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
-export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy';
+export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy' | 'hobby';
 
 const WALK_MS = 9000;
 export const ANTIC_MS = 3500;
@@ -27,6 +28,7 @@ export function pickAntic(pet: Pet, round: number, morning: 'monday' | 'coffee' 
   if (pet.energy < 25) needs.push('yawn');
   if (pet.hygiene < 25) needs.push('flies');
   const joys: Antic[] = pet.happy > 60 ? ['dance', 'chase', 'spin'] : ['look', 'chase'];
+  if (pet.hobby) joys.splice(1, 0, 'hobby');
   if (pet.toy) joys.push('toy');
   if (morning) joys.unshift('coffee');
   const wishes: Antic[] = needs.length ? needs : morning === 'monday' ? ['coffee', 'yawn'] : joys;
@@ -107,6 +109,9 @@ export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: n
       return think(s, x, CUP, since);
     case 'toy':
       return drawToy(s, pet, x, floor, since);
+    case 'hobby':
+      // Room for what it needs, wherever its walk ended.
+      return drawHobby(s, pet, pet.hobby!, pet.skill, Math.min(x, 44), floor, since);
     case 'hungry':
     case 'bored':
       drawPet(s, pet, x, floor, { mood: 'sad', look: 1, scale: 2 });

@@ -2,7 +2,7 @@
 
 A pocket pixel pet in the style of the 90s keychain toys. Hatch an egg, look after what comes out, and
 play minigames with it. It installs to a phone's home screen from the browser, and works offline.
-There are no accounts, and the pet is saved on the device. Players can join a family to compare scores and visit each other's pets. It speaks Finnish, or English from the settings.
+There are no accounts. The pet is saved on the device, with a locked copy on the family server in case the phone breaks. Players can join a family to compare scores and visit each other's pets. It speaks Finnish, or English from the settings.
 
 ## Run it
 
@@ -37,9 +37,9 @@ After the question about age comes a short introduction (`src/app/intro.ts`), th
 - Children and teens sometimes throw a tantrum: they call for you with nothing wrong. Scold them then to teach manners. A snack also stops it, but spoils them.
 - It sleeps from 22:00 to 08:00, and its needs pause.
 - It can die of neglect, but only after about three days alone. One good visit a day keeps it well; playing matters as much as food.
-- You name the pet when it hatches, or later from the MORE menu (up to 10 characters).
-- The MORE menu also has three small tasks for the day, an album of photos, forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
-- Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch and Tower (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
+- You name the pet when it hatches, or later from MORE > MY PET (up to 10 characters).
+- The MORE menu has three small tasks for the day, the family, the home, the pet's own things (outfits, an album of photos, forms and past pets, its name, a picture to share, a holiday), and settings: sound, shell colors, language and backup.
+- Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch, Tower and Fishing (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
 
 All balance numbers are in `src/sim/config.ts`.
 
@@ -88,7 +88,7 @@ an ordinary visit instead.
 ## Home
 
 Every player earns coins: 3 for a won game, 1 for a lost one, and more from contests and surprises. They're play money, kept in the save, and can't be bought.
-MORE > HOME spends them on wallpaper, furniture and a garden, where the pet can play. The home passes on to the next pet, and
+MORE > HOME > FURNISH spends them on wallpaper, furniture and a garden, where the pet can play. The home passes on to the next pet, and
 relatives see it when they visit. The amount of coins is never sent to anyone.
 Some decorations are sold only in their season, but can be used all year. In the garden, B grows a plant: it needs water on a few
 different days, and missed days do no harm (`src/app/patch.ts`).
@@ -100,7 +100,7 @@ Three small things to do each day, for a few coins (`src/app/daily.ts`). They're
 ## Photos
 
 Big moments are kept in the album and can be shared. A photo is saved as a description and drawn again when looked at
-(`src/photo.ts`, `src/app/photos.ts`), so it fits in the backup code. There's room for 40; parties and won contests go first when it's full.
+(`src/photo.ts`, `src/app/photos.ts`), so it fits in the backup. There's room for 40; parties and won contests go first when it's full.
 
 ## Family tree
 
@@ -120,13 +120,13 @@ a birthday party. See `src/app/surprises.ts`.
 
 ## Sauna
 
-MORE > SAUNA is for every pet. Throwing water raises the heat, and it cools by itself. Fifteen seconds between the two marks makes a
+MORE > HOME > SAUNA is for every pet. Throwing water raises the heat, and it cools by itself. Fifteen seconds between the two marks makes a
 perfect sauna: joy, a clean pet, and less of a hangover. Above that it gets too much and ends at once, harmlessly. Then it's off
 to the lake, or a hole in the ice from November to March. Beer is offered only in adult mode. See `src/app/sauna.ts`.
 
 ## Holiday
 
-MORE > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
+MORE > MY PET > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
 home. There's no limit to how long or how often, but nobody can play with a pet that's away.
 
 ## Pet sitting
@@ -154,10 +154,37 @@ family gets a celebration, and winning 1, 2, 4 and 8 weeks earns outfits.
 Pets that visit each other often enough become friends (4 visits) and then best friends (12), and play differently together. Each phone counts the
 visits it made and received (`Bond` in `src/family/client.ts`), and the friendship passes on to the next pet.
 
+## Postcards
+
+FAMILY > POSTCARD sends a picture of your pet with one of a few ready-made greetings, once a day to each relative. A card can always be
+answered. Nobody can write their own words, so nothing needs watching over. Greetings are in `src/family/greetings.ts`, some only in
+their season; a phone that doesn't know one yet keeps it until it's updated.
+
+## Ball
+
+FAMILY > BALL throws a ball back and forth with a relative, whenever each has time. Catching it takes good timing, and the count goes
+up with every throw. A miss starts from one again, but the best is remembered, and a ball never gets old. The server keeps one ball for
+each pair and numbers the throws, so a throw sent twice counts once (`src/family/ball.ts`, `throwBall` in `server/worker.ts`).
+
+## Hobbies
+
+From being a child, a pet takes up what the player does most with it: music, football, painting, gardening or fishing (`src/hobby.ts`).
+It then keeps that for life, gets better at it in three steps, and shows it at home and to visitors. Things only adults do never count.
+
 ## Weekend work
 
 Every other weekend, and always at Easter, the family builds something together (`weekendOf` in `src/family/protocol.ts`).
 Every game played helps, won or lost, and everyone gets the same reward when it's finished.
+
+## Backup
+
+The phone sends a copy of the game to the server every couple of hours and when the game is closed. MORE > SETTINGS > BACKUP shows a
+12-character code that brings it back on another phone, as it was when the copy was made. The code is made on the phone and
+never sent: the copy is locked with it, and stored under a name worked out from it, so the server can neither read a copy nor tell whose
+it is. Whether the player is an adult, and anything that would show it, is left out, so the new phone asks again. A pet lives on one phone: once
+it has moved, the old phone gets a new code of its own. The player can stop the copying, which deletes the copy; copies untouched
+for 400 days are deleted too. The long `PET1-` codes from before still work, also without a connection. See `src/app/vault.ts` and
+`server/backup.ts`.
 
 ## Family server
 
@@ -168,7 +195,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, each pet's name, looks and home, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, each pet's name, looks, hobby and home, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

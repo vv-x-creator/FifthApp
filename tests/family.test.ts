@@ -9,6 +9,7 @@ import { GAMES } from '../src/games';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import type { Pet } from '../src/sim/pet';
+import { choose } from './menu';
 
 const NOON = new Date(2026, 5, 3, 12).getTime(); // a Wednesday
 const DAY = 86_400_000;
@@ -44,7 +45,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
   await a.family.sync();
   return [a, b];
 }
-const openVisit = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAAB' + 'AB' + 'B');
+const openVisit = (p: Phone) => { choose(p.app, 'more', 'FAMILY', 'VISIT'); p.press('B'); };
 
 it('joins two phones, and brings along best scores from before', async () => {
   const a = phone('LUNA');
@@ -260,7 +261,7 @@ it('shows the ranking, with ties sharing a place', async () => {
   await settle();
   a.app.recordScore('left-right-streak', 4);
   await settle();
-  a.press('AAAAAAAAB' + 'AAAAAB' + 'B');
+  choose(a.app, 'more', 'FAMILY', 'GOALS', 'SCORES');
   expect(a.app.describe()).toMatch(/^LEFT\/RIGHT STREAK, THIS WEEK: 1\. \S+ 4, 1\. \S+ 4$/);
   a.press('B');
   expect(a.app.describe()).toContain('ALL TIME');
@@ -299,7 +300,7 @@ it('gathers wins from every phone towards the goal of the week', async () => {
   wins(b, 2);
   await settle();
   expect(b.family.challenge).toMatchObject({ total: 7, rows: [{ nick: 'ÄITI', count: 5, mine: false }, { nick: 'VILLE', count: 2, mine: true }] });
-  b.press('AAAAAAAAB' + 'AAAAAB' + 'AAB');
+  choose(b.app, 'more', 'FAMILY', 'GOALS', 'CHALLENGE');
   b.wait(1500);
   expect(b.app.describe()).toBe('CHALLENGE OF THE WEEK: 20 WINS TOGETHER, 7/20. 5 DAYS LEFT');
   b.press('A');
@@ -318,6 +319,12 @@ it('celebrates once on every phone, and gives everyone a balloon', async () => {
   a.press('B');
   expect(a.app.pet.worn).toEqual(['balloon']);
   await a.family.sync();
+  a.wait(1500);
+  expect(a.app.describe()).toBe('A NEW HOBBY! MUSIC: BEGINNER'); // after so many rounds
+  a.press('A');
+  a.wait(1500);
+  expect(a.app.describe()).toBe('GETTING BETTER! MUSIC: SKILLED');
+  a.press('A');
   a.wait(1000);
   expect(a.app.describe()).toContain('Your adult LUNA');
 
