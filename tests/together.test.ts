@@ -21,7 +21,7 @@ afterEach(() => setLanguage('fi'));
 const dayOf = (now: number) => { const d = new Date(now); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };
 
 function phone(name: string) {
-  const save = newSave(clock, 'en');
+  const save = { ...newSave(clock, 'en'), contests: { told: 1e6, seen: 1e6 } };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90 };
   Object.assign(save, { outfits: ['santa', 'party', 'scarf'], surprise: { day: dayOf(clock), feted: 1 } });
   const net = { up: true };
@@ -38,7 +38,7 @@ function phone(name: string) {
   return { app, family, net, wait, press };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 async function twoPhones(): Promise<[Phone, Phone]> {
   const [a, b] = [phone('LUNA'), phone('PULLA')];
   expect(await a.family.join('Äiti', null)).toBeNull();

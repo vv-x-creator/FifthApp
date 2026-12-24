@@ -2,7 +2,7 @@ import { drawFall } from '../display/weather';
 import { PRESENT, type Moment } from '../display/moments';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { BIG_STAR, BOX, HEART, LID, MUG, SHELF_SPRITES, SUN } from '../display/sprites';
+import { BALLOON, BIG_STAR, BOX, HEART, LID, MUG, SAD, SHELF_SPRITES, SUN, THUMB } from '../display/sprites';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { isAlive, newEgg, type Pet } from '../sim/pet';
@@ -10,6 +10,7 @@ import type { App } from './app';
 import { Cues } from './interlude';
 import { LATEST_NEWS, WHATS_NEW, type Feature } from './releases';
 import type { Scene } from './scenes';
+import { drawCandleCake } from './surprises';
 import { unwrapCues } from './unwrap';
 
 const FLOOR = 46;
@@ -157,6 +158,36 @@ export class WhatsNewScene implements Scene {
         drawPet(s, FRIEND, 80, FLOOR - (steps < strokes.length ? 0 : hop(1.5)), { ...happy, look: -1 });
         break;
       }
+      case 'year': {
+        // Pictures of the year drop onto a pile, around a pet that remembers them all.
+        const at = time % 6000;
+        ([[4, 15], [72, 14], [10, 27], [66, 27]] as const).forEach(([x, y], i) => {
+          const fall = Math.min(1, Math.max(0, (at - i * 500) / 400));
+          const top = y - (1 - fall) * 40;
+          s.frame(x, top, 20, 17);
+          s.sprite([HEART, SUN, SHELF_SPRITES.teddy, BIG_STAR][i]!, x + 10 - [HEART, SUN, SHELF_SPRITES.teddy, BIG_STAR][i]![0]!.length / 2, top + 8.5 - [HEART, SUN, SHELF_SPRITES.teddy, BIG_STAR][i]!.length / 2);
+        });
+        drawPet(s, hero, 48, FLOOR - (at > 2000 ? hop(0) : 0), { ...happy, scale: 1 });
+        break;
+      }
+      case 'contest': {
+        // Two drawings, and hearts that rise to the better one.
+        for (const [x, sprite] of [[26, SAD], [58, THUMB]] as const) {
+          s.frame(x, 15, 22, 22);
+          s.sprite(sprite, x + 11 - sprite[0]!.length / 2, 26 - sprite.length / 2);
+        }
+        const many = Math.min(3, Math.floor(time / 800));
+        for (let i = 0; i < many; i++) s.sprite(HEART, 55 + i * 10, 38);
+        if (many === 3) s.frame(56, 13, 26, 26), s.frame(58, 15, 22, 22), s.sprite(THUMB, 69 - THUMB[0]!.length / 2, 26 - THUMB.length / 2);
+        drawPet(s, hero, 12, FLOOR - (many === 3 ? hop(0) : 0), { ...happy, look: 1 });
+        break;
+      }
+      case 'birthday':
+        drawPet(s, FRIEND, 14, FLOOR - hop(1.5), { ...happy, look: 1 });
+        drawPet(s, hero, 82, FLOOR - hop(0), { ...happy, look: -1 });
+        drawCandleCake(s, 38, FLOOR, time, -1);
+        for (const [x, i] of [[30, 0], [62, 1]] as const) s.sprite(BALLOON, x, 14 + Math.sin(time / 400 + i * 2) * 2);
+        break;
       case 'visits': {
         // Coffee for two, and then a present goes from one to the other.
         const at = time % 4400;

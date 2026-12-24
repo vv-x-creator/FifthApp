@@ -1,4 +1,5 @@
 import './style.css';
+import { setUpBirthday } from './app/birthday';
 import { setUpAge } from './app/age';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
@@ -71,13 +72,15 @@ const app = new App({
   openNotify: () => notifyWindow?.open(),
   openName: () => name.open(),
   openAge: () => age.open(),
-  openShare: (photo) => share.open(photo),
+  openBirthday: () => birthday.open(),
+  openShare: (what) => share.open(what),
   openWrite: (send) => write.open(send),
   openDraw: (purpose, send) => draw.open(purpose, send),
 });
 app.vault = vault;
 const backup = setUpBackup(app, vault);
 const age = setUpAge(app);
+const birthday = setUpBirthday(app);
 if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
 const familyWindow = app.family && setUpFamily(app, app.family);
 void app.family?.sync().then(() => app.family?.beat());

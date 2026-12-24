@@ -3,6 +3,7 @@ import type { DuelReport, StayReport, VisitKind } from '../src/family/protocol.t
 import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
 import { forgetBackups } from './backup.ts';
 import { forgetWall } from './wall.ts';
+import { forgetContests } from './contest.ts';
 import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
 import type { Database, Env, Statement } from './worker.ts';
 
@@ -18,7 +19,7 @@ const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
 /** News that names someone: a visitor, a relative who asks or answers, a rival, or a pet in care. */
-type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'present' | 'drawing' | 'wall' | 'water' | 'egg' | 'throw';
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'present' | 'drawing' | 'wall' | 'birthday' | 'water' | 'egg' | 'throw';
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
@@ -70,6 +71,10 @@ export async function savePhone(
 export function forgetPhone(db: Database, id: string): Statement[] {
   return [db.prepare('DELETE FROM notes WHERE phone = ?').bind(id), db.prepare('DELETE FROM phones WHERE id = ?').bind(id)];
 }
+
+/** Leaves alone what's already planned. */
+export const addNoteOnce = (db: Database, { phone, key, kind, who, due }: { phone: string; key: string; kind: NamedKind; who: string; due: number }) =>
+  db.prepare('INSERT OR IGNORE INTO notes (phone, key, kind, who, due, tries) VALUES (?, ?, ?, ?, ?, 0)').bind(phone, key, kind, who, due);
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
@@ -144,7 +149,7 @@ export async function tellAboutWall(db: Database, me: { id: string; family: stri
      FROM phones JOIN members ON members.id = phones.member WHERE members.family = ?2 AND members.id <> ?1`,
   ).bind(me.id, me.family).all<{ phone: string; offset: number; who: string }>();
   if (results.length) await db.batch(results.map(({ phone, offset, who }) =>
-    db.prepare("INSERT OR IGNORE INTO notes (phone, key, kind, who, due, tries) VALUES (?, ?, 'wall', ?, ?, 0)").bind(phone, `wall:${me.id}`, who, afterNight(now + 2 * 60_000, offset))));
+    addNoteOnce(db, { phone, key: `wall:${me.id}`, kind: 'wall', who, due: afterNight(now + 2 * 60_000, offset) })));
 }
 
 /** Tells whoever the ball is on its way to. Not at once: they may both be playing just now. */
@@ -182,7 +187,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' || kind === 'wall' ? kind : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' || kind === 'wall' || kind === 'birthday' ? kind : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;
@@ -208,6 +213,7 @@ export async function deliver(env: Env, now = Date.now()): Promise<void> {
         db.prepare('DELETE FROM phones WHERE seen < ?').bind(now - FORGET_AFTER),
         forgetBackups(db, now),
         ...forgetWall(db, now),
+        ...forgetContests(db, now),
       ]);
     }
     return;

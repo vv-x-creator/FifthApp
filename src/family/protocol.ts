@@ -52,7 +52,7 @@ export interface ScoreReport { board: BoardId; score: number; at: number | null 
 export interface WinReport { week: number; count: number }
 export interface VisitReport { id: string; to: string; kind: VisitKind }
 
-export interface Member { id: string; nick: string; card: PetCard }
+export interface Member { id: string; nick: string; card: PetCard; /** Month and day, as in 03-12. Only relatives', and only if they have told. */ birthday?: string }
 export interface BoardEntry { member: string; board: BoardId; best: number; week: number | null }
 export interface Mail { id: string; from: string; kind: VisitKind }
 /** This week's shared goal, and who has won how many games towards it. */
@@ -142,6 +142,8 @@ export interface FamilyView {
   friends?: Member[];
   /** The latest tournament's best scores, during it and after. Missing from older servers. */
   cup?: Cup;
+  /** Last week's best drawing. */
+  frame?: { week: number; member: string; art: string };
 }
 
 /** Every member's best in the games of a tournament, during its week. */
@@ -149,7 +151,7 @@ export interface Cup { week: number; scores: { member: string; board: BoardId; s
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string; version?: number }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; /** Games played on a weekend of working together, counted like wins. */ parts?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; cards?: CardReport[]; throws?: ThrowReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; /** Games played on a weekend of working together, counted like wins. */ parts?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; cards?: CardReport[]; throws?: ThrowReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number; /** Month and day, or null for a secret. */ birthday?: string | null }
 /** Something the whole family builds together over a weekend. */
 export const WEEKENDS = ['snowman', 'eggs', 'meadow', 'bonfire', 'castle', 'leaves'] as const;
 export type WeekendKind = (typeof WEEKENDS)[number];
@@ -368,6 +370,7 @@ export function isView(value: unknown): value is FamilyView {
   if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
   if (value.friends !== undefined && !(Array.isArray(value.friends) && value.friends.every(isMember))) return false;
   if (value.cup !== undefined && !isCup(value.cup)) return false;
+  if (value.frame !== undefined && !(isObject(value.frame) && isWeek(value.frame.week) && isId(value.frame.member) && isArt(value.frame.art))) return false;
   return Array.isArray(members) && members.every(isMember)
     && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
       && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))
@@ -411,7 +414,7 @@ export const WALL_SIGNS = ['heart', 'laugh', 'thumb', 'sad', 'star', 'sun', 'cak
 export type WallSign = (typeof WALL_SIGNS)[number];
 /** The body is a text, the name of a picture, or a drawing. */
 export interface WallReport { id: string; kind: 'text' | 'sign' | 'art'; body: string }
-export interface WallPost extends WallReport { from: string; at: number; /** Who has given it a heart. */ hearts: string[] }
+export interface WallPost extends WallReport { from: string; at: number; /** Who has given it a heart. */ hearts: string[]; /** The week in whose contest it takes part. */ contest?: number }
 export interface WallReply { posts: WallPost[] }
 /** Addresses of web pages have no place on a wall that children read. */
 export const hasLink = (text: string): boolean => /https?:|www\.|[\p{L}\d-]\.(com|fi|net|org|io|app|gg|eu|info|xyz|link|shop|ru)(?![\p{L}\d])/iu.test(text);
@@ -425,3 +428,30 @@ const isWallEntry = (value: unknown): value is WallPost =>
   isWallPost(value) && isObject(value) && isId(value.from) && Number.isFinite(value.at) && Array.isArray(value.hearts) && value.hearts.every(isId);
 /** What a phone can show of the wall. Anything a newer version has put there is left out. */
 export const wallIn = (reply: unknown): WallPost[] | null => (isObject(reply) && Array.isArray(reply.posts) ? reply.posts.filter(isWallEntry) : null);
+
+export const isWeek = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+export const THEMES = 53;
+/** What to draw this week, the same for everyone. Themes follow the seasons: the number is that of the week in its year. */
+export function themeOf(week: number): number {
+  const thursday = new Date((mondayOf(week) + 3) * DAY);
+  return Math.min(THEMES - 1, Math.floor((thursday.getTime() / DAY - dayOf(thursday.getUTCFullYear(), 0, 1)) / 7));
+}
+
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** Month and day, and never the year. */
+export const isBirthday = (value: unknown): value is string => {
+  const [, month, day] = /^(\d\d)-(\d\d)$/.exec(String(value)) ?? [];
+  return typeof value === 'string' && Number(day) >= 1 && Number(day) <= (MONTH_DAYS[Number(month) - 1] ?? 0);
+};
+/** The day it falls on in a year, in milliseconds. Without a leap day it's the 28th. */
+function birthdayIn(birthday: string, year: number): number {
+  const [month, day] = birthday.split('-').map(Number) as [number, number];
+  return Date.UTC(year, month - 1, Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()));
+}
+/** The next one, today's included. Takes and gives local time as if it were UTC. */
+export function nextBirthday(birthday: string, local: number): number {
+  const today = Math.floor(local / DAY) * DAY;
+  const year = new Date(today).getUTCFullYear();
+  const next = birthdayIn(birthday, year);
+  return next >= today ? next : birthdayIn(birthday, year + 1);
+}

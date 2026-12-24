@@ -309,7 +309,7 @@ async function grownPet(browser: Browser, name: string, { outfits = ['santa', 's
       energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
       snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
     };
-    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult, caughtUp: 99 }));
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult, caughtUp: 99, contests: { told: 1e6, seen: 0 }, year: { of: new Date().getFullYear(), whole: true, first: 1, games: 0, visits: 0, told: 9999, last: null } }));
   }, { petName: name, outfits, adult });
   await page.goto('/');
   return page;
@@ -849,6 +849,86 @@ test('the family writes and draws on its wall, and a drawing goes as a gift', as
   expect(gift.art).toMatch(/^[\w-]{171}$/);
 });
 
+test('relatives take part in the drawing contest, and one tells a birthday', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  let code = '';
+  for (const [page, nick] of [[äiti, 'Äiti'], [ville, 'Ville']] as const) {
+    await more(page, 'PERHE');
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    code = (await page.locator('#family-invite').textContent())!;
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+  }
+  await pick(ville, 'PERHE', 'TAVOITTEET', 'PIIRROSKISA');
+  await expect(status(ville)).toContainText('PIIRROSKISA: PIIRRÄ TÄLLÄ VIIKOLLA');
+  await button(ville, 'B').tap();
+  await expect(ville.locator('#draw-title')).toHaveText(/^Piirrä: \S+/);
+  const box = (await ville.locator('#draw-sheet').boundingBox())!;
+  await ville.mouse.move(box.x + 20, box.y + 20);
+  await ville.mouse.down();
+  await ville.mouse.move(box.x + box.width - 20, box.y + box.height - 20, { steps: 4 });
+  await ville.mouse.up();
+  await ville.getByRole('button', { name: 'Osallistu kisaan' }).tap();
+  await expect(status(ville)).toHaveText('OLET MUKANA!');
+  await expect(status(ville)).toContainText('1 PIIRROS');
+  await äiti.reload();
+  await expect(status(äiti)).toHaveText('SEINÄLLÄ ON UUTTA!');
+  await expect(status(äiti)).toContainText('LUNA');
+  await more(äiti, 'PERHE', 'TAVOITTEET', 'PIIRROSKISA');
+  await expect(status(äiti)).toContainText('1 PIIRROS');
+  await button(äiti, 'A').tap();
+  await expect(status(äiti)).toContainText('VILLE, 1/1');
+  await button(äiti, 'B').tap();
+  await expect(status(äiti)).toContainText('<3 1');
+  await button(äiti, 'C').tap();
+
+  // The birthday window takes a day and a month, and nothing else.
+  await pick(äiti, 'SYNTTÄRIT', 'OMA SYNTTÄRI');
+  await expect(äiti.locator('#birthday')).toBeVisible();
+  await äiti.getByRole('button', { name: 'Tallenna' }).tap();
+  await expect(äiti.locator('#birthday-message')).toHaveText('Valitse päivä ja kuukausi.');
+  const [, month, day] = (await äiti.evaluate(() => new Date().toISOString().slice(0, 10))).split('-') as [string, string, string];
+  await äiti.locator('#birthday-day').selectOption(day);
+  await äiti.locator('#birthday-month').selectOption(month);
+  await äiti.getByRole('button', { name: 'Tallenna' }).tap();
+  await expect(äiti.locator('#birthday')).toBeHidden();
+  await expect(status(äiti)).toHaveText('TALLESSA!');
+  await expect(status(äiti)).toContainText('OMA SYNTTÄRI');
+  await äiti.reload();
+  await expect(status(äiti)).toContainText('HYVÄÄ SYNTYMÄPÄIVÄÄ!');
+  await ville.reload();
+  await expect(status(ville)).toContainText('ÄITI VIETTÄÄ SYNTTÄREITÄ!');
+});
+
+test('looks back at the year around New Year, and shares it as a picture', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA', { date: '2026-12-30T12:00:00Z' });
+  await page.evaluate(() => {
+    const { year: _, ...old } = JSON.parse(localStorage.getItem('pet-save')!);
+    localStorage.setItem('pet-save', JSON.stringify({ ...old, generation: 2 }));
+  });
+  await page.reload();
+  await expect(status(page)).toContainText('VUOTESI 2026. KATSOTAAN, MITÄ KAIKKEA TAPAHTUI!');
+  await page.waitForTimeout(1000);
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('KASVATIT 2 LEMMIKKIÄ');
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('ENNÄTYKSESI');
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('KIITOS IHANASTA VUODESTA!');
+  await button(page, 'B').tap();
+  await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
+  await expect(page.locator('#share-picture')).toHaveAttribute('alt', /^Vuoteni 2026 ja 2 pikselilemmikkiä/);
+  await page.getByRole('button', { name: 'Sulje' }).tap();
+  await button(page, 'C').tap();
+  await expect(status(page)).toContainText('LUNA');
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(status(page)).toContainText('LUNA');
+});
+
 test('after an update the next start opens a present with what is new, once', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA');
   await page.evaluate(() => {
@@ -856,10 +936,10 @@ test('after an update the next start opens a present with what is new, once', as
     localStorage.setItem('pet-save', JSON.stringify(old));
   });
   await page.reload();
-  await expect(status(page)).toContainText('UUTTA PELISSÄ! 5 UUTTA JUTTUA');
+  await expect(status(page)).toContainText('UUTTA PELISSÄ! 8 UUTTA JUTTUA');
   await expect(page.locator('#stage')).toBeVisible();
   await expect(page.locator('#stage')).toBeHidden({ timeout: 15_000 });
-  for (const title of ['PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
+  for (const title of ['VUOTESI', 'PIIRROSKISA', 'SYNTTÄRIT', 'PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
     await button(page, 'B').tap();
     await expect(status(page)).toContainText(title);
   }

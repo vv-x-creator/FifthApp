@@ -6,12 +6,16 @@ import type { Weather } from '../family/protocol';
 import { ActScene } from '../family/acts';
 import { PresentScene } from '../family/present';
 import { DrawingScene } from '../family/drawing';
+import { turnYear, YearScene, yearToTell } from './year';
+import type { YearReview } from './year-log';
+import { FeastScene, nextFeast } from '../family/feast';
+import { FrameScene } from '../family/contest';
 import { LATEST_NEWS } from './releases';
 import { WhatsNewScene } from './whats-new';
-import type { Sender } from '../family/wall-window';
+import type { Purpose, Sender } from '../family/wall-window';
 import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
-import { BOARDS, type BoardId, type Stay } from '../family/protocol';
+import { BOARDS, weekOf, type BoardId, type Stay } from '../family/protocol';
 import { DuelScene, VerdictScene } from '../family/duel';
 import { TriumphScene } from '../family/challenge';
 import { TreasureScene } from './book';
@@ -63,12 +67,14 @@ export interface AppDeps {
   openName?: () => void;
   /** Opens the window that asks the player's age. */
   openAge?: () => void;
-  /** Opens the window for sharing a picture of the pet, or one from the album. */
-  openShare?: (photo?: Photo) => void;
+  /** Opens the window for telling the player's birthday. */
+  openBirthday?: () => void;
+  /** Opens the window for sharing a picture of the pet, one from the album, or a year. */
+  openShare?: (what?: Photo | YearReview) => void;
   /** Opens the window for writing a message. */
   openWrite?: (send: Sender) => void;
   /** Opens the window for drawing. */
-  openDraw?: (purpose: 'wall' | 'gift', send: Sender) => void;
+  openDraw?: (purpose: Purpose, send: Sender) => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
@@ -167,6 +173,8 @@ export class App {
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
     if (this.banner && (this.banner.ms -= ms) <= 0) this.banner = null;
     this.planDay();
+    const year = turnYear(this.save, this.now());
+    if (year) this.update({ year });
     this.scene.tick(ms);
     this.showNews();
     if (this.grewFrom && this.scene instanceof HomeScene) this.showGrowth(this.grewFrom, () => this.home());
@@ -311,15 +319,19 @@ export class App {
     this.beep('good');
   }
 
-  openShare(photo?: Photo): void {
-    this.deps.openShare?.(photo);
+  openShare(what?: Photo | YearReview): void {
+    this.deps.openShare?.(what);
+  }
+
+  openBirthday(): void {
+    this.deps.openBirthday?.();
   }
 
   openWrite(send: Sender): void {
     this.deps.openWrite?.(send);
   }
 
-  openDraw(purpose: 'wall' | 'gift', send: Sender): void {
+  openDraw(purpose: Purpose, send: Sender): void {
     this.deps.openDraw?.(purpose, send);
   }
 
@@ -391,6 +403,7 @@ export class App {
     this.did(`play:${game}`);
     if (won) this.did(`win:${game}`);
     this.family?.played(BOARDS.includes(gameId as BoardId) ? gameId as BoardId : null, score, won);
+    this.update({ year: { ...this.save.year, games: this.save.year.games + 1 } });
     const best = this.save.highScores[gameId] ?? 0;
     if (score <= best) return false;
     this.update({ highScores: { ...this.save.highScores, [gameId]: score } });
@@ -450,14 +463,20 @@ export class App {
     if (duel) return this.go(new DuelScene(this, this.family!, duel.duel, duel.from));
     const thrower = relaxing || !awake || this.pet.sick ? null : this.family?.nextBall();
     if (thrower) return this.go(new BallScene(this, this.family!, thrower, () => this.home()));
-    const week = relaxing ? null : this.family?.nextTriumph() ?? null;
-    if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
+    const won = relaxing ? null : this.family?.nextTriumph() ?? null;
+    if (won !== null) return this.go(new TriumphScene(this, this.family!, won));
     const friend = relaxing || !awake ? null : this.family?.nextFriend();
     if (friend) return this.go(new FriendScene(this, this.family!, friend.member, friend.bond));
     const built = relaxing ? null : this.family?.nextBuilt() ?? null;
     if (built !== null) return this.go(new BuiltScene(this, this.family!, built));
     const result = relaxing ? null : this.family?.nextCup();
     if (result) return this.go(new PodiumScene(this, result));
+    const review = yearToTell(this.save, this.now());
+    if (review) return this.go(new YearScene(this, review, () => this.home()));
+    const feast = relaxing || !awake ? undefined : nextFeast(this);
+    if (feast !== undefined) return this.go(new FeastScene(this, this.family, feast));
+    const frame = relaxing ? null : this.family?.nextFrame();
+    if (frame) return this.go(new FrameScene(this, this.family!, frame));
     const cup = relaxing ? null : this.family?.cup;
     if (cup?.running && this.family!.relatives.length && this.save.cups.told < cup.week) {
       this.update({ cups: { ...this.save.cups, told: cup.week } });
@@ -467,6 +486,13 @@ export class App {
     if (work && !work.done && this.save.weekends.told !== work.week) {
       this.update({ weekends: { ...this.save.weekends, told: work.week } });
       return this.go(new WeekendScene(this, this.family!, () => this.home()));
+    }
+    const week = relaxing || !this.family?.relatives.length ? 0 : weekOf(this.now());
+    if (week > this.save.contests.told) {
+      this.update({ contests: { ...this.save.contests, told: week } });
+      // Nothing to press: it mustn't get in the way.
+      this.banner = { text: t().contest.fresh, ms: 4000 };
+      return this.beep('good');
     }
     const item = nextOutfit(this.save, this.now());
     if (item) return this.go(new NewOutfitScene(this, item));

@@ -1,3 +1,4 @@
+import { drawArt } from '../art';
 import type { App } from '../app/app';
 import type { TuneName } from '../app/music';
 import { drawPlant, PLANTS } from '../app/patch';
@@ -167,8 +168,14 @@ export class YardScene implements Scene {
     const { app, time } = this;
     const latest = Math.max(...app.save.weekends.won, -1);
     const built = latest >= 0 && (this.family.view?.week ?? 0) - latest <= BUILT_WEEKS ? weekendOf(latest) : null;
-    drawFamilyTree(s, left + (built ? 24 : 36), FLOOR, Math.min(6, this.goals), this.members.length, time, this.shaking > 0);
+    // Last week's best drawing, on a post of its own.
+    const { frame } = this.family;
+    drawFamilyTree(s, left + (frame ? 19 : built ? 24 : 36), FLOOR, Math.min(6, this.goals), this.members.length, time, this.shaking > 0);
     if (built) drawBuild(s, built, 1, time, left + 56, FLOOR, 0.45);
+    if (!frame) return;
+    s.rect(left + 57, FLOOR - 40, 1, 40);
+    s.frame(left + 40, FLOOR - 58, 34, 34);
+    drawArt(s, frame.art, left + 41, FLOOR - 57, 1);
   }
 
   /** Whatever grows in the member's garden can be seen, and watered, here. */

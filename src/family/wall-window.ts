@@ -2,9 +2,11 @@ import type { App } from '../app/app';
 import { packArt } from '../art';
 import { t } from '../i18n';
 import type { Trouble } from './client';
-import { ART_SIZE, hasLink, WALL_LENGTH } from './protocol';
+import { themeName } from './contest';
+import { ART_SIZE, hasLink, WALL_LENGTH, weekOf } from './protocol';
 import { tidyMessage } from './wall-text';
 
+export type Purpose = 'wall' | 'gift' | 'contest';
 /** Sends what was made. Whatever went wrong is told in the window, which then stays open. */
 export type Sender = (what: string) => Promise<Trouble | null>;
 const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -123,11 +125,12 @@ export function setUpDraw(app: App) {
 
   return {
     /** An unfinished drawing is still there the next time. */
-    open(purpose: 'wall' | 'gift', to: Sender) {
+    open(purpose: Purpose, to: Sender) {
       sender = to;
       message.textContent = '';
-      send.textContent = purpose === 'wall' ? t().ui.drawHang : t().ui.drawGive;
-      find('draw-why').textContent = purpose === 'wall' ? t().ui.wallPrivacy : t().ui.drawPrivacy;
+      send.textContent = { wall: t().ui.drawHang, gift: t().ui.drawGive, contest: t().ui.drawEnter }[purpose];
+      find('draw-title').textContent = purpose === 'contest' ? t().contest.sheet(themeName(weekOf(app.now()))) : t().ui.drawTitle;
+      find('draw-why').textContent = { wall: t().ui.wallPrivacy, gift: t().ui.drawPrivacy, contest: t().ui.contestWhy }[purpose];
       choose(false);
       paint();
       if (!dialog.open) dialog.showModal();

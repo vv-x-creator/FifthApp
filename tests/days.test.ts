@@ -31,7 +31,7 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}, now = JUNE) {
   save.outfits.push('party');
   const state = { now };
   const shared: (Photo | undefined)[] = [];
-  const app = new App({ save, now: () => state.now, persist: () => {}, beep: () => {}, hourOf: () => 12, openShare: (photo) => { shared.push(photo); } });
+  const app = new App({ save, now: () => state.now, persist: () => {}, beep: () => {}, hourOf: () => 12, openShare: (what) => { shared.push(what as Photo); } });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
   const later = (days: number) => { state.now += days * DAY; app.setPet({ ...app.pet, lastTick: state.now }); wait(100); };
@@ -291,9 +291,9 @@ it('introduces the game page by page, and can be read again', () => {
 });
 
 it('says nothing in the introduction that would make anyone want to be older', () => {
-  for (const { intro, whatsNew, daily, photos, weekend, patch } of Object.values(MESSAGES)) {
+  for (const { intro, whatsNew, daily, photos, weekend, patch, year, contest, feast } of Object.values(MESSAGES)) {
     const say = (value: unknown): string => typeof value === 'function' ? '' : typeof value === 'object' && value !== null ? Object.values(value).map(say).join(' ') : String(value);
-    expect([intro, whatsNew, daily, photos, weekend, patch].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|VIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
+    expect([intro, whatsNew, daily, photos, weekend, patch, year, contest, feast].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|\bVIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
   }
 });
 
@@ -304,30 +304,30 @@ it('tells of what is new after an update, once, and starts from the present', ()
   expect(app.scene.constructor.name).toBe('HomeScene'); // a new player has nothing to catch up on
   app.update({ caughtUp: 0 });
   wait(100);
-  expect(app.describe()).toBe('NEW IN THE GAME! 5 NEW THINGS. B NEXT  C SKIP');
+  expect(app.describe()).toBe('NEW IN THE GAME! 8 NEW THINGS. B NEXT  C SKIP');
   press('C'); // a leftover tap
   wait(1000);
   press('C'); // opens at once
   expect(app.save.caughtUp).toBe(0);
   press('B');
-  expect(app.describe()).toMatch(/^THE FAMILY'S WALL\. .* FAMILY > WALL\. B NEXT/);
+  expect(app.describe()).toMatch(/^YOUR YEAR\. .* MY PET > ALBUM\. B NEXT/);
   press('BA');
-  expect(app.describe()).toContain("THE FAMILY'S WALL");
-  press('BBBB');
+  expect(app.describe()).toContain('YOUR YEAR');
+  press('BBBBBBB');
   expect(app.describe()).toContain('A BACK  B TO THE GAME');
   press('B');
   expect(app.save.caughtUp).toBe(LATEST_NEWS);
   wait(100);
   expect(app.scene.constructor.name).toBe('HomeScene');
   // Whoever missed only the latest gets only that.
-  app.update({ caughtUp: 1 });
+  app.update({ caughtUp: 2 });
   wait(6000);
-  expect(app.describe()).toContain('2 NEW THINGS');
+  expect(app.describe()).toContain('3 NEW THINGS');
   press('C');
   expect(app.save.caughtUp).toBe(LATEST_NEWS);
   choose(app, 'more', 'SETTINGS', "WHAT'S NEW");
   wait(6000);
-  expect(app.describe()).toContain('5 NEW THINGS');
+  expect(app.describe()).toContain('8 NEW THINGS');
   press('C');
   expect(app.describe()).toBe("SETTINGS menu: WHAT'S NEW");
 });

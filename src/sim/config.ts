@@ -153,3 +153,9 @@ export const LIVELY_HAPPY = 4;
 export const FRIEND_HAPPY = 25;
 export const BUILT_HAPPY = 25;
 export const BUILT_COINS = 15;
+
+/** For the week's best drawing. */
+export const CONTEST_COINS = 20;
+/** For the player's own birthday, once a year. */
+export const WISH_COINS = 30;
+export const WISH_HAPPY = 30;

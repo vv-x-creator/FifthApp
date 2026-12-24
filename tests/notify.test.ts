@@ -220,6 +220,45 @@ describe('from phone to phone', () => {
     expect(shown.map((n) => n.body)).toContain(MESSAGES.fi.push.sad);
   });
 
+  it("reminds of a relative's birthday on its morning, once, and not after a change of mind", async () => {
+    const [luna, pulla] = [await phone('luna'), await phone('pulla')];
+    await luna.family.join('Äiti', null);
+    await pulla.family.join('Ville', luna.family.code);
+    await luna.notifier.turnOn();
+    await pulla.notifier.turnOn();
+    const wish = MESSAGES.fi.push.named.birthday('VILLE');
+    const wishes = () => shown.filter((n) => n.body === wish);
+    pulla.app.update({ birthday: '06-05' });
+    await pulla.family.sync();
+    for (let i = 0; i < 3; i++) await luna.family.sync();
+    expect((await env.DB.prepare("SELECT kind FROM notes WHERE key LIKE 'bday:%'").all()).results).toHaveLength(1);
+    const morning = new Date(2026, 5, 5, 9).getTime();
+    await pass(morning - clock - 60_000);
+    expect(wishes()).toEqual([]);
+    await pass(2 * 60_000);
+    expect(wishes()).toEqual([{ phone: 'luna', title: 'LUNA', body: wish, tag: 'birthday-VILLE' }]);
+    await luna.family.sync();
+    await pass(HOUR);
+    expect(wishes()).toHaveLength(1);
+    // Another day replaces the plan, and no day drops it.
+    const planned = async () => (await env.DB.prepare("SELECT due FROM notes WHERE key LIKE 'bday:%'").all<{ due: number }>()).results.map(({ due }) => new Date(due).getDate());
+    pulla.app.update({ birthday: '06-20' });
+    await pulla.family.sync();
+    await luna.family.sync();
+    expect(await planned()).toEqual([20]);
+    pulla.app.update({ birthday: null });
+    await pulla.family.sync();
+    await luna.family.sync();
+    expect(await planned()).toEqual([]);
+    // Whoever leaves the family hears nothing more.
+    pulla.app.update({ birthday: '06-20' });
+    await pulla.family.sync();
+    await luna.family.sync();
+    expect(await planned()).toEqual([20]);
+    await luna.family.leave();
+    expect(await planned()).toEqual([]);
+  });
+
   it('changes the plan when the pet is cared for, and only then', async () => {
     const luna = await phone('luna', { hunger: 30 });
     await luna.notifier.turnOn();

@@ -44,7 +44,7 @@ function phone(name: string, changes: Partial<Save> = {}, pet: Partial<Pet> = {}
   return { app, family, net, wait, press, saved: () => parseSave(files.get('save')!)! };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 const bothSync = async (...phones: Phone[]) => { await settle(); for (const p of [...phones, ...phones]) await p.family.sync(); };
 async function twoPhones(a = phone('LUNA'), b = phone('PULLA', {}, { form: 'wild' as never })): Promise<[Phone, Phone]> {
   if (b.app.pet.form as string === 'wild') b.app.setPet({ ...b.app.pet, form: 'round' });

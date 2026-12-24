@@ -138,6 +138,21 @@
         <p class="small" data-t="ageWhy"></p>
       </form>
     </dialog>
+    <dialog id="birthday" aria-labelledby="birthday-title">
+      <form id="birthday-form" novalidate>
+        <h1 id="birthday-title" data-t="birthdayTitle"></h1>
+        <p data-t="birthdayWhy"></p>
+        <label for="birthday-day" data-t="birthdayDay"></label>
+        <select id="birthday-day"></select>
+        <label for="birthday-month" data-t="birthdayMonth"></label>
+        <select id="birthday-month"></select>
+        <p id="birthday-message" role="alert"></p>
+        <button type="submit" data-t="birthdaySave"></button>
+        <button type="button" id="birthday-forget" class="plain" data-t="birthdayForget" hidden></button>
+        <p class="small" data-t="birthdayPrivacy"></p>
+        <button type="button" id="birthday-close" class="plain" data-t="close"></button>
+      </form>
+    </dialog>
     <dialog id="family" aria-labelledby="family-title">
       <h1 id="family-title" data-t="familyTitle"></h1>
       <div id="family-out">

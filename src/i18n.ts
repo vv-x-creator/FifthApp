@@ -105,7 +105,7 @@ const EN = {
     texts: {
       morning: 'GOOD MORNING!', night: 'GOOD NIGHT!', miss: 'I MISS YOU!', hug: 'A BIG HUG!', congrats: 'WELL DONE!', thanks: 'THANK YOU!', luck: 'GOOD LUCK!', visit: 'COME AND VISIT!',
       christmas: 'MERRY CHRISTMAS!', newyear: 'HAPPY NEW YEAR!', easter: 'HAPPY EASTER!', vappu: 'HAPPY MAY DAY!', midsummer: 'HAPPY MIDSUMMER!',
-      valentine: 'BE MY VALENTINE!', shrove: 'HAPPY SLEDGING!', mothers: "HAPPY MOTHER'S DAY!", halloween: 'TRICK OR TREAT!', fathers: "HAPPY FATHER'S DAY!", independence: 'INDEPENDENCE DAY!', friends: 'LET US BE FRIENDS!',
+      valentine: 'BE MY VALENTINE!', shrove: 'HAPPY SLEDGING!', mothers: "HAPPY MOTHER'S DAY!", halloween: 'TRICK OR TREAT!', fathers: "HAPPY FATHER'S DAY!", independence: 'INDEPENDENCE DAY!', friends: 'LET US BE FRIENDS!', birthday: 'HAPPY BIRTHDAY!',
     } as Record<Greeting, string>,
   },
   /** A ball thrown back and forth with a relative. */
@@ -199,7 +199,7 @@ const EN = {
   photos: {
     title: 'PHOTOS', taken: 'A PHOTO FOR THE ALBUM', empty: ['NO PHOTOS YET.', 'BIG MOMENTS ARE', 'KEPT HERE.'], keys: 'A NEXT B SHARE C BACK',
     grew: { baby: 'JUST HATCHED', child: 'BIG ENOUGH TO PLAY', teen: 'A TEENAGER NOW', adult: 'ALL GROWN UP' },
-    kinds: { hatch: 'JUST HATCHED', birthday: 'ONE WEEK OLD', party: 'AT A PARTY', duel: 'WON A CONTEST', friend: 'NEW FRIENDS', bestie: 'BEST FRIENDS', triumph: 'CHALLENGE WON' },
+    kinds: { hatch: 'JUST HATCHED', birthday: 'ONE WEEK OLD', party: 'AT A PARTY', duel: 'WON A CONTEST', friend: 'NEW FRIENDS', bestie: 'BEST FRIENDS', triumph: 'CHALLENGE WON', feast: 'MY BIRTHDAY PARTY' },
   },
   friends: { notes: ['', 'FRIEND', 'BESTIE'], titles: ['NOW THEY ARE FRIENDS!', 'BEST FRIENDS!'] },
   /** Something the family builds together. */
@@ -264,12 +264,44 @@ const EN = {
   },
   /** What the game is about, for new players. The same for everyone. */
   /** Shown after an update. */
+  /** The week's drawing contest. Themes go by the week of the year, from the first of January. */
+  contest: {
+    title: 'DRAWING CONTEST', subject: 'THIS WEEK DRAW:', winner: 'FRAMED', entered: 'YOU ARE IN IT!', fresh: 'A NEW THING TO DRAW!',
+    many: (n: number) => (n === 1 ? '1 DRAWING' : `${n} DRAWINGS`), left: (days: number) => (days <= 1 ? 'THE LAST DAY!' : `${days} DAYS LEFT`), sheet: (theme: string) => `Draw: ${theme.toLowerCase()}`,
+    won: 'WON THE CONTEST!', youWon: 'YOUR DRAWING WON!',
+    keys: { draw: 'A NEXT B DRAW C BACK', heart: 'A NEXT  B <3  C BACK', look: 'A NEXT  C BACK', won: 'B CONTEST  C CLOSE' },
+    themes: [
+      'A ROCKET', 'A SNOWMAN', 'A PENGUIN', 'A POLAR BEAR', 'SLEDGING', "GRANNY'S CAT", 'A HEART', 'A CREAM BUN', 'A SKIER', 'A ROBOT',
+      'A DRAGON', 'PUSSY WILLOW', 'A BUNNY', 'A CHICK', 'A PUDDLE', 'A BICYCLE', 'MY BEST FOOD', 'A BALLOON', 'A BOUQUET', 'A FROG',
+      'WILD FLOWERS', 'ICE CREAM', 'A BUTTERFLY', 'THE SUN', 'A BONFIRE', 'A SWIMMER', 'A STRAWBERRY', 'AN ANGLER', 'A TENT', 'A SANDCASTLE',
+      'SEA MONSTER', 'A SAUNA', 'A BLUEBERRY', 'A SCHOOL BAG', 'DREAM HOUSE', 'A HEDGEHOG', 'AN APPLE', 'A MUSHROOM', 'AN OLD CAR', 'FOREST LIFE',
+      'A SUPERHERO', 'AN OWL', 'A BAT', 'A GHOST', 'A MOUSTACHE', 'A DINOSAUR', 'THE AURORA', 'A WARM SOCK', 'FINNISH FLAG', 'GINGERBREAD',
+      'AN ELF', 'XMAS TREE', 'FIREWORKS',
+    ],
+  },
+  /** People's birthdays. Nobody's age is asked or told. */
+  feast: {
+    title: 'BIRTHDAYS', mine: 'MY BIRTHDAY', today: 'TODAY!', days: (n: number) => (n === 1 ? 'TOMORROW!' : `IN ${n} DAYS`), happy: 'HAPPY BIRTHDAY!', theirs: 'HAS A BIRTHDAY TODAY!',
+    wish: 'SEND A CARD', saved: 'SAVED!', forgotten: 'FORGOTTEN!', keys: 'B WISH WELL  C CLOSE',
+  },
+  /** A look back at the year. */
+  year: {
+    title: (of: number) => `YOUR YEAR ${of}`, titles: { pets: 'PETS OF THE YEAR', games: 'YOUR RECORDS', together: 'TOGETHER', finds: 'COLLECTION', photo: 'BEST PHOTO' },
+    cover: ["LET'S SEE WHAT", 'IT WAS LIKE!'], raised: (n: number) => (n === 1 ? 'YOU RAISED 1 PET' : `YOU RAISED ${n} PETS`), played: (n: number) => (n === 1 ? '1 GAME PLAYED' : `${n} GAMES PLAYED`),
+    goals: (n: number) => (n === 1 ? '1 GOAL REACHED' : `${n} GOALS REACHED`), gifts: (n: number) => (n === 1 ? '1 GIFT RECEIVED' : `${n} GIFTS RECEIVED`), visits: (n: number) => (n === 1 ? '1 VISIT MADE' : `${n} VISITS MADE`),
+    finds: (n: number, all: number) => `${n}/${all} THINGS FOUND`, thanks: ['THANK YOU FOR', 'A LOVELY YEAR!'],
+    figures: { pets: 'PETS', games: 'GAMES', visits: 'VISITS', goals: 'FAMILY GOALS', gifts: 'GIFTS', finds: 'FINDS' },
+    keys: { first: 'B NEXT  C CLOSE', middle: 'A BACK  B NEXT  C CLOSE', last: 'A BACK B SHARE C CLOSE' },
+  },
   whatsNew: {
     title: 'NEW IN THE GAME!', many: (n: number) => (n === 1 ? '1 NEW THING' : `${n} NEW THINGS`), menu: "WHAT'S NEW", hello: 'HELLO!',
     keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B TO THE GAME', only: 'B TO THE GAME' },
     pages: {
       wall: { title: "THE FAMILY'S WALL", lines: ['WRITE TO YOUR FAMILY IN', 'YOUR OWN WORDS, AND', 'GIVE HEARTS TO OTHERS.'], where: 'FAMILY > WALL' },
       drawing: { title: 'DRAWINGS', lines: ['DRAW WITH YOUR FINGER.', 'HANG IT ON THE WALL OR', 'GIVE IT ON A VISIT.'], where: 'FAMILY > VISIT' },
+      year: { title: 'YOUR YEAR', lines: ['PETS, RECORDS AND', 'PHOTOS OF THE YEAR, AS', 'A CARD TO SHARE TOO.'], where: 'MY PET > ALBUM' },
+      contest: { title: 'DRAWING CONTEST', lines: ['NEW SUBJECT EVERY WEEK.', 'THE MOST HEARTS GETS', 'FRAMED IN THE YARD.'], where: 'FAMILY > GOALS' },
+      birthday: { title: 'BIRTHDAYS', lines: ['TELL YOUR DAY IF YOU', 'LIKE, AND YOUR FAMILY', 'WILL REMEMBER IT.'], where: 'SETTINGS' },
       visits: { title: 'MORE FUN ON VISITS', lines: ['WAVE, HAVE COFFEE, PLAY', 'AND BRING GIFTS WHILE', 'BOTH ARE IN THE GAME.'], where: 'FAMILY > VISIT' },
       quick: { title: 'QUICK MENU', lines: ['PRESS B AT HOME AND', 'SEE AT ONCE WHAT IS', 'GOOD TO DO JUST NOW.'], where: 'HOME > B' },
       weather: { title: 'REAL WEATHER', lines: ['WHEN IT SNOWS OUTSIDE,', 'IT SNOWS IN THE GAME.', 'CHOOSE YOUR TOWN.'], where: 'SETTINGS > WEATHER' },
@@ -364,6 +396,7 @@ const EN = {
       water: (nick: string) => `${nick} watered my plant!`,
       egg: (nick: string) => `${nick} has something to say about an egg!`,
       drawing: (nick: string) => `${nick} drew me a picture!`,
+      birthday: (nick: string) => `${nick} has a birthday today! Send your wishes.`,
       wall: (nick: string) => `${nick} put something on the family's wall!`,
       present: (nick: string) => `${nick} brought me a gift!`,
       treasure: (nick: string) => `${nick} gave you something for your collection!`,
@@ -432,6 +465,7 @@ const EN = {
     today: (name: string) => `My pixel pet${name && ` ${name}`} hatched today! Raise your own:`,
     old: (name: string, n: number) => `My pixel pet${name && ` ${name}`} is ${days(n).toLowerCase()} old! Raise your own:`,
     alt: 'Picture with its best minigame scores.',
+    year: (of: number, raised: number) => (raised === 1 ? `My year ${of} with my pixel pet. Raise your own:` : `My year ${of} with ${raised} pixel pets. Raise your own:`),
     photo: (title: string, names: string) => `From my pixel pet's photo album: ${names}. ${title}`,
   },
 
@@ -521,7 +555,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or type a code from a relative or a friend',
     familyJoin: 'Join with the code',
-    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days. If you tell your birthday, your family sees the day and the month. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -549,6 +583,15 @@ const EN = {
     drawPen: 'Pen', drawRubber: 'Eraser', drawUndo: 'Undo', drawClear: 'Clear',
     drawHang: "Hang it on the family's wall",
     drawGive: 'Give it as a gift',
+    drawEnter: 'Take part',
+    contestWhy: 'Your drawing goes on the wall for your family to see. The one with the most hearts by Sunday night is framed in the yard for a week. A new one takes the place of your earlier one in the contest.',
+    birthdayTitle: 'My birthday',
+    birthdayWhy: 'On your birthday the pets throw a party, and your family gets a reminder.',
+    birthdayDay: 'Day', birthdayMonth: 'Month',
+    birthdaySave: 'Save',
+    birthdayForget: 'Forget my birthday',
+    birthdayBad: 'Choose a day and a month.',
+    birthdayPrivacy: 'You needn\'t tell this. Your family sees the day and the month, friends don\'t. The game doesn\'t ask for the year. The date is kept until you have it forgotten or leave the family.',
     drawEmpty: 'Draw something first.',
     drawPrivacy: 'Only the one you give it to gets the picture. It is on the family server until they have received it.',
     nameTitle: 'Name your pet',
@@ -683,7 +726,7 @@ const FI: Messages = {
     texts: {
       morning: 'HYVÄÄ HUOMENTA!', night: 'HYVÄÄ YÖTÄ!', miss: 'IKÄVÄ SINUA!', hug: 'ISO HALAUS!', congrats: 'HIENOA, ONNEA!', thanks: 'KIITOS!', luck: 'TSEMPPIÄ!', visit: 'TULE KYLÄÄN!',
       christmas: 'HYVÄÄ JOULUA!', newyear: 'HYVÄÄ UUTTA VUOTTA!', easter: 'HYVÄÄ PÄÄSIÄISTÄ!', vappu: 'HAUSKAA VAPPUA!', midsummer: 'HYVÄÄ JUHANNUSTA!',
-      valentine: 'YSTÄVÄNPÄIVÄÄ!', shrove: 'LIUKKAITA LUIKUJA!', mothers: 'HYVÄÄ ÄITIENPÄIVÄÄ!', halloween: 'KARKKI VAI KEPPONEN', fathers: 'HYVÄÄ ISÄNPÄIVÄÄ!', independence: 'ITSENÄISYYSPÄIVÄÄ!', friends: 'OLLAAN KAVEREITA!',
+      valentine: 'YSTÄVÄNPÄIVÄÄ!', shrove: 'LIUKKAITA LUIKUJA!', mothers: 'HYVÄÄ ÄITIENPÄIVÄÄ!', halloween: 'KARKKI VAI KEPPONEN', fathers: 'HYVÄÄ ISÄNPÄIVÄÄ!', independence: 'ITSENÄISYYSPÄIVÄÄ!', friends: 'OLLAAN KAVEREITA!', birthday: 'PALJON ONNEA!',
     },
   },
   ball: {
@@ -769,7 +812,7 @@ const FI: Messages = {
   photos: {
     title: 'VALOKUVAT', taken: 'KUVA ALBUMIIN!', empty: ['EI VIELÄ KUVIA.', 'ISOT HETKET', 'TALLENTUVAT TÄNNE.'], keys: 'A SELAA B JAA C POIS',
     grew: { baby: 'JUURI KUORIUTUNUT', child: 'JO ISO LAPSI', teen: 'NYT TEINI', adult: 'KASVOI AIKUISEKSI' },
-    kinds: { hatch: 'JUURI KUORIUTUNUT', birthday: 'VIIKON IKÄINEN', party: 'JUHLISSA', duel: 'VOITTI KISAN', friend: 'UUDET YSTÄVÄT', bestie: 'PARHAAT YSTÄVÄT', triumph: 'HAASTE VOITETTU' },
+    kinds: { hatch: 'JUURI KUORIUTUNUT', birthday: 'VIIKON IKÄINEN', party: 'JUHLISSA', duel: 'VOITTI KISAN', friend: 'UUDET YSTÄVÄT', bestie: 'PARHAAT YSTÄVÄT', triumph: 'HAASTE VOITETTU', feast: 'SYNTTÄRIJUHLAT' },
   },
   friends: { notes: ['', 'YSTÄVÄ', 'BESTIS'], titles: ['HEISTÄ TULI YSTÄVÄT!', 'PARHAAT YSTÄVÄT!'] },
   weekend: {
@@ -824,12 +867,41 @@ const FI: Messages = {
     menu: 'TIETOVISA', title: 'VIIKON TIETOVISA', rules: ['6 KYSYMYSTÄ, 1 YRITYS', 'VASTASSA VAKIOVIERAAT'], keys: 'B ALOITA  C POIS',
     nextWeek: 'UUSI VISA MAANANTAINA', won: 'VOITIT VISAN!', lost: 'EI AIVAN RIITTÄNYT!', you: 'SINÄ',
   },
+  contest: {
+    title: 'PIIRROSKISA', subject: 'PIIRRÄ TÄLLÄ VIIKOLLA:', winner: 'KEHYKSISSÄ', entered: 'OLET MUKANA!', fresh: 'UUSI PIIRROSAIHE!',
+    many: (n) => (n === 1 ? '1 PIIRROS' : `${n} PIIRROSTA`), left: (days) => (days <= 1 ? 'VIIMEINEN PÄIVÄ!' : `VIELÄ ${days} PÄIVÄÄ`), sheet: (theme) => `Piirrä: ${theme.toLowerCase()}`,
+    won: 'VOITTI PIIRROSKISAN!', youWon: 'PIIRROKSESI VOITTI!',
+    keys: { draw: 'A SELAA B PIIRRÄ C POIS', heart: 'A SELAA  B <3  C POIS', look: 'A SELAA  C POIS', won: 'B PIIRROSKISA  C SULJE' },
+    themes: [
+      'RAKETTI', 'LUMIUKKO', 'PINGVIINI', 'JÄÄKARHU', 'PULKKAMÄKI', 'MUMMON KISSA', 'SYDÄN', 'KERMAPULLA', 'HIIHTÄJÄ', 'ROBOTTI',
+      'LOHIKÄÄRME', 'PAJUNKISSA', 'PUPU', 'TIPU', 'LÄTÄKKÖ', 'POLKUPYÖRÄ', 'LEMPIRUOKA', 'ILMAPALLO', 'KUKKAKIMPPU', 'SAMMAKKO',
+      'LUONNONKUKKA', 'JÄÄTELÖ', 'PERHONEN', 'AURINKO', 'KOKKO', 'UIMARI', 'MANSIKKA', 'ONKIJA', 'TELTTA', 'HIEKKALINNA',
+      'MERIHIRVIÖ', 'SAUNA', 'MUSTIKKA', 'KOULUREPPU', 'UNELMATALO', 'SIILI', 'OMENA', 'SIENI', 'VANHA AUTO', 'METSÄN ELÄIN',
+      'SUPERSANKARI', 'PÖLLÖ', 'LEPAKKO', 'KUMMITUS', 'VIIKSET', 'DINOSAURUS', 'REVONTULET', 'VILLASUKKA', 'SUOMEN LIPPU', 'PIPARKAKKU',
+      'TONTTU', 'JOULUKUUSI', 'ILOTULITUS',
+    ],
+  },
+  feast: {
+    title: 'SYNTTÄRIT', mine: 'OMA SYNTTÄRI', today: 'TÄNÄÄN!', days: (n) => (n === 1 ? 'HUOMENNA!' : `${n} PÄIVÄN PÄÄSTÄ`), happy: 'HYVÄÄ SYNTYMÄPÄIVÄÄ!', theirs: 'VIETTÄÄ SYNTTÄREITÄ!',
+    wish: 'LÄHETÄ KORTTI', saved: 'TALLESSA!', forgotten: 'UNOHDETTU!', keys: 'B ONNITTELE  C SULJE',
+  },
+  year: {
+    title: (of) => `VUOTESI ${of}`, titles: { pets: 'VUODEN LEMMIKIT', games: 'ENNÄTYKSESI', together: 'YHDESSÄ', finds: 'KERÄILYKIRJA', photo: 'PARAS KUVA' },
+    cover: ['KATSOTAAN, MITÄ', 'KAIKKEA TAPAHTUI!'], raised: (n) => (n === 1 ? 'KASVATIT LEMMIKIN' : `KASVATIT ${n} LEMMIKKIÄ`), played: (n) => (n === 1 ? '1 PELI PELATTU' : `${n} PELIÄ PELATTU`),
+    goals: (n) => (n === 1 ? '1 TAVOITE TÄYNNÄ' : `${n} TAVOITETTA TÄYNNÄ`), gifts: (n) => (n === 1 ? '1 LAHJA SAATU' : `${n} LAHJAA SAATU`), visits: (n) => (n === 1 ? '1 VIERAILU TEHTY' : `${n} VIERAILUA TEHTY`),
+    finds: (n, all) => `${n}/${all} LÖYTÖÄ`, thanks: ['KIITOS IHANASTA', 'VUODESTA!'],
+    figures: { pets: 'LEMMIKIT', games: 'PELIT', visits: 'VIERAILUT', goals: 'TAVOITTEET', gifts: 'LAHJAT', finds: 'LÖYDÖT' },
+    keys: { first: 'B SEURAAVA  C SULJE', middle: 'A TAKAS B SEUR. C SULJE', last: 'A TAKAS B JAA C SULJE' },
+  },
   whatsNew: {
     title: 'UUTTA PELISSÄ!', many: (n) => (n === 1 ? '1 UUSI JUTTU' : `${n} UUTTA JUTTUA`), menu: 'MITÄ UUTTA', hello: 'MOIKKA!',
     keys: { first: 'B SEURAAVA  C OHITA', middle: 'A TAKAS B SEUR. C OHITA', last: 'A TAKAISIN  B PELIIN', only: 'B PELIIN' },
     pages: {
       wall: { title: 'PERHEEN SEINÄ', lines: ['KIRJOITA PERHEELLE', 'OMIN SANOIN JA ANNA', 'MUILLE SYDÄMIÄ.'], where: 'PERHE > SEINÄ' },
       drawing: { title: 'PIIRROKSET', lines: ['PIIRRÄ SORMELLA KUVA.', 'RIPUSTA SE SEINÄLLE TAI', 'ANNA LAHJAKSI KYLÄSSÄ.'], where: 'PERHE > KYLÄILE' },
+      year: { title: 'VUOTESI', lines: ['VUODEN LEMMIKIT,', 'ENNÄTYKSET JA KUVAT.', 'LOPUKSI KORTTI JAKOON.'], where: 'OMA LEMMIKKI > ALBUMI' },
+      contest: { title: 'PIIRROSKISA', lines: ['JOKA VIIKKO UUSI AIHE.', 'ENITEN SYDÄMIÄ SAANUT', 'KEHYSTETÄÄN PIHALLE.'], where: 'PERHE > TAVOITTEET' },
+      birthday: { title: 'SYNTTÄRIT', lines: ['KERRO SYNTTÄRISI, JOS', 'HALUAT, NIIN PERHE', 'MUISTAA PÄIVÄN.'], where: 'ASETUKSET' },
       visits: { title: 'KYLÄSSÄ TAPAHTUU', lines: ['VILKUTA, JUO KAHVIT,', 'LEIKI JA TUO LAHJOJA,', 'KUN OLETTE YHTÄ AIKAA.'], where: 'PERHE > KYLÄILE' },
       quick: { title: 'PIKAVALIKKO', lines: ['PAINA KOTONA B, NIIN', 'NÄET HETI, MITÄ NYT', 'KANNATTAA TEHDÄ.'], where: 'KOTONA > B' },
       weather: { title: 'OIKEA SÄÄ', lines: ['KUN ULKONA SATAA LUNTA,', 'PELISSÄKIN SATAA.', 'VALITSE KAUPUNKI.'], where: 'ASETUKSET > SÄÄ' },
@@ -921,6 +993,7 @@ const FI: Messages = {
       water: (nick) => `${nick} kasteli kasvini!`,
       egg: (nick) => `${nick} lähetti asiaa munasta!`,
       drawing: (nick) => `${nick} piirsi minulle kuvan!`,
+      birthday: (nick) => `Tänään on synttärit: ${nick}! Käy onnittelemassa.`,
       wall: (nick) => `${nick} laittoi jotain perheen seinälle!`,
       present: (nick) => `${nick} toi minulle lahjan!`,
       treasure: (nick) => `${nick} antoi sinulle jotain keräilykirjaan!`,
@@ -989,6 +1062,7 @@ const FI: Messages = {
     today: (name) => `Pikselilemmikkini${name && ` ${name}`} kuoriutui tänään! Kasvata omasi:`,
     old: (name, n) => `Pikselilemmikkini${name && ` ${name}`} on ${paivaa(n).toLowerCase()} vanha! Kasvata omasi:`,
     alt: 'Kuvassa ovat myös sen parhaat pelitulokset.',
+    year: (of, raised) => (raised === 1 ? `Vuoteni ${of} pikselilemmikin kanssa. Kasvata omasi:` : `Vuoteni ${of} ja ${raised} pikselilemmikkiä. Kasvata omasi:`),
     photo: (title, names) => `Pikselilemmikkini valokuva-albumista: ${names}. ${title}`,
   },
 
@@ -1076,7 +1150,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai kirjoita sukulaiselta tai kaverilta saamasi koodi',
     familyJoin: 'Liity koodilla',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Jos kerrot syntymäpäiväsi, perheesi näkee päivän ja kuukauden. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',
@@ -1104,6 +1178,15 @@ const FI: Messages = {
     drawPen: 'Kynä', drawRubber: 'Kumi', drawUndo: 'Kumoa', drawClear: 'Tyhjennä',
     drawHang: 'Ripusta perheen seinälle',
     drawGive: 'Anna lahjaksi',
+    drawEnter: 'Osallistu kisaan',
+    contestWhy: 'Piirros menee seinälle koko perheen nähtäväksi. Sunnuntai-iltaan mennessä eniten sydämiä saanut pääsee viikoksi kehyksiin pihalle. Uusi piirros korvaa kisassa aiemman piirroksesi.',
+    birthdayTitle: 'Oma syntymäpäivä',
+    birthdayWhy: 'Syntymäpäivänäsi lemmikit järjestävät juhlat, ja perheesi saa muistutuksen.',
+    birthdayDay: 'Päivä', birthdayMonth: 'Kuukausi',
+    birthdaySave: 'Tallenna',
+    birthdayForget: 'Unohda syntymäpäiväni',
+    birthdayBad: 'Valitse päivä ja kuukausi.',
+    birthdayPrivacy: 'Tätä ei ole pakko kertoa. Perheesi näkee päivän ja kuukauden, kaverit eivät. Vuotta peli ei kysy. Päivä säilyy, kunnes pyydät peliä unohtamaan sen tai eroat perheestä.',
     drawEmpty: 'Piirrä ensin jotain.',
     drawPrivacy: 'Kuvan saa vain se, jolle annat sen. Se on perhepalvelimella, kunnes hän on saanut sen.',
     nameTitle: 'Anna lemmikille nimi',

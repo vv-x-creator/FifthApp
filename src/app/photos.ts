@@ -48,7 +48,8 @@ export function drawPhoto(s: Screen, photo: Photo, time = 0): void {
       for (const [x, y] of [[13, 12], [78, 16], [17, 34], [76, 40]] as const) s.sprite(STAR, x, y);
       drawPet(s, pet, 48, FLOOR, { ...happy, scale: 2 });
       break;
-    case 'birthday': {
+    case 'birthday':
+    case 'feast': {
       for (let i = 0; i < 10; i++) { const y = 8 + Math.sin(((i + 0.5) / 10) * Math.PI) * 4; for (let j = 0; j < 4; j++) s.rect(9 + i * 8 + j / 2, y + j, 6 - j * 1.5, 1, i % 2 === 0 || j === 0); }
       drawPet(s, pet, 34, FLOOR, { ...happy, look: 1, scale: 2 });
       if (first) drawPet(s, first, 81, FLOOR, { ...happy, look: -1 });

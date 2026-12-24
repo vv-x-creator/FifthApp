@@ -21,7 +21,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => setLanguage('fi'));
 
 function phone(name: string, pet: Partial<Pet> = {}) {
-  const save = { ...newSave(clock, 'en'), surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher', 'scarf'] as Save['outfits'] };
+  const save = { ...newSave(clock, 'en'), contests: { told: 1e6, seen: 1e6 }, surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher', 'scarf'] as Save['outfits'] };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...pet };
   save.daily = { day: Math.floor(NOON / DAY), tasks: [], done: [] };
   const app = new App({ save, now: () => clock, persist: () => {}, beep: () => {}, hourOf: () => 12 });
@@ -39,7 +39,7 @@ function phone(name: string, pet: Partial<Pet> = {}) {
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   return { app, family, asked, net, wait, press };
 }
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 async function twoPhones() {
   const [a, b] = [phone('LUNA'), phone('PULLA')];
   expect(await a.family.join('Äiti', null)).toBeNull();

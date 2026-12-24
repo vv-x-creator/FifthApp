@@ -6,20 +6,14 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { BIG_STAR, GIFT_SPRITES, HEART, LAUGHING, SAD, SUN, THUMB } from '../display/sprites';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
-import type { FamilyClient, Trouble } from './client';
+import type { FamilyClient } from './client';
+import { ContestScene, tellHow } from './contest';
 import { guestPet } from './guest';
 import { WALL_SIGNS, type WallPost, type WallSign } from './protocol';
 import { wrap } from './wall-text';
 
 const SIGNS: Record<WallSign, Sprite> = { heart: HEART, laugh: LAUGHING, thumb: THUMB, sad: SAD, star: BIG_STAR, sun: SUN, cake: GIFT_SPRITES.cake, flower: GIFT_SPRITES.flower };
 const REFRESH_MS = 5000;
-
-/** Says how sending something to the wall went. */
-export function tellHow(app: App, trouble: Trouble | null, done: string): void {
-  const words = t().wall;
-  app.say(!trouble ? done : trouble === 'slow-down' ? words.tooMany : t().family.offline);
-  app.beep(trouble ? 'refuse' : 'good');
-}
 
 /** Where the family writes to each other, one message at a time, the newest first. */
 export class WallScene implements Scene {
@@ -71,6 +65,7 @@ export class WallScene implements Scene {
       { label: words.ready, run: () => { app.beep('confirm'); app.go(new ListScene(app, words.ready, open, words.phrases.map((text) => ({ label: text, run: () => say('text', text) })))); } },
       { label: words.picture, run: () => { app.beep('confirm'); app.go(new ListScene(app, words.picture, open, WALL_SIGNS.map((sign) => ({ label: words.signs[sign], run: () => say('sign', sign) })))); } },
       { label: words.draw, run: () => app.openDraw('wall', (art) => family.toWall('art', art).then((trouble) => { if (!trouble) { this.id = null; here(); tellHow(app, null, words.sent); } return trouble; })) },
+      { label: t().contest.title, run: () => { app.beep('confirm'); app.go(new ContestScene(app, family, here)); } },
       ...(post && family.isMe(post.from) ? [{
         label: words.remove,
         run: () => {

@@ -3,6 +3,8 @@ import { Screen, WIDTH } from '../display/screen';
 import { t } from '../i18n';
 import type { App } from './app';
 import type { Photo } from '../photo';
+import { drawYearCard, yearStory } from './year';
+import type { YearReview } from './year-log';
 import { drawPhotoCard, photoStory } from './photos';
 import { drawShareCard, shareText } from './share-card';
 
@@ -19,9 +21,9 @@ export function setUpShare(app: App) {
   const message = find('share-message');
   const link = location.origin + location.pathname;
   let file: File | null = null;
-  /** One from the album, or null for the pet as it is now. */
-  let photo: Photo | null = null;
-  const story = () => (photo ? photoStory(photo) : shareText(app.save));
+  /** A photo from the album, a whole year, or null for the pet as it is now. */
+  let chosen: Photo | YearReview | null = null;
+  const story = () => (!chosen ? shareText(app.save) : 'raised' in chosen ? yearStory(chosen) : photoStory(chosen));
 
   function render(): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
@@ -38,8 +40,9 @@ export function setUpShare(app: App) {
     g.roundRect(left - 30, top - 30, lcd + 60, lcd + 60, 48);
     g.fill();
     const screen = new Screen();
-    if (photo) drawPhotoCard(screen, photo);
-    else drawShareCard(screen, app.save);
+    if (!chosen) drawShareCard(screen, app.save);
+    else if ('raised' in chosen) drawYearCard(screen, chosen);
+    else drawPhotoCard(screen, chosen);
     paintLcd(g, screen, left, top, PIXEL);
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
@@ -68,8 +71,8 @@ export function setUpShare(app: App) {
   });
 
   return {
-    open(chosen: Photo | null = null) {
-      photo = chosen;
+    open(what: Photo | YearReview | null = null) {
+      chosen = what;
       message.textContent = '';
       send.hidden = true;
       dialog.showModal();
@@ -79,7 +82,7 @@ export function setUpShare(app: App) {
         file = new File([blob], t().ui.shareFile, { type: 'image/png' });
         save.download = file.name;
         picture.src = save.href = URL.createObjectURL(blob);
-        picture.alt = photo ? story() : `${story()} ${t().shareText.alt}`;
+        picture.alt = chosen ? story() : `${story()} ${t().shareText.alt}`;
         send.hidden = !navigator.canShare?.({ files: [file] });
       }, 'image/png');
     },

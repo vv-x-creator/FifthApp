@@ -23,6 +23,8 @@ import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './c
 import { CareScene } from '../family/stay';
 import { DailyScene } from './daily';
 import { openHome } from './home';
+import { birthdayText } from '../family/feast';
+import { YearScene, yearToReview } from './year';
 import { WhatsNewScene } from './whats-new';
 import { IntroScene } from './intro';
 import { PhotosScene } from './photos';
@@ -325,12 +327,14 @@ function openOwn(app: App, back: () => void, index = 0): void {
 function openAlbum(app: App, back: () => void, index = 0): void {
   const again = (at: number) => () => openAlbum(app, back, at);
   const show = (make: (done: () => void) => Scene, at: number) => () => { app.beep('confirm'); app.go(make(again(at))); };
+  const review = yearToReview(app.save, app.now());
   app.go(new ListScene(app, t().list.album, back, [
     { label: t().photos.title, note: () => String(app.save.photos.length || ''), run: show((done) => new PhotosScene(app, done), 0) },
     { label: t().album.forms, note: () => `${app.save.forms.length}/${ALBUM.length}`, run: show((done) => new AlbumScene(app, done), 1) },
     { label: t().book.title, note: () => `${BOOK_ITEMS.filter((item) => app.save.book[item]).length}/${BOOK_ITEMS.length}`, run: () => { app.beep('confirm'); openBook(app, again(2)); } },
     { label: t().shelf.title, note: () => String(app.save.gifts.length || ''), run: show((done) => new GiftsScene(app, done), 3) },
     { label: t().tree.title, run: show((done) => new TreeScene(app, done), 4) },
+    ...(review ? [{ label: t().year.title(review.of), run: show((done) => new YearScene(app, review, done), 5) }] : []),
     { label: t().list.share, run: () => app.openShare() },
   ], index));
 }
@@ -387,6 +391,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     { label: words.age, run: () => app.openAge() },
     { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, 6 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
     { label: t().whatsNew.menu, run: () => { app.beep('confirm'); app.go(new WhatsNewScene(app, () => openSettings(app, back, 7 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
+    { label: t().feast.mine, note: () => (app.save.birthday ? birthdayText(app.save.birthday) : ''), run: () => app.openBirthday() },
   ], index));
 }
 
