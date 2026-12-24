@@ -28,10 +28,11 @@ import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
 import { WeekendScene } from './weekend';
 import { YardScene } from './yard';
-import { ACT_MS, actLine, drawAct, greetTogether } from './acts';
+import { ACT_MS, actLine, chooseTrick, drawAct, greetTogether } from './acts';
 import { NewsScene } from './family-news';
 import { openPresents } from './present';
 import { drawFor } from './drawing';
+import { StoryScene } from './story';
 import { WallScene } from './wall';
 import { BOARDS, GIFTS, type ActKind, type Gift, type Mail, type Member } from './protocol';
 
@@ -60,17 +61,18 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   app.go(new ListScene(app, words.title, back, [
     { label: words.visit, run: () => openRelatives(app, family, again(0)) },
     { label: t().wall.title, note: () => (family.wallUnread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new WallScene(app, family, again(1))); } },
-    { label: t().news.title, note: () => (family.unread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new NewsScene(app, family, again(2))); } },
-    { label: words.send, note: waiting, run: () => { app.beep('confirm'); openSending(app, family, again(3)); } },
+    { label: t().story.menu, note: () => (family.storyUnread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new StoryScene(app, family, again(2))); } },
+    { label: t().news.title, note: () => (family.unread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new NewsScene(app, family, again(3))); } },
+    { label: words.send, note: waiting, run: () => { app.beep('confirm'); openSending(app, family, again(4)); } },
     {
       label: t().yard.menu,
       run: () => {
         app.beep('confirm');
         app.did('yard');
-        app.go(new YardScene(app, family, again(4)));
+        app.go(new YardScene(app, family, again(5)));
       },
     },
-    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(5)); } },
+    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(6)); } },
     { label: words.invite, run: () => app.openFamily() },
   ], index));
 }
@@ -277,15 +279,16 @@ class VisitScene implements Scene {
     }
     app.beep('confirm');
     const here = () => app.go(this);
-    const doing = (kind: ActKind) => ({ label: t().acts.names[kind], run: () => { here(); this.start(kind, true); } });
+    const doing = (kind: 'wave' | 'coffee') => ({ label: t().acts.names[kind], run: () => { here(); this.start(kind, true); } });
     const open = (index = 0): void => app.go(new ListScene(app, t().acts.title, here, [
       doing('wave'),
       doing('coffee'),
+      { label: t().tricks.show1, run: () => chooseTrick(app, () => open(2), (trick) => { here(); this.start(trick, true); }) },
       {
         label: t().family.gift,
         run: () => {
           app.beep('confirm');
-          app.go(new ListScene(app, t().family.gift, () => open(2), GIFTS.map((gift) => ({
+          app.go(new ListScene(app, t().family.gift, () => open(3), GIFTS.map((gift) => ({
             label: t().family.gifts[gift],
             run: () => {
               if (!family.canVisit(member, gift)) return tomorrow();
@@ -297,7 +300,7 @@ class VisitScene implements Scene {
           }))));
         },
       },
-      { label: t().presents.buy, run: () => openPresents(app, family, member, () => open(3), here) },
+      { label: t().presents.buy, run: () => openPresents(app, family, member, () => open(4), here) },
       { label: t().drawings.make, run: () => drawFor(app, family, member, here) },
       {
         label: t().party.title,

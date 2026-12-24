@@ -72,7 +72,7 @@ export interface AppDeps {
   /** Opens the window for sharing a picture of the pet, one from the album, or a year. */
   openShare?: (what?: Photo | YearReview) => void;
   /** Opens the window for writing a message. */
-  openWrite?: (send: Sender) => void;
+  openWrite?: (send: Sender, purpose?: 'story') => void;
   /** Opens the window for drawing. */
   openDraw?: (purpose: Purpose, send: Sender) => void;
 }
@@ -327,8 +327,8 @@ export class App {
     this.deps.openBirthday?.();
   }
 
-  openWrite(send: Sender): void {
-    this.deps.openWrite?.(send);
+  openWrite(send: Sender, purpose?: 'story'): void {
+    this.deps.openWrite?.(send, purpose);
   }
 
   openDraw(purpose: Purpose, send: Sender): void {
@@ -447,6 +447,10 @@ export class App {
     }
     if (this.family?.nextWallNews()) {
       this.say(t().wall.fresh);
+      return this.beep('good');
+    }
+    if (this.family?.nextStoryNews()) {
+      this.banner = { text: t().story.fresh, ms: 4000 };
       return this.beep('good');
     }
     const asking = relaxing ? undefined : this.family?.asking[0];

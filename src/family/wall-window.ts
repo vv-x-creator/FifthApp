@@ -6,11 +6,11 @@ import { themeName } from './contest';
 import { ART_SIZE, hasLink, WALL_LENGTH, weekOf } from './protocol';
 import { tidyMessage } from './wall-text';
 
-export type Purpose = 'wall' | 'gift' | 'contest';
+export type Purpose = 'wall' | 'gift' | 'contest' | 'story';
 /** Sends what was made. Whatever went wrong is told in the window, which then stays open. */
 export type Sender = (what: string) => Promise<Trouble | null>;
 const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
-const explain = (trouble: Trouble) => (trouble === 'slow-down' ? t().ui.wallTooMany : t().ui.wallOffline);
+const explain = (trouble: Trouble) => (trouble === 'slow-down' ? t().ui.wallTooMany : trouble === 'late' ? t().ui.storyLate : t().ui.wallOffline);
 
 /** Wires up the window for writing on the family's wall. */
 export function setUpWrite(app: App) {
@@ -37,8 +37,11 @@ export function setUpWrite(app: App) {
   find('write-close').addEventListener('click', () => dialog.close());
 
   return {
-    open(to: Sender) {
+    open(to: Sender, purpose?: 'story') {
       sender = to;
+      find('write-title').textContent = purpose ? t().ui.storyTitle : t().ui.writeTitle;
+      send.textContent = purpose ? t().ui.storyNext : t().ui.writeSend;
+      find('write-why').textContent = purpose ? t().ui.storyPrivacy : t().ui.wallPrivacy;
       message.textContent = '';
       count();
       if (!dialog.open) dialog.showModal();
@@ -128,9 +131,9 @@ export function setUpDraw(app: App) {
     open(purpose: Purpose, to: Sender) {
       sender = to;
       message.textContent = '';
-      send.textContent = { wall: t().ui.drawHang, gift: t().ui.drawGive, contest: t().ui.drawEnter }[purpose];
+      send.textContent = { wall: t().ui.drawHang, gift: t().ui.drawGive, contest: t().ui.drawEnter, story: t().ui.storySend }[purpose];
       find('draw-title').textContent = purpose === 'contest' ? t().contest.sheet(themeName(weekOf(app.now()))) : t().ui.drawTitle;
-      find('draw-why').textContent = { wall: t().ui.wallPrivacy, gift: t().ui.drawPrivacy, contest: t().ui.contestWhy }[purpose];
+      find('draw-why').textContent = { wall: t().ui.wallPrivacy, gift: t().ui.drawPrivacy, contest: t().ui.contestWhy, story: t().ui.storyPrivacy }[purpose];
       choose(false);
       paint();
       if (!dialog.open) dialog.showModal();

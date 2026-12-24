@@ -3,6 +3,8 @@ import { PRESENT, type Moment } from '../display/moments';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { BALLOON, BIG_STAR, BOX, HEART, LID, MUG, SAD, SHELF_SPRITES, SUN, THUMB } from '../display/sprites';
+import { drawTrick, TRICK_MS } from '../display/tricks';
+import { TRICKS } from '../family/protocol';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { isAlive, newEgg, type Pet } from '../sim/pet';
@@ -188,6 +190,26 @@ export class WhatsNewScene implements Scene {
         drawCandleCake(s, 38, FLOOR, time, -1);
         for (const [x, i] of [[30, 0], [62, 1]] as const) s.sprite(BALLOON, x, 14 + Math.sin(time / 400 + i * 2) * 2);
         break;
+      case 'tricks': {
+        const trick = TRICKS[Math.floor(time / (TRICK_MS + 300)) % TRICKS.length]!;
+        drawTrick(s, { ...hero, worn: [] }, trick, 32, FLOOR, time % (TRICK_MS + 300), 1, undefined, 1);
+        drawPet(s, FRIEND, 76, FLOOR - hop(0), { ...happy, look: -1 });
+        break;
+      }
+      case 'story': {
+        // A book that writes itself, while the two take turns.
+        const at = time % 5200;
+        const turn = at < 2600;
+        s.frame(29, 14, 38, 27);
+        s.rect(48, 14, 1, 27);
+        for (let i = 0; i < 4; i++) s.rect(33, 18 + i * 5, Math.min(12, Math.max(0, at / 45 - i * 13)), 1);
+        const [sx, sy] = [52, 21];
+        const suns = Math.max(0, at - 2600) / 160;
+        SUN.slice(0, Math.ceil(suns)).forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') s.set(sx + i, sy + j); }));
+        drawPet(s, hero, 15, FLOOR - (turn ? hop(0) : 0), { ...happy, look: 1 });
+        drawPet(s, FRIEND, 82, FLOOR - (turn ? 0 : hop(1.5)), { ...happy, look: -1 });
+        break;
+      }
       case 'visits': {
         // Coffee for two, and then a present goes from one to the other.
         const at = time % 4400;

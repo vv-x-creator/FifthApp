@@ -74,7 +74,7 @@ const app = new App({
   openAge: () => age.open(),
   openBirthday: () => birthday.open(),
   openShare: (what) => share.open(what),
-  openWrite: (send) => write.open(send),
+  openWrite: (send, purpose) => write.open(send, purpose),
   openDraw: (purpose, send) => draw.open(purpose, send),
 });
 app.vault = vault;

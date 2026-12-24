@@ -1,6 +1,6 @@
 import type { App } from '../app/app';
 import { asPresent, presentIn, PRESENTS, type Present } from '../gifts';
-import { ACTS, DRAWING, isArt, isNewsItem, wallIn, type WallPost, type WallReport, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
+import { ACTS, DRAWING, isArt, isNewsItem, wallIn, storyIn, STORY_TURN_MS, type StoryPage, type StoryReply, type WallPost, type WallReport, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
 import { addScore, cleanName, SEEDS, type Guest, type Membership, type Save, type Seed, type Store } from '../app/save';
 import { advanceInCare, needsOf, resume, tidyTraits, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
@@ -18,7 +18,8 @@ import {
 
 /** The best drawing of last week's contest. */
 export interface Frame { week: number; art: string; member: Member }
-export type Trouble = FamilyError | 'offline';
+/** Late: the family's story went on without this page. */
+export type Trouble = FamilyError | 'offline' | 'late';
 
 /** A relative's pet that is, or may come to be, in this player's care. */
 export interface GuestPet { id: string; nick: string; pet: Pet; log: CareLog }
@@ -282,6 +283,7 @@ export class FamilyClient {
     const now = this.app.now();
     this.doing = this.doing.filter((act) => !sending.includes(act));
     if (typeof reply.wall === 'number') this.wallAt = reply.wall;
+    if (typeof reply.story === 'number') this.storyAt = reply.story;
     for (const act of reply.acts ?? []) {
       if (this.met.has(act.id) || !ACTS.includes(act.kind)) continue;
       this.met.add(act.id);
@@ -620,6 +622,79 @@ export class FamilyClient {
     // An answer that was overtaken by a newer one is out of date.
     if (ask === this.wallAsks && this.app.save.family?.id === family.id) this.posts = { family: family.id, posts };
     return null;
+  }
+
+  // --- The family's story ---------------------------------------------------
+
+  private stories: { family: string; reply: StoryReply } | null = null;
+  private storyAt = 0;
+  private storyTold = 0;
+  private storyAsks = 0;
+  private storyReading = false;
+  /** A sentence that's still without its picture. */
+  storyDraft = '';
+
+  private get tale(): StoryReply | null {
+    return this.stories && this.stories.family === this.app.save.family?.id ? this.stories.reply : null;
+  }
+
+  get storyKnown(): boolean {
+    return this.tale !== null;
+  }
+
+  /** The number of the one being written. */
+  get storyNow(): number {
+    return this.tale?.now ?? 1;
+  }
+
+  storyPages = (n: number): StoryPage[] => this.tale?.pages.filter(({ story }) => story === n) ?? [];
+
+  /** The newest first. */
+  get oldStories(): number[] {
+    return [...new Set(this.tale?.pages.map(({ story }) => story).filter((n) => n < this.storyNow))].sort((a, b) => b - a);
+  }
+
+  get myTurn(): boolean {
+    const last = this.storyPages(this.storyNow).at(-1);
+    return !last || !this.isMe(last.from) || this.app.now() - last.at >= STORY_TURN_MS;
+  }
+
+  get storyUnread(): boolean {
+    return this.storyAt > this.app.save.storySeen;
+  }
+
+  /** Whether the story has gone on, once. */
+  nextStoryNews(): boolean {
+    if (!this.storyUnread || this.storyAt <= this.storyTold) return false;
+    this.storyTold = this.storyAt;
+    return true;
+  }
+
+  storySeen(): void {
+    const latest = this.tale?.pages.reduce((at, page) => (this.isMe(page.from) ? at : Math.max(at, page.at)), 0) ?? 0;
+    if (latest > this.app.save.storySeen) this.app.update({ storySeen: latest });
+    this.storyTold = Math.max(this.storyTold, latest);
+  }
+
+  async readStory(): Promise<void> {
+    if (this.storyReading) return;
+    this.storyReading = true;
+    await this.askStory({});
+    this.storyReading = false;
+  }
+
+  toStory = (story: number, text: string, art: string | null): Promise<Trouble | null> => this.askStory({ page: { id: newId(), story, text, art } });
+  offStory = ({ id }: StoryPage): Promise<Trouble | null> => this.askStory({ remove: id });
+
+  private async askStory(change: object): Promise<Trouble | null> {
+    const { family } = this.app.save;
+    if (!family) return 'gone';
+    const ask = ++this.storyAsks;
+    const answer = await this.post<unknown>('/story', change, family.token);
+    const reply = storyIn(answer);
+    if (!reply) return (answer as { error?: Trouble }).error ?? 'offline';
+    if (ask === this.storyAsks && this.app.save.family?.id === family.id) this.stories = { family: family.id, reply };
+    return reply.late ? 'late' : null;
   }
 
   /** False with a server from before greetings and balls. */

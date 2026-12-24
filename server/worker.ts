@@ -3,11 +3,12 @@ import {
   type Act, type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
 import { familyNews, newsOfJoining, newsOfPet, newsOfScores } from './news.ts';
+import { changeStory, leaveStory, readStory } from './story.ts';
 import { changeWall, dropDrawings, leaveWall, readWall } from './wall.ts';
 import { dropBirthdayNotes, forgetBirthdays, frameOf, judgeContest, leaveContests, planBirthdays, saveBirthday } from './contest.ts';
 import { weatherIn } from './weather.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
-import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, tellAboutWall, dropWallNotes, unlinkPhones } from './notify.ts';
+import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, tellAboutStory, tellAboutWall, dropStoryNotes, dropWallNotes, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -123,6 +124,13 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
         await env.DB.batch([dropWallNotes(env.DB, me.id)]);
         if (change.posted) await tellAboutWall(env.DB, me, now);
         return json(await readWall(env.DB, me, now));
+      }
+      case '/story': {
+        const me = await whoIs(request, env.DB);
+        const change = await answer(changeStory(env.DB, me, body, now));
+        await env.DB.batch([dropStoryNotes(env.DB, me.id)]);
+        if (change === 'added' || change === 'finished') await tellAboutStory(env.DB, me, change === 'finished', now);
+        return json({ ...await readStory(env.DB, me), ...(change === 'late' && { late: true }) });
       }
       case '/weather': return json(await answer(weatherIn(env, body.town, now)));
       case '/here': return json(await here(request, env.DB, body, now));
@@ -357,9 +365,10 @@ async function here(request: Request, db: Database, { host, acts }: Record<strin
       'SELECT id FROM (SELECT id FROM visits WHERE receiver = ?1 AND taken = 0 UNION ALL SELECT id FROM cards WHERE receiver = ?1 AND taken = 0) LIMIT 50',
     ).bind(me.id).all<{ id: string }>(),
     db.prepare('SELECT id, sender AS "from", kind FROM acts WHERE receiver = ? AND at > ? ORDER BY at').bind(me.id, now - ACTS_LAST_MS).all<Act>(),
-    db.prepare('SELECT MAX(at) AS at FROM wall WHERE family = ? AND member <> ?').bind(me.family, me.id).first<{ at: number | null }>(),
+    db.prepare('SELECT (SELECT MAX(at) FROM wall WHERE family = ?1 AND member <> ?2) AS at, (SELECT MAX(at) FROM pages WHERE family = ?1 AND member <> ?2) AS story')
+      .bind(me.family, me.id).first<{ at: number | null; story: number | null }>(),
   ]);
-  return { wall: wall?.at ?? 0, acts: seen.results.map((act) => ({ ...act })), guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
+  return { wall: wall?.at ?? 0, story: wall?.story ?? 0, acts: seen.results.map((act) => ({ ...act })), guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
 }
 
 /** A fresh code to give to a friend. The one before stops working. */
@@ -556,7 +565,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     dropNews(db, me.id),
     forgetBirthdays(db, me.id),
     unlinkPhones(db, me.id),
-    ...['visit', 'card', 'ball', 'wall'].map((about) => db.prepare('DELETE FROM notes WHERE key = ?').bind(`${about}:${me.id}`)),
+    ...['visit', 'card', 'ball', 'wall', 'story'].map((about) => db.prepare('DELETE FROM notes WHERE key = ?').bind(`${about}:${me.id}`)),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM wins WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM parts WHERE member = ?').bind(me.id),
@@ -577,6 +586,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM news WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
+    ...leaveStory(db, me),
     db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM families WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

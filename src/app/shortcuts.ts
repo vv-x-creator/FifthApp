@@ -1,5 +1,6 @@
 import { openGuest } from '../family/acts';
 import { NewsScene } from '../family/family-news';
+import { StoryScene } from '../family/story';
 import { WallScene } from '../family/wall';
 import { openRelatives } from '../family/scenes';
 import { t } from '../i18n';
@@ -22,6 +23,7 @@ export function openShortcuts(app: App, home: HomeScene, back: () => void): void
   app.go(new ListScene(app, words.quick.title, back, [
     ...(family?.visitors ?? []).map(({ member }) => ({ label: words.quick.with(member.nick), run: () => openGuest(app, family!, member, again) })),
     ...(family?.wallUnread ? [wall] : []),
+    ...(family?.storyUnread ? [{ label: words.story.menu, note: () => '!', run: () => { app.beep('confirm'); app.go(new StoryScene(app, family, again)); } }] : []),
     ...(pet.sick ? [care('medicine')] : []),
     ...(pet.poops > 0 ? [care('clean')] : []),
     ...(awake && pet.hunger < 60 ? [care('feed')] : []),

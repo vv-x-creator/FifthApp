@@ -1,4 +1,4 @@
-import type { WeekendKind } from './family/protocol';
+import type { Trick, WeekendKind } from './family/protocol';
 import type { Greeting } from './family/greetings';
 import type { Hobby } from './hobby';
 import type { BookItem, Place } from './book';
@@ -79,6 +79,19 @@ const EN = {
     phrases: ['HI EVERYBODY!', 'HOW ARE YOU?', 'GOOD NIGHT!', 'WHO WANTS TO PLAY?', 'HAHAHA!', 'I MISS YOU ALL!', 'THANK YOU!', 'WELL DONE!'],
     signs: { heart: 'HEART', laugh: 'LAUGH', thumb: 'THUMBS UP', sad: 'SAD FACE', star: 'STAR', sun: 'SUN', cake: 'CAKE', flower: 'FLOWER' },
   },
+  /** A story the whole family writes, a page from each in turn. */
+  story: {
+    menu: 'STORY', title: (n: number) => `STORY ${n}`, old: 'OLD STORIES', wait: 'JUST A MOMENT...', fresh: 'THE STORY GOES ON!', mine: 'YOUR PAGE', look: 'SEE THE PICTURE',
+    then: 'WHAT HAPPENED NEXT?', left: (n: number) => (n === 1 ? 'THE LAST PAGE!' : `${n} PAGES LEFT`), others: "IT'S OTHERS' TURN", end: 'THE END',
+    picture: 'A PICTURE?', draw: 'DRAW A PICTURE', plain: 'NO PICTURE', rewrite: 'WRITE IT AGAIN', added: 'IN THE STORY!', finished: 'THE STORY IS DONE!',
+    keys: { read: 'A READ  C BACK', cover: 'A READ  B OLD  C BACK', next: 'A NEXT  C BACK', picture: 'A NEXT B PIC C BACK', mine: 'A NEXT B MORE C BACK', write: 'B GO ON  C BACK', others: 'A START  C BACK', done: 'A START B NEW C BACK' },
+    openings: [
+      'ONCE UPON A TIME A PET FOUND AN OLD MAP UNDER ITS BED.', 'ONE MORNING THERE WAS A STRANGE DOOR IN THE GARDEN.', 'THE SNOWMAN BLINKED AND SAID: AT LAST YOU ARE HERE!',
+      'GRANDMA HAD A SECRET THAT NOBODY WAS TO KNOW.', 'THE BOAT CAME ASHORE, AND THERE WAS NOBODY IN IT.', 'IT ALL BEGAN WHEN THE CAKE DISAPPEARED.',
+      'DEEP IN THE FOREST LIVED A BEAR WHO COULD NOT SLEEP.', 'THE ROCKET WAS READY, BUT THE CAPTAIN WAS MISSING.', 'THAT NIGHT THE MOON WAS GREEN.',
+      'THE PET OPENED THE LETTER, AND ITS EYES WENT ROUND.', 'NOBODY BELIEVED THERE WAS A DRAGON IN THE SAUNA.', 'THE LAST BUS LEFT, AND THEN IT BEGAN TO SNOW.',
+    ],
+  },
   drawings: { name: 'DRAWING', make: 'DRAW A GIFT', brought: 'DREW YOU A PICTURE!', keys: { look: 'A NEXT B LOOK C BACK', show: 'B SHOW  C BACK', away: 'B PUT AWAY  C BACK' } },
   /** Things to do with a visitor, or on a visit. */
   acts: {
@@ -118,6 +131,14 @@ const EN = {
     fresh: 'A NEW HOBBY!', better: 'GETTING BETTER!',
     names: { music: 'MUSIC', football: 'FOOTBALL', painting: 'PAINTING', gardening: 'GARDENING', fishing: 'FISHING' } as Record<Hobby, string>,
     levels: ['BEGINNER', 'SKILLED', 'MASTER'],
+  },
+  /** What a pet can be taught. The keys show which lesson this is. */
+  tricks: {
+    title: 'TRICKS', knows: 'KNOWS', enough: 'MORE TOMORROW', none: 'NO TRICKS YET', show1: 'SHOW A TRICK', shown: 'LOOK AT ME!',
+    names: { spin: 'PIROUETTE', bow: 'BOW', roll: 'ROLL OVER', juggle: 'JUGGLING', handstand: 'HANDSTAND', flip: 'BACKFLIP' } as Record<Trick, string>,
+    show: 'GIVE THIS SIGN', recall: 'REMEMBER THE SIGN?', puzzled: 'HMM? TRY AGAIN', look: 'LOOK!',
+    results: ['GOOD START!', 'ALMOST THERE!', 'IT KNOWS THE TRICK!'],
+    keys: (n: number, all: number) => `LESSON ${n}/${all}  C BACK`,
   },
   /** The family's shared goal for the week. */
   challenge: {
@@ -301,6 +322,8 @@ const EN = {
       drawing: { title: 'DRAWINGS', lines: ['DRAW WITH YOUR FINGER.', 'HANG IT ON THE WALL OR', 'GIVE IT ON A VISIT.'], where: 'FAMILY > VISIT' },
       year: { title: 'YOUR YEAR', lines: ['PETS, RECORDS AND', 'PHOTOS OF THE YEAR, AS', 'A CARD TO SHARE TOO.'], where: 'MY PET > ALBUM' },
       contest: { title: 'DRAWING CONTEST', lines: ['NEW SUBJECT EVERY WEEK.', 'THE MOST HEARTS GETS', 'FRAMED IN THE YARD.'], where: 'FAMILY > GOALS' },
+      tricks: { title: 'TEACH IT TRICKS', lines: ['A SECRET SIGN, THREE', 'LESSONS, AND YOUR PET', 'CAN DO A BACKFLIP!'], where: 'MY PET > TRICKS' },
+      story: { title: 'A STORY TOGETHER', lines: ['EACH ADDS A SENTENCE', 'AND A PICTURE. WHAT', 'WILL HAPPEN NEXT?'], where: 'FAMILY > STORY' },
       birthday: { title: 'BIRTHDAYS', lines: ['TELL YOUR DAY IF YOU', 'LIKE, AND YOUR FAMILY', 'WILL REMEMBER IT.'], where: 'SETTINGS' },
       visits: { title: 'MORE FUN ON VISITS', lines: ['WAVE, HAVE COFFEE, PLAY', 'AND BRING GIFTS WHILE', 'BOTH ARE IN THE GAME.'], where: 'FAMILY > VISIT' },
       quick: { title: 'QUICK MENU', lines: ['PRESS B AT HOME AND', 'SEE AT ONCE WHAT IS', 'GOOD TO DO JUST NOW.'], where: 'HOME > B' },
@@ -397,6 +420,8 @@ const EN = {
       egg: (nick: string) => `${nick} has something to say about an egg!`,
       drawing: (nick: string) => `${nick} drew me a picture!`,
       birthday: (nick: string) => `${nick} has a birthday today! Send your wishes.`,
+      story: (nick: string) => `${nick} went on with the family's story. What happens next?`,
+      tale: (nick: string) => `${nick} finished the family's story. Come and read it!`,
       wall: (nick: string) => `${nick} put something on the family's wall!`,
       present: (nick: string) => `${nick} brought me a gift!`,
       treasure: (nick: string) => `${nick} gave you something for your collection!`,
@@ -555,7 +580,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or type a code from a relative or a friend',
     familyJoin: 'Join with the code',
-    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days. If you tell your birthday, your family sees the day and the month. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days, and its stories, of which the six latest are kept. If you tell your birthday, your family sees the day and the month. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -577,6 +602,11 @@ const EN = {
     writeEmpty: 'Write something first.',
     writeLink: "Web addresses can't be put on the wall.",
     wallPrivacy: "Your whole family sees this. It stays on the family server for 30 days, or until you remove it, and whoever looks after the server could read it. Don't write secrets, addresses or phone numbers.",
+    storyTitle: 'What happened next?',
+    storyNext: 'Next: a picture',
+    storySend: 'Put it in the story',
+    storyLate: 'Somebody finished the story first, or it is their turn now.',
+    storyPrivacy: "Your whole family sees this. The story being written and the six latest finished ones are kept on the family server until you remove your page or leave, and whoever looks after the server could read them. Don't write secrets, addresses or phone numbers.",
     wallTooMany: "That's all for today. Try again tomorrow.",
     wallOffline: 'The server can’t be reached. Try again in a moment.',
     drawTitle: 'Draw',
@@ -702,6 +732,18 @@ const FI: Messages = {
     phrases: ['MOIKKA KAIKILLE!', 'MITÄ KUULUU?', 'HYVÄÄ YÖTÄ!', 'KUKA PELAA?', 'HAHAHA!', 'IKÄVÄ TEITÄ!', 'KIITOS!', 'HIENOA!'],
     signs: { heart: 'SYDÄN', laugh: 'NAURU', thumb: 'PEUKKU', sad: 'SURKU', star: 'TÄHTI', sun: 'AURINKO', cake: 'KAKKU', flower: 'KUKKA' },
   },
+  story: {
+    menu: 'TARINA', title: (n) => `TARINA ${n}`, old: 'VANHAT TARINAT', wait: 'HETKINEN...', fresh: 'TARINA JATKUU!', mine: 'SINUN SIVUSI', look: 'KATSO KUVAA',
+    then: 'MITÄ SITTEN TAPAHTUI?', left: (n) => (n === 1 ? 'VIIMEINEN SIVU!' : `${n} SIVUA JÄLJELLÄ`), others: 'NYT ON MUIDEN VUORO', end: 'LOPPU',
+    picture: 'KUVA TARINAAN?', draw: 'PIIRRÄ KUVA', plain: 'ILMAN KUVAA', rewrite: 'KIRJOITA UUDESTAAN', added: 'TARINASSA!', finished: 'TARINA ON VALMIS!',
+    keys: { read: 'A LUE  C POIS', cover: 'A LUE B VANHAT C POIS', next: 'A SEURAAVA  C POIS', picture: 'A SEUR B KUVA C POIS', mine: 'A SEUR B LISÄÄ C POIS', write: 'B JATKA  C POIS', others: 'A ALKUUN  C POIS', done: 'A ALKUUN B UUSI C POIS' },
+    openings: [
+      'OLIPA KERRAN LEMMIKKI, JOKA LÖYSI SÄNGYN ALTA KARTAN.', 'ERÄÄNÄ AAMUNA PIHALLE OLI ILMESTYNYT OUTO OVI.', 'LUMIUKKO RÄPÄYTTI SILMÄÄ JA SANOI: VIHDOINKIN TULIT!',
+      'MUMMOLLA OLI SALAISUUS, JOSTA KUKAAN EI SAANUT TIETÄÄ.', 'VENE LIPUI RANTAAN, EIKÄ SIINÄ OLLUT KETÄÄN.', 'KAIKKI ALKOI SIITÄ, KUN KAKKU KATOSI.',
+      'SYVÄLLÄ METSÄSSÄ ASUI KARHU, JOKA EI SAANUT UNTA.', 'RAKETTI OLI VALMIS, MUTTA KAPTEENI PUUTTUI.', 'SINÄ YÖNÄ KUU OLI VIHREÄ.',
+      'LEMMIKKI AVASI KIRJEEN, JA SEN SILMÄT PYÖRISTYIVÄT.', 'KUKAAN EI USKONUT, ETTÄ SAUNASSA ASUI LOHIKÄÄRME.', 'VIIMEINEN BUSSI LÄHTI, JA SITTEN ALKOI SATAA LUNTA.',
+    ],
+  },
   drawings: { name: 'PIIRROS', make: 'PIIRRÄ LAHJA', brought: 'PIIRSI SINULLE KUVAN!', keys: { look: 'A SELAA B KATSO C POIS', show: 'B ESILLE  C POIS', away: 'B POIS ESILTÄ  C POIS' } },
   acts: {
     title: 'MITÄ TEHDÄÄN?', names: { wave: 'VILKUTA', coffee: 'TARJOA KAHVIT', play: 'LEIKI YHDESSÄ' }, said: { wave: 'HEIPPA!', coffee: 'KAHVILLE!', play: 'LEIKITÄÄN!' },
@@ -738,6 +780,13 @@ const FI: Messages = {
     fresh: 'UUSI HARRASTUS!', better: 'TAIDOT KARTTUVAT!',
     names: { music: 'MUSIIKKI', football: 'JALKAPALLO', painting: 'MAALAUS', gardening: 'PUUTARHA', fishing: 'KALASTUS' },
     levels: ['ALOITTELIJA', 'TAITAVA', 'MESTARI'],
+  },
+  tricks: {
+    title: 'TEMPUT', knows: 'OSAA', enough: 'HUOMENNA LISÄÄ', none: 'EI VIELÄ TEMPPUJA', show1: 'NÄYTÄ TEMPPU', shown: 'KATSO TÄTÄ!',
+    names: { spin: 'PIRUETTI', bow: 'KUMARRUS', roll: 'KIERIMINEN', juggle: 'JONGLÖÖRAUS', handstand: 'KÄSILLÄSEISONTA', flip: 'VOLTTI' },
+    show: 'ANNA TÄMÄ MERKKI', recall: 'MUISTATKO MERKIN?', puzzled: 'HÄH? YRITÄ UUDESTAAN', look: 'KATSO!',
+    results: ['HYVÄ ALKU!', 'MELKEIN ONNISTUI!', 'NYT SE OSAA TEMPUN!'],
+    keys: (n, all) => `OPPITUNTI ${n}/${all}  C POIS`,
   },
   challenge: {
     menu: 'HAASTE', title: 'VIIKON HAASTE', done: 'TAVOITE SAAVUTETTU!', prize: 'PALKINTO: UUSI ASU',
@@ -901,6 +950,8 @@ const FI: Messages = {
       drawing: { title: 'PIIRROKSET', lines: ['PIIRRÄ SORMELLA KUVA.', 'RIPUSTA SE SEINÄLLE TAI', 'ANNA LAHJAKSI KYLÄSSÄ.'], where: 'PERHE > KYLÄILE' },
       year: { title: 'VUOTESI', lines: ['VUODEN LEMMIKIT,', 'ENNÄTYKSET JA KUVAT.', 'LOPUKSI KORTTI JAKOON.'], where: 'OMA LEMMIKKI > ALBUMI' },
       contest: { title: 'PIIRROSKISA', lines: ['JOKA VIIKKO UUSI AIHE.', 'ENITEN SYDÄMIÄ SAANUT', 'KEHYSTETÄÄN PIHALLE.'], where: 'PERHE > TAVOITTEET' },
+      tricks: { title: 'OPETA TEMPPUJA', lines: ['SALAINEN MERKKI, KOLME', 'OPPITUNTIA, JA PIAN', 'LEMMIKKI TEKEE VOLTIN!'], where: 'OMA LEMMIKKI > TEMPUT' },
+      story: { title: 'YHTEINEN TARINA', lines: ['JOKAINEN LISÄÄ LAUSEEN', 'JA KUVAN VUOROLLAAN.', 'MITÄ SITTEN TAPAHTUU?'], where: 'PERHE > TARINA' },
       birthday: { title: 'SYNTTÄRIT', lines: ['KERRO SYNTTÄRISI, JOS', 'HALUAT, NIIN PERHE', 'MUISTAA PÄIVÄN.'], where: 'ASETUKSET' },
       visits: { title: 'KYLÄSSÄ TAPAHTUU', lines: ['VILKUTA, JUO KAHVIT,', 'LEIKI JA TUO LAHJOJA,', 'KUN OLETTE YHTÄ AIKAA.'], where: 'PERHE > KYLÄILE' },
       quick: { title: 'PIKAVALIKKO', lines: ['PAINA KOTONA B, NIIN', 'NÄET HETI, MITÄ NYT', 'KANNATTAA TEHDÄ.'], where: 'KOTONA > B' },
@@ -994,6 +1045,8 @@ const FI: Messages = {
       egg: (nick) => `${nick} lähetti asiaa munasta!`,
       drawing: (nick) => `${nick} piirsi minulle kuvan!`,
       birthday: (nick) => `Tänään on synttärit: ${nick}! Käy onnittelemassa.`,
+      story: (nick) => `${nick} jatkoi perheen tarinaa. Mitä sitten tapahtuu?`,
+      tale: (nick) => `${nick} kirjoitti tarinalle lopun. Tule lukemaan!`,
       wall: (nick) => `${nick} laittoi jotain perheen seinälle!`,
       present: (nick) => `${nick} toi minulle lahjan!`,
       treasure: (nick) => `${nick} antoi sinulle jotain keräilykirjaan!`,
@@ -1150,7 +1203,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai kirjoita sukulaiselta tai kaverilta saamasi koodi',
     familyJoin: 'Liity koodilla',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Jos kerrot syntymäpäiväsi, perheesi näkee päivän ja kuukauden. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Myös tarinat näkee vain oma perhe, ja niistä säilyy kuusi viimeisintä. Jos kerrot syntymäpäiväsi, perheesi näkee päivän ja kuukauden. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',
@@ -1172,6 +1225,11 @@ const FI: Messages = {
     writeEmpty: 'Kirjoita ensin jotain.',
     writeLink: 'Verkko-osoitteita ei voi laittaa seinälle.',
     wallPrivacy: 'Koko perheesi näkee tämän. Se säilyy perhepalvelimella 30 päivää tai kunnes poistat sen, ja palvelimen ylläpitäjä pystyisi lukemaan sen. Älä kirjoita salaisuuksia, osoitteita tai puhelinnumeroita.',
+    storyTitle: 'Mitä sitten tapahtui?',
+    storyNext: 'Seuraavaksi kuva',
+    storySend: 'Laita tarinaan',
+    storyLate: 'Tarina ehti jo loppua, tai nyt on muiden vuoro.',
+    storyPrivacy: 'Koko perheesi näkee tämän. Kesken oleva tarina ja kuusi viimeisintä valmista säilyvät perhepalvelimella, kunnes poistat sivusi tai eroat perheestä, ja palvelimen ylläpitäjä pystyisi lukemaan ne. Älä kirjoita salaisuuksia, osoitteita tai puhelinnumeroita.',
     wallTooMany: 'Tälle päivälle riitti. Kokeile huomenna uudestaan.',
     wallOffline: 'Palvelimeen ei saada yhteyttä. Kokeile hetken päästä uudestaan.',
     drawTitle: 'Piirrä',

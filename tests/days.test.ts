@@ -291,9 +291,9 @@ it('introduces the game page by page, and can be read again', () => {
 });
 
 it('says nothing in the introduction that would make anyone want to be older', () => {
-  for (const { intro, whatsNew, daily, photos, weekend, patch, year, contest, feast } of Object.values(MESSAGES)) {
+  for (const { intro, whatsNew, daily, photos, weekend, patch, year, contest, feast, tricks, story } of Object.values(MESSAGES)) {
     const say = (value: unknown): string => typeof value === 'function' ? '' : typeof value === 'object' && value !== null ? Object.values(value).map(say).join(' ') : String(value);
-    expect([intro, whatsNew, daily, photos, weekend, patch, year, contest, feast].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|\bVIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
+    expect([intro, whatsNew, daily, photos, weekend, patch, year, contest, feast, tricks, story].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|\bVIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
   }
 });
 
@@ -304,30 +304,30 @@ it('tells of what is new after an update, once, and starts from the present', ()
   expect(app.scene.constructor.name).toBe('HomeScene'); // a new player has nothing to catch up on
   app.update({ caughtUp: 0 });
   wait(100);
-  expect(app.describe()).toBe('NEW IN THE GAME! 8 NEW THINGS. B NEXT  C SKIP');
+  expect(app.describe()).toBe('NEW IN THE GAME! 10 NEW THINGS. B NEXT  C SKIP');
   press('C'); // a leftover tap
   wait(1000);
   press('C'); // opens at once
   expect(app.save.caughtUp).toBe(0);
   press('B');
-  expect(app.describe()).toMatch(/^YOUR YEAR\. .* MY PET > ALBUM\. B NEXT/);
+  expect(app.describe()).toMatch(/^TEACH IT TRICKS\. .* MY PET > TRICKS\. B NEXT/);
   press('BA');
-  expect(app.describe()).toContain('YOUR YEAR');
-  press('BBBBBBB');
+  expect(app.describe()).toContain('TEACH IT TRICKS');
+  press('BBBBBBBBB');
   expect(app.describe()).toContain('A BACK  B TO THE GAME');
   press('B');
   expect(app.save.caughtUp).toBe(LATEST_NEWS);
   wait(100);
   expect(app.scene.constructor.name).toBe('HomeScene');
   // Whoever missed only the latest gets only that.
-  app.update({ caughtUp: 2 });
+  app.update({ caughtUp: 3 });
   wait(6000);
-  expect(app.describe()).toContain('3 NEW THINGS');
+  expect(app.describe()).toContain('2 NEW THINGS');
   press('C');
   expect(app.save.caughtUp).toBe(LATEST_NEWS);
   choose(app, 'more', 'SETTINGS', "WHAT'S NEW");
   wait(6000);
-  expect(app.describe()).toContain('8 NEW THINGS');
+  expect(app.describe()).toContain('10 NEW THINGS');
   press('C');
   expect(app.describe()).toBe("SETTINGS menu: WHAT'S NEW");
 });
@@ -337,10 +337,10 @@ it('draws every page of what is new, at any moment, also for eggs', () => {
     const { app } = play({}, { stage });
     const scene = new WhatsNewScene(app, () => {});
     const s = new Screen();
-    for (let page = 0; page < 6; page++) {
+    for (let page = 0; page < 10; page++) {
       for (let i = 0; i < 80; i++) { scene.tick(100); s.clear(); scene.draw(s); }
       expect(s.pixels.some(Boolean)).toBe(true);
-      if (page < 5) scene.press('B');
+      if (page < 9) scene.press('B');
     }
   }
 });

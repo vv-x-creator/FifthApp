@@ -272,9 +272,13 @@ export const isVisit = (value: unknown): value is VisitReport =>
 export const isTaken = isId;
 
 /** Who is visiting right now, and what mail is waiting. */
-export interface HereReply { guests: string[]; mail: string[]; /** Missing from older servers. */ acts?: Act[]; /** When somebody else last put something on the family's wall. */ wall?: number }
-/** Something done together on a visit, seen on the other phone at once. */
-export const ACTS = ['wave', 'coffee', 'play'] as const;
+export interface HereReply { guests: string[]; mail: string[]; /** Missing from older servers. */ acts?: Act[]; /** When somebody else last put something on the family's wall. */ wall?: number; /** Or added to its story. */ story?: number }
+/** What a pet can be taught. See tricks.ts. */
+export const TRICKS = ['spin', 'bow', 'roll', 'juggle', 'handstand', 'flip'] as const;
+export type Trick = (typeof TRICKS)[number];
+/** Something done together on a visit, seen on the other phone at once. Older games ignore what they don't know. */
+export const GREETINGS_IN_PERSON = ['wave', 'coffee', 'play'] as const;
+export const ACTS = [...GREETINGS_IN_PERSON, ...TRICKS] as const;
 export type ActKind = (typeof ACTS)[number];
 export interface Act { id: string; from: string; kind: ActKind }
 export interface ActReport { id: string; to: string; kind: ActKind }
@@ -418,14 +422,29 @@ export interface WallPost extends WallReport { from: string; at: number; /** Who
 export interface WallReply { posts: WallPost[] }
 /** Addresses of web pages have no place on a wall that children read. */
 export const hasLink = (text: string): boolean => /https?:|www\.|[\p{L}\d-]\.(com|fi|net|org|io|app|gg|eu|info|xyz|link|shop|ru)(?![\p{L}\d])/iu.test(text);
+const isMessage = (body: unknown): body is string => typeof body === 'string' && body.trim() !== '' && body.length <= WALL_LENGTH && /^[\p{L}\d .,:!?'"/+<>()=%-]+$/u.test(body) && !hasLink(body);
 export const isWallPost = (value: unknown): value is WallReport => {
   if (!isObject(value) || !isId(value.id) || typeof value.body !== 'string') return false;
   const { kind, body } = value;
-  if (kind === 'text') return body.trim() !== '' && body.length <= WALL_LENGTH && /^[\p{L}\d .,:!?'"/+<>()=%-]+$/u.test(body) && !hasLink(body);
+  if (kind === 'text') return isMessage(body);
   return kind === 'sign' ? WALL_SIGNS.includes(body as WallSign) : kind === 'art' && isArt(body);
 };
 const isWallEntry = (value: unknown): value is WallPost =>
   isWallPost(value) && isObject(value) && isId(value.from) && Number.isFinite(value.at) && Array.isArray(value.hearts) && value.hearts.every(isId);
+/** The family's story: a sentence, and maybe a picture, from each in turn. */
+export const STORY_PAGES = 8;
+/** How many finished stories are kept. */
+export const KEEP_STORIES = 6;
+/** Nobody writes two pages in a row, unless the others have had a day to go on. */
+export const STORY_TURN_MS = DAY;
+export interface StoryPart { id: string; /** Which story it's for. */ story: number; text: string; art: string | null }
+export interface StoryPage extends StoryPart { from: string; at: number }
+/** The number of the story being written. Those before it are finished. */
+export interface StoryReply { now: number; pages: StoryPage[]; /** The page sent along came too late. */ late?: boolean }
+export const isStoryPart = (value: unknown): value is StoryPart =>
+  isObject(value) && isId(value.id) && isWeek(value.story) && isMessage(value.text) && (value.art === null || isArt(value.art));
+export const storyIn = (reply: unknown): StoryReply | null => (isObject(reply) && isWeek(reply.now) && Array.isArray(reply.pages)
+  ? { now: reply.now, late: reply.late === true, pages: reply.pages.filter((page): page is StoryPage => isStoryPart(page) && isId((page as StoryPage).from) && Number.isFinite((page as StoryPage).at)) } : null);
 /** What a phone can show of the wall. Anything a newer version has put there is left out. */
 export const wallIn = (reply: unknown): WallPost[] | null => (isObject(reply) && Array.isArray(reply.posts) ? reply.posts.filter(isWallEntry) : null);
 
