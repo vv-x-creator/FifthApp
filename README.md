@@ -37,7 +37,7 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 - It can die of neglect, but only after about three days alone. One good visit a day keeps it well; playing matters as much as food.
 - You name the pet when it hatches, or later from the MORE menu (up to 10 characters).
 - The MORE menu also has an album of forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
-- Minigames: Left/Right, Rock Paper Scissors and Stop It (from baby), Catch (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
+- Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch and Tower (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
 
 All balance numbers are in `src/sim/config.ts`.
 
@@ -49,6 +49,7 @@ All balance numbers are in `src/sim/config.ts`.
 - `src/app`: menus, saving, sound, and the pages before the game (`start.ts`).
 - `src/family`: the family menu, visits, and talking to the server. `protocol.ts` is what both sides agree on.
 - `server`: the family server, a Cloudflare Worker with a D1 database.
+- `src/home.ts`, `src/app/home.ts`, `src/display/room.ts`: furniture and garden: what there is, buying it, and drawing it.
 - `src/i18n.ts`: every text, in Finnish and English.
 
 Saves on players' phones must keep working: give every new saved field a default in `parseSave` (`src/app/save.ts`).
@@ -65,8 +66,7 @@ are left out of everything the family gets. The player's own reminders do includ
 a few silly messages from a drunk pet (`forecastTexts`). The rules are in `src/sim/pet.ts`, the rest in `src/app/party.ts`.
 
 A grown-up pet in adult mode also has a bar (PLAY > BAR), a taste for coffee, and an adult's troubles: Mondays, taxes on the first
-visit of a month (a refund in December) and a midlife crisis at six days old. Coins are play money, kept in the save: they can't be
-bought. Ventti gives the bank a small edge, less when it has been drinking, and darts always pay for a win, so nobody is stuck
+visit of a month (a refund in December) and a midlife crisis at six days old. Coins are the same ones everybody has (see Home). Ventti gives the bank a small edge, less when it has been drinking, and darts always pay for a win, so nobody is stuck
 without. Neither game is on the family's score lists or the shared picture, because that would tell children about them. Nothing
 interrupts on the first day after the age question, for the same reason. See `src/app/bar.ts` and `src/app/adult-life.ts`.
 
@@ -81,6 +81,28 @@ When visiting a relative's pet, B > PARTY throws a party, once a day per relativ
 and fireworks. The server only passes on that there was a party. Each phone pours for its own pet: an adult is asked what to drink,
 everyone else has juice without a question, so nobody learns from a party who is an adult. Older versions of the game are told of
 an ordinary visit instead.
+
+## Home
+
+Every player earns coins: 3 for a won game, 1 for a lost one, and more from contests and surprises. They're play money, kept in the save, and can't be bought.
+MORE > HOME spends them on wallpaper, furniture and a garden, where the pet can play. The home passes on to the next pet, and
+relatives see it when they visit. The amount of coins is never sent to anyone.
+
+## Family tree
+
+A new egg may inherit up to two traits from the pet before it, if that lived a full life (`inheritance` in `src/sim/pet.ts`). Each trait shows as a small
+mark on the pet and helps it a little; none does harm. ALBUM > B shows the generations.
+
+## Contests
+
+FAMILY > CONTESTS plays a game and dares a relative to do better. They have one try, and both are told how it went
+(`src/family/duel.ts`). Darts can't be chosen, because it would tell children about the bar.
+
+## Surprises
+
+Now and then something happens at home while the player lingers there: a shooting star, a lost hedgehog or a hungry bird, or
+buried treasure. The day decides which, so opening the game again and again doesn't help. A pet that turns a week old gets
+a birthday party. See `src/app/surprises.ts`.
 
 ## Sauna
 
@@ -122,14 +144,14 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won, visits, each pet's name and looks, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won, visits, contests, each pet's name, looks and home, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 
 `.github/workflows/server.yml` publishes it when `server` changes on `main`. It needs two repository secrets,
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit), and does nothing without them.
 Then put the server's address in `.env.production` as `VITE_FAMILY_URL`. Phones update at their own pace, so the server must
-keep understanding older versions of the game, and `schema.sql` may only be added to.
+keep understanding older versions of the game (phones tell theirs as `version`, and are only sent what they know), and `schema.sql` may only be added to.
 
 Notifications: the phone works out when the pet will need something (`src/notify/forecast.ts`) and sends those times to the
 server, which sends them as they come due (`server/notify.ts`, once a minute). The server makes its own signing keys on first

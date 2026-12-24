@@ -1,10 +1,12 @@
 import type { App } from '../app/app';
 import { addScore, cleanName, type Guest, type Save, type Store } from '../app/save';
 import { advanceInCare, needsOf, resume, type Pet } from '../sim/pet';
+import { isUnlocked } from '../games';
+import { duelGame } from './duel';
 import { guestPet } from './guest';
 import {
-  BOARDS, isView, weekOf,
-  type BoardId, type FamilyError, type CareLog, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
+  BOARDS, GAME_VERSION, isView, weekOf,
+  type BoardId, type FamilyError, type CareLog, type Duel, type DuelReport, type FamilyView, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
   type Stay, type StayReport, type SyncRequest, type VisitKind, type WinReport,
 } from './protocol';
 
@@ -16,8 +18,8 @@ const NO_CARE: CareLog = { meal: 0, play: 0, clean: 0, medicine: 0 };
 
 const TIMEOUT_MS = 12_000;
 
-export const cardOf = ({ pet, holiday }: Save): PetCard =>
-  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }) });
+export const cardOf = ({ pet, holiday, home }: Save): PetCard =>
+  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }) });
 
 /**
  * Keeps in touch with the family server. The game never waits for it: scores and visits are kept in
@@ -80,11 +82,11 @@ export class FamilyClient {
     if (!nick) return 'bad-nick';
     const { save } = this.app;
     const scores = BOARDS.filter((board) => save.highScores[board]! > 0).map((board) => ({ board, score: save.highScores[board]!, at: null }));
-    const request: JoinRequest = { nick, card: cardOf(save), scores, ...(code !== null && { code }) };
+    const request: JoinRequest = { nick, card: cardOf(save), scores, version: GAME_VERSION, ...(code !== null && { code }) };
     const reply = await this.post<JoinReply>(code === null ? '/create' : '/join', request);
     if ('error' in reply) return reply.error;
     if (!isView(reply.view)) return 'offline';
-    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view), stays: [], guests: {} } });
+    this.app.update({ family: { id: reply.view.me, token: reply.token, nick, scores: [], visits: [], taken: [], visited: {}, wins: [], since: firstWeek(reply.view), stays: [], guests: {}, duels: [] } });
     this.keep(reply.view);
     return null;
   }
@@ -110,19 +112,22 @@ export class FamilyClient {
   }
 
   private async deliver(): Promise<void> {
-    while (this.again) {
-      this.again = false;
-      await this.deliverOnce();
-      if (this.offline) this.again = false;
+    try {
+      while (this.again) {
+        this.again = false;
+        await this.deliverOnce();
+        if (this.offline) this.again = false;
+      }
+    } finally {
+      this.running = null;
     }
-    this.running = null;
   }
 
   private async deliverOnce(): Promise<void> {
     const sent = this.app.save.family;
     if (!sent) return;
-    const { scores, visits, taken, wins, stays } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, parties: true };
+    const { scores, visits, taken, wins, stays, duels } = sent;
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, duels, parties: true, version: GAME_VERSION };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
 
     const { family } = this.app.save;
@@ -141,6 +146,7 @@ export class FamilyClient {
             // This week's count goes on growing. Older ones are done with once a server that knows them has them.
             wins: family.wins.filter((w) => !reply.view.challenge || w.week >= reply.view.week || !wins.includes(w)),
             stays: family.stays.filter((s) => !reply.view.stays || !stays.includes(s)),
+            duels: family.duels.filter((d) => !reply.view.duels || !duels.includes(d)),
             guests: Object.fromEntries(Object.entries(family.guests).filter(([id]) => !reply.view.stays || reply.view.stays.some((s) => s.id === id))),
           },
         });
@@ -239,6 +245,70 @@ export class FamilyClient {
   nextTriumph(): number | null {
     const { family, wonWeeks } = this.app.save;
     return this.current?.challenge?.won.find((week) => week >= family!.since && !wonWeeks.includes(week)) ?? null;
+  }
+
+  // --- Contests ------------------------------------------------------------
+
+  /** False with a server from before these. */
+  get knowsDuels(): boolean {
+    return this.current?.duels !== undefined;
+  }
+
+  /** Contests the player doesn't want to hear about until the game is opened again. */
+  private readonly postponed = new Set<string>();
+  postpone(duel: Duel): void {
+    this.postponed.add(duel.id);
+  }
+
+  private report(report: DuelReport): void {
+    const family = this.app.save.family!;
+    this.app.update({ family: { ...family, duels: [...family.duels, report] } });
+    void this.sync();
+  }
+
+  /** Contests between the player and those relatives that are still there. */
+  private duelsWith(side: 'from' | 'to'): { duel: Duel; from: Member }[] {
+    const { current } = this;
+    const waiting = this.app.save.family?.duels ?? [];
+    return (current?.duels ?? []).flatMap((duel) => {
+      const from = this.members.find((m) => m.id === duel[side]);
+      const mine = duel[side === 'from' ? 'to' : 'from'] === current!.me;
+      return from && mine && !waiting.some((d) => d.id === duel.id && d.kind !== 'ask') ? [{ duel, from }] : [];
+    });
+  }
+
+  /** What relatives have dared the player to beat, in games this version knows. */
+  get duels(): { duel: Duel; from: Member }[] {
+    return this.duelsWith('from').filter(({ duel }) => duel.answer === null && duelGame(duel));
+  }
+
+  /** The next one to bring up by itself. */
+  nextDuel(): { duel: Duel; from: Member } | null {
+    const { stage } = this.app.pet;
+    return this.duels.find(({ duel }) => !this.postponed.has(duel.id) && isUnlocked(duelGame(duel)!, stage)) ?? null;
+  }
+
+  /** One of the player's own that has been answered. */
+  nextVerdict(): { duel: Duel; from: Member } | null {
+    return this.duelsWith('to').find(({ duel }) => duel.answer !== null) ?? null;
+  }
+
+  /** Whether the relative still has the player's last one to answer. */
+  isDuelling(member: Member): boolean {
+    return this.duelsWith('to').some(({ duel, from }) => from.id === member.id && duel.answer === null)
+      || (this.app.save.family?.duels ?? []).some((d) => d.kind === 'ask' && d.to === member.id);
+  }
+
+  challengeTo(member: Member, game: BoardId, score: number): void {
+    this.report({ id: newId(), kind: 'ask', to: member.id, game, score });
+  }
+
+  answerDuel({ id }: Duel, score: number): void {
+    this.report({ id, kind: 'answer', score });
+  }
+
+  verdictSeen({ id }: Duel): void {
+    this.report({ id, kind: 'seen' });
   }
 
   // --- Looking after each other's pets -------------------------------------

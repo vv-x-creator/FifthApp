@@ -308,7 +308,7 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await expect(status(ville)).toContainText('HYPPY, KAIKKI AJAT: 1. VILLE 5, 2. ÄITI 4');
   for (const key of 'CAAB') await button(ville, key).tap();
   await expect(status(ville)).toContainText('VIIKON HAASTE: 20 VOITTOA YHDESSÄ, 0/20');
-  for (const key of 'CAAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
+  for (const key of 'CAAAAABBBB') await button(ville, key).tap(); // visit Äiti, give a flower
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
 
   await äiti.reload();
@@ -490,7 +490,7 @@ test('asks the age once, and gives grown-ups more to play with', async ({ browse
 
 test('spends an evening at the bar', async ({ browser }) => {
   const page = await grownPet(browser, 'LUNA', { adult: true, date: '2026-10-13T18:00:00Z' });
-  for (const key of 'AAB' + 'AAAAAA' + 'B') await button(page, key).tap();
+  for (const key of 'AAB' + 'AAAAAAAA' + 'B') await button(page, key).tap();
   await expect(status(page)).toHaveText('Valikko BAARI: 20 KOLIKKOA: TIKKA 0');
   for (const key of 'AB') await button(page, key).tap();
   await expect(status(page)).toContainText('KOLIKOT 20, PANOS 5');

@@ -4,17 +4,20 @@ import { Cues } from '../app/interlude';
 import { ListScene, type Scene } from '../app/scenes';
 import { unwrapCues } from '../app/unwrap';
 import { drawPet } from '../display/pet-view';
+import { drawGarden, drawRoom } from '../display/room';
 import { WIDTH, type Screen } from '../display/screen';
 import { PRESENT, type Moment } from '../display/moments';
 import { GIFT_SPRITES, HEART } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
+import { isIndoors } from '../home';
 import { t } from '../i18n';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
 import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
 import type { FamilyClient } from './client';
-import { guestPet } from './guest';
+import { openDuels } from './duel';
+import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
 import { openSitters } from './stay';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
@@ -50,6 +53,7 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
     },
     { label: t().stay.menu, run: () => openSitters(app, family, again(3)) },
     { label: words.invite, run: () => app.openFamily() },
+    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(5)) },
   ], index));
 }
 
@@ -200,8 +204,12 @@ class VisitScene implements Scene {
   }
 
   draw(s: Screen): void {
-    s.centered(petTitle(this.member), 5);
-    s.centered(this.member.nick, 15);
+    const home = homeOf(this.member);
+    // Off to play in the garden, if they have made one.
+    if (this.playedFor >= 0 && home.some((item) => !isIndoors(item))) drawGarden(s, home, FLOOR, this.time, this.app.now());
+    else drawRoom(s, home, FLOOR, this.time, this.app.now());
+    s.centered(petTitle(this.member), 2);
+    s.centered(this.member.nick, 9);
     drawTogether(s, this.app.pet, guestPet(this.member), this.time, this.playedFor >= 0);
     if (this.playedFor < 0) s.centered(t().family.visitKeys, 87);
   }

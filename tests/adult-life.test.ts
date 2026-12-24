@@ -8,6 +8,7 @@ import { Screen } from '../src/display/screen';
 import { cardOf } from '../src/family/client';
 import { DartsSession, DARTS_GOAL, worth } from '../src/games/darts';
 import { bankStops, deal, payout, total } from '../src/games/ventti';
+import { GAMES } from '../src/games';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import { act, advance, isJittery, needsOf, newEgg, type Pet } from '../src/sim/pet';
@@ -26,7 +27,8 @@ const today = (now: number) => {
 function play(now = TUESDAY, changes: Partial<Save> = {}, pet: Partial<Pet> = {}) {
   const state = { now };
   const save: Save = {
-    ...newSave(now, 'en'), adult: true, outfits: ['santa'], life: today(now), ...changes,
+    // Its birthday has been already.
+    ...newSave(now, 'en'), surprise: { day: 0, feted: 1 }, adult: true, outfits: ['santa', 'party'], life: today(now), ...changes,
     pet: { ...newEgg(now, 5), name: 'LUNA', stage: 'adult', form: 'good', ageMinutes: 6000, pace: 1, energy: 70, happy: 40, hunger: 60, ...pet },
   };
   const app = new App({ save, now: () => state.now, persist: () => {}, beep: () => {}, bigMoments: () => true });
@@ -142,7 +144,7 @@ it('has a midlife crisis until it gets what it wants', () => {
   expect(poor.app.describe()).toContain('Your adult LUNA'); // once a day is enough
 
   for (const generation of [1, 2, 3]) {
-    const rich = play(TUESDAY, { life: yesterday, coins: 50, generation }, old);
+    const rich = play(TUESDAY, { life: yesterday, coins: 50, generation, surprise: { day: today(TUESDAY).day, feted: generation } }, old);
     rich.wait(1000);
     rich.press('B');
     expect(rich.app.save).toMatchObject({ coins: 20, pet: { happy: 80, toy: 1 + (generation % 3) } });
@@ -163,12 +165,12 @@ it('has a midlife crisis until it gets what it wants', () => {
 it('opens the bar to adults with a grown-up pet only', () => {
   expect(play().rows('AAB')).toContain('BAR');
   for (const game of [play(TUESDAY, { adult: false }), play(TUESDAY, { adult: null }), play(TUESDAY, {}, { stage: 'teen', form: null })]) expect(game.rows('AAB')).not.toContain('BAR');
-  expect(play().rows('AAB' + 'AAAAAA' + 'B')).toEqual(['DARTS 0', 'VENTTI', 'BEER 3']);
+  expect(play().rows('AAB' + 'A'.repeat(GAMES.length) + 'B')).toEqual(['DARTS 0', 'VENTTI', 'BEER 3']);
 });
 
 it('sells beer for coins', () => {
   const { app, press, wait } = play(TUESDAY, { coins: 4 });
-  press('AAB' + 'AAAAAA' + 'B' + 'AAB');
+  press('AAB' + 'A'.repeat(GAMES.length) + 'B' + 'AAB');
   wait(2700);
   expect(app.save).toMatchObject({ coins: 1, pet: { drunk: expect.closeTo(30, 0) } });
   press('A');
@@ -203,7 +205,7 @@ it('scores darts by the ring, pays for a win, and ends by itself', () => {
   expect(careful(70)).toBeLessThan(careful(0) * 0.8);
 
   const { app, press, wait } = play();
-  press('AAB' + 'AAAAAA' + 'B' + 'B');
+  press('AAB' + 'A'.repeat(GAMES.length) + 'B' + 'B');
   expect(app.describe()).toContain('DARTS.');
   press('B');
   for (let ms = 0; ms < 120_000 && app.scene.busy; ms += 50) {

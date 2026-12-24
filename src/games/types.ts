@@ -32,7 +32,7 @@ export interface MiniGame {
   id: GameId;
   unlocksAt: Exclude<Stage, 'egg' | 'dead'>;
   start(context: GameContext): GameSession;
-  /** Coins for a win, in the bar. */
+  /** Coins for a win, if not the usual. */
   pays?: number;
   /** An endless version that lasts until the first loss. Its score is kept apart. */
   streak?: { id: BoardId; start(context: GameContext): GameSession };

@@ -33,7 +33,7 @@ describe.each(GAMES)('$id', (game) => {
 
 it('unlocks games as the pet grows', () => {
   const open = (stage: Pet['stage']) => GAMES.filter((g) => isUnlocked(g, stage)).length;
-  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 3, 4, 6, 6]);
+  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 4, 6, 8, 8]);
 });
 
 it('left or right takes five guesses and is won by about half of guessers', () => {

@@ -7,17 +7,21 @@ import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
 import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
-import { ageInDays, drunkenness, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { drawRoom } from '../display/room';
+import { LOSS_COINS, WIN_COINS } from '../sim/config';
+import { ageInDays, drunkenness, inheritance, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import { drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { CareScene } from '../family/stay';
+import { openHome } from './home';
 import { HolidayHelpScene } from './holiday';
 import { barIsOpen, openBar } from './bar';
 import { morning } from './adult-life';
 import { BigMoment } from './interlude';
 import { seasonalFood } from './seasons';
 import { treats } from './party';
+import { TreeScene } from './tree';
 import { SaunaScene } from './sauna';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
@@ -57,6 +61,11 @@ export class HomeScene implements Scene {
 
   constructor(private readonly app: App, selected = -1) {
     this.selected = selected;
+  }
+
+  /** How long the pet has been left to itself here, in milliseconds. */
+  get lingered(): number {
+    return this.time;
   }
 
   /** True while the player is going through the icons. */
@@ -155,8 +164,10 @@ export class HomeScene implements Scene {
       const words = t().dead;
       s.centered(pet.name, 52);
       s.centered(words[pet.causeOfDeath ?? 'age'], 61);
-      s.centered(words.line(ageInDays(pet), this.app.save.generation), 70);
-      if (beat % 2 === 0) s.centered(words.newEgg, 83);
+      s.centered(words.line(ageInDays(pet), this.app.save.generation), 69);
+      const [trait] = inheritance(pet);
+      if (trait) s.centered(t().tree.passes(t().tree.traits[trait]), 78);
+      if (beat % 2 === 0) s.centered(words.newEgg, 88);
       return;
     }
 
@@ -165,7 +176,12 @@ export class HomeScene implements Scene {
     const winter = isChristmas(this.app.now());
     const guests = this.app.family?.guests ?? [];
     const guest = guests.find(({ pet }) => needsAttention(pet)) ?? guests[0];
-    if (winter) drawWinter(s, this.time, FLOOR, pet.poops === 0 && !guest);
+    // The right-hand corner holds one thing at a time. The tree gives way to what the player has put there.
+    const free = pet.poops === 0 && !guest;
+    const { placed } = this.app.save.home;
+    drawRoom(s, placed, FLOOR, this.time, this.app.now(), free);
+    s.rect(0, FLOOR, WIDTH, 1);
+    if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium'].includes(item)));
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
       return;
@@ -239,6 +255,9 @@ export function openMore(app: App, back: () => void, index = 0): void {
     }, {
       label: t().sauna.title,
       run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); },
+    }, {
+      label: t().home.title,
+      run: () => { app.beep('confirm'); openHome(app, openAt(app.family ? 8 : 7)); },
     }]),
   ], index));
 }
@@ -322,7 +341,7 @@ export class ListScene implements Scene {
 
   describe(): string {
     const { label, note } = this.items[this.index]!;
-    return t().say.menu(this.title, `${label}${note ? ` ${note()}` : ''}`);
+    return t().say.menu(this.title, [label, note?.()].filter(Boolean).join(' '));
   }
 }
 
@@ -506,10 +525,16 @@ class AlbumScene implements Scene {
   press(button: Button): void {
     this.app.beep('click');
     if (button === 'C') return this.back();
-    if (button === 'A') this.page = (this.page + 1) % (ALBUM.length + this.app.save.past.length);
+    if (button === 'B') return this.openTree();
+    this.page = (this.page + 1) % (ALBUM.length + this.app.save.past.length);
   }
 
   tick(): void {}
+
+  /** The generations, behind B. */
+  private openTree(): void {
+    this.app.go(new TreeScene(this.app, () => this.app.go(this)));
+  }
 
   private content(): { title: string; model: Pet | null; lines: string[] } {
     const { forms, past } = this.app.save;
@@ -527,7 +552,7 @@ class AlbumScene implements Scene {
     const pet = past[this.page - ALBUM.length]!;
     return {
       title: pet.name ? words.named(pet.name, pet.generation) : words.past(pet.generation),
-      model: { ...model, stage: pet.stage, teenForm: pet.teenForm, form: pet.form },
+      model: { ...model, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, traits: pet.traits },
       lines: [
         formName(pet),
         words.end(pet.days, pet.cause),
@@ -602,10 +627,11 @@ class StatsScene implements Scene {
         [words.age, this.age()],
         [words.grows, this.nextStage()],
         [words.number, `${save.generation}`],
+        [words.trait, pet.stage !== 'egg' && pet.traits[0] ? t().tree.traits[pet.traits[0]] : '-'],
       ];
       rows.forEach(([label, value], i) => {
-        s.text(label!, 8, 20 + i * 12);
-        s.text(value!, 48, 20 + i * 12);
+        s.text(label!, 8, 18 + i * 11);
+        s.text(value!, 48, 18 + i * 11);
       });
     }
     s.centered(t().keys.stats, 86);
@@ -620,8 +646,16 @@ class StatsScene implements Scene {
   }
 }
 
+/** A game played for a contest: who to tell the score, and where to go after the result. */
+export interface Contest { done: (score: number) => void; next: () => void }
+
 export class HelpScene implements Scene {
-  constructor(private readonly app: App, private readonly game: MiniGame, private readonly back: () => void) {}
+  constructor(private readonly app: App, private readonly game: MiniGame, private readonly back: () => void, private readonly contest?: Contest) {}
+
+  /** A contest is about one round, so endless modes are out. */
+  private get streak(): MiniGame['streak'] {
+    return this.contest ? undefined : this.game.streak;
+  }
 
   press(button: Button): void {
     const { app, game, back } = this;
@@ -629,15 +663,15 @@ export class HelpScene implements Scene {
       app.beep('click');
       return back();
     }
-    const mode = button === 'B' ? game : game.streak;
-    if (mode && app.do('play')) app.go(new GameScene(app, mode, back));
+    const mode = button === 'B' ? game : this.streak;
+    if (mode && app.do('play')) app.go(new GameScene(app, mode, back, this.contest));
   }
 
   tick(): void {}
 
   draw(s: Screen): void {
     const { title, help } = t().games[this.game.id];
-    const { streak } = this.game;
+    const { streak } = this;
     s.centered(title, 8);
     s.rect(4, 17, WIDTH - 8, 1);
     help.forEach((line, i) => s.centered(line, 26 + i * 11));
@@ -647,7 +681,7 @@ export class HelpScene implements Scene {
 
   describe(): string {
     const { title, help } = t().games[this.game.id];
-    return t().say.help(title, help.join(' ')) + (this.game.streak ? t().say.helpStreak : '');
+    return t().say.help(title, help.join(' ')) + (this.streak ? t().say.helpStreak : '');
   }
 }
 
@@ -659,7 +693,7 @@ class GameScene implements Scene {
   private readonly session: GameSession;
   private overFor = 0;
 
-  constructor(private readonly app: App, private readonly mode: Mode, private readonly back: () => void) {
+  constructor(private readonly app: App, private readonly mode: Mode, private readonly back: () => void, private readonly contest?: Contest) {
     this.session = mode.start({
       rng: makeRng(Math.floor(Math.random() * 2 ** 31)),
       beep: app.beep,
@@ -686,9 +720,10 @@ class GameScene implements Scene {
     const first = this.app.isFamilyBest(this.mode.id, result.score);
     const record = this.app.recordScore(this.mode.id, result.score, result.won);
     this.app.setPet(rewardPlay(this.app.pet, result.won));
-    const paid = result.won ? this.mode.pays ?? 0 : 0;
-    if (paid) this.app.update({ coins: this.app.save.coins + paid });
-    const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.back, paid));
+    const paid = result.won ? this.mode.pays ?? WIN_COINS : LOSS_COINS;
+    this.app.update({ coins: this.app.save.coins + paid });
+    this.contest?.done(result.score);
+    const showResult = () => this.app.go(new ResultScene(this.app, result.score, result.won, record, this.contest?.next ?? this.back, paid));
     // A first try is always a record, so it has to be a win to count as one worth celebrating.
     if (record && (previous > 0 || result.won)) {
       this.app.go(new RecordScene(this.app, this.mode.id, previous, result.score, first, showResult));
@@ -715,7 +750,7 @@ class ResultScene implements Scene {
     private readonly won: boolean,
     private readonly record: boolean,
     private readonly back: () => void,
-    private readonly paid = 0,
+    private readonly paid: number,
   ) {}
 
   press(): void {
@@ -731,7 +766,11 @@ class ResultScene implements Scene {
     s.centered(this.won ? t().result.win : t().result.lose, 10, 2);
     s.centered(t().result.score(this.score), 27);
     if (this.record && Math.floor(this.time / 300) % 2 === 0) s.centered(t().result.best, 36);
-    else if (this.progress) s.centered(this.progress, 36);
+    else {
+      // The family's progress takes turns with what the game paid.
+      const coins = t().life.coins(this.paid);
+      s.centered(this.progress && Math.floor(this.time / 1500) % 2 ? this.progress : coins, 36);
+    }
     const bounce = this.won && Math.floor(this.time / 250) % 2 ? 4 : 0;
     drawPet(s, this.app.pet, 48, 78 - bounce, { mood: this.won ? 'happy' : 'sad', scale: 2 });
     if (this.time > 500) s.centered(t().keys.any, 86);
@@ -739,12 +778,11 @@ class ResultScene implements Scene {
 
   /** Every win takes the family closer to its goal. */
   private get progress(): string {
-    if (this.paid) return t().life.coins(this.paid);
     const challenge = this.won ? this.app.family?.challenge : null;
     return challenge ? t().challenge.progress(challenge.total, challenge.goal) : '';
   }
 
   describe(): string {
-    return t().say.result(this.won, this.score, this.record) + (this.progress && ` ${this.progress}`);
+    return t().say.result(this.won, this.score, this.record) + ` ${t().life.coins(this.paid)}.` + (this.progress && ` ${this.progress}`);
   }
 }

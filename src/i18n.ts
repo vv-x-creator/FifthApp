@@ -1,5 +1,6 @@
+import type { HomeItem } from './home';
 import type { Outfit } from './outfits';
-import type { AdultForm, Refusal, Stage, TeenForm } from './sim/pet';
+import type { AdultForm, Refusal, Stage, TeenForm, Trait } from './sim/pet';
 
 /**
  * Every word the player sees. Text on the pixel screen is in capitals, at most 23 characters a line,
@@ -30,7 +31,7 @@ const EN = {
 
   /** Buttons along the bottom of the pixel screen. */
   keys: {
-    list: 'A NEXT  B OK  C BACK', album: 'A NEXT  C BACK', stats: 'A MORE  C BACK',
+    list: 'A NEXT  B OK  C BACK', album: 'A NEXT B TREE  C BACK', album2: 'A NEXT  C BACK', back: 'C BACK', stats: 'A MORE  C BACK',
     help: 'B START  C BACK', helpStreak: 'A STREAK B PLAY C BACK',
     streakBest: (n: number) => `BEST STREAK ${n}`, any: 'PRESS A BUTTON',
   },
@@ -103,6 +104,29 @@ const EN = {
   },
   /** Clinking glasses with a relative's pet. */
   party: { title: 'PARTY', which: 'WHAT TO DRINK?', cheers: 'CHEERS!', dancing: 'WHAT A PARTY!', newYear: 'HAPPY NEW YEAR!' },
+  /** A contest between two relatives. */
+  duel: {
+    menu: 'CONTESTS', fresh: 'START A NEW ONE', who: 'AGAINST WHOM?', waiting: 'NOT PLAYED YET', sent: 'CONTEST SENT!', dares: 'DARES YOU!',
+    beat: (n: number) => `CAN YOU BEAT ${n}?`, keys: 'B PLAY  C LATER', won: 'YOU WON!', lost: (nick: string) => `${nick} WON`,
+  },
+  surprise: {
+    star: 'A SHOOTING STAR!', wish: 'B MAKE A WISH', granted: 'YOUR WISH CAME TRUE!', hedgehog: 'A LOST HEDGEHOG!', bird: 'A HUNGRY BULLFINCH!',
+    help: 'A TAKE HOME  B FEED', thanks: 'IT SAYS THANK YOU!', buried: 'SOMETHING IS BURIED!', dig: 'ANY BUTTON: DIG', found: 'A TREASURE!',
+    birthday: 'ONE WEEK OLD!', blow: 'ANY BUTTON: BLOW',
+  },
+  tree: {
+    title: 'FAMILY TREE', none: 'NOTHING INHERITED', passes: (trait: string) => `THE EGG GETS: ${trait}`,
+    traits: { kind: 'KIND', tough: 'TOUGH', brave: 'BRAVE', quick: 'QUICK', cuddly: 'CUDDLY', lively: 'LIVELY' } as Record<Trait, string>,
+  },
+  home: {
+    title: 'HOME', sign: (n: number) => `HOME: ${n} COINS`, room: 'FURNISH', garden: 'GARDEN', goOut: 'GO OUTSIDE',
+    price: (n: number, coins: number) => `PRICE ${n}, YOURS ${coins}`, on: 'IN PLACE', off: 'IN THE ATTIC', broke: 'WIN MORE COINS',
+    keys: { buy: 'A NEXT  B BUY  C BACK', put: 'A NEXT B PLACE C BACK', away: 'A NEXT  B AWAY  C BACK', garden: 'A PLAY  C INSIDE' },
+    names: {
+      stripes: 'STRIPES', dots: 'POLKA DOTS', stars: 'STARRY WALL', painting: 'PAINTING', clock: 'CLOCK', window: 'WINDOW', bookshelf: 'BOOKSHELF', sofa: 'SOFA',
+      bed: 'BED', plant: 'PLANT', lamp: 'LAMP', aquarium: 'AQUARIUM', flowers: 'FLOWER BED', appletree: 'APPLE TREE', pond: 'POND', swing: 'SWING',
+    } as Record<HomeItem, string>,
+  },
   bar: {
     title: 'BAR', sign: (n: number) => `BAR: ${n} COINS`, coins: (n: number) => `COINS ${n}`, broke: 'NOT ENOUGH COINS',
     aim: 'ANY BUTTON: STOP', ventti: 'VENTTI', rules: ['CLOSEST TO 21 WINS.', 'J 11  Q 12  K 13', 'ACE IS 1 OR 14'],
@@ -111,7 +135,7 @@ const EN = {
   },
   life: {
     monday: 'MONDAY. AGAIN.', mondayKeys: 'B COFFEE  C NO THANKS',
-    taxes: 'TAXES', refund: 'TAX REFUND', coins: (n: number) => `${n > 0 ? '+' : ''}${n} COINS`,
+    taxes: 'TAXES', refund: 'TAX REFUND', coins: (n: number) => `${n > 0 ? '+' : ''}${n} COIN${Math.abs(n) === 1 ? '' : 'S'}`,
     crisis: 'MIDLIFE CRISIS!', wants: { motorbike: 'NEEDS A MOTORBIKE', guitar: 'NEEDS A GUITAR', boat: 'NEEDS A BOAT' },
     price: (n: number) => `PRICE ${n}`, have: (n: number) => `YOURS ${n}`, crisisKeys: 'B BUY IT  C NOT TODAY',
     bought: 'YOUNG AGAIN!', tooDear: 'NOT ENOUGH COINS', tomorrow: 'MAYBE TOMORROW',
@@ -124,12 +148,13 @@ const EN = {
   wardrobe: {
     title: 'OUTFITS', fresh: 'SOMETHING TO WEAR!', freshKeys: 'B PUT ON  C NOT NOW', on: 'WEARING IT', off: 'IN THE CLOSET', locked: 'NOT EARNED YET',
     keys: { putOn: 'A NEXT B PUT ON C BACK', takeOff: 'A NEXT B OFF  C BACK', locked: 'A NEXT  C BACK' },
-    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF', balloon: 'BALLOON', cap: 'CAP', viking: 'VIKING HELMET', halo: 'HALO', chef: "CHEF'S HAT" } as Record<Outfit, string>,
+    names: { santa: 'SANTA HAT', bow: 'BOW', tophat: 'TOP HAT', crown: 'CROWN', shades: 'SUNGLASSES', scarf: 'SCARF', balloon: 'BALLOON', cap: 'CAP', viking: 'VIKING HELMET', halo: 'HALO', chef: "CHEF'S HAT", propeller: 'PROPELLER HAT', hardhat: 'HARD HAT', wizard: 'WIZARD HAT', garland: 'GARLAND', party: 'PARTY HAT' } as Record<Outfit, string>,
     how: {
       santa: 'PLAY AT CHRISTMAS', bow: 'PLAY 3 KINDS OF GAMES', tophat: 'GET A STREAK OF 5', crown: 'RAISE 4 ALBUM FORMS',
       shades: 'SEND PET ON HOLIDAY', scarf: 'GET A GIFT FROM FAMILY',
       balloon: 'WIN A FAMILY CHALLENGE', cap: 'WIN 2 FAMILY CHALLENGES', viking: 'WIN 4 FAMILY CHALLENGES', halo: 'WIN 8 FAMILY CHALLENGES',
       chef: 'LOOK AFTER FAMILY PET',
+      propeller: 'POP 25 BUBBLES', hardhat: 'BUILD 12 STOREYS', wizard: 'REACH 8 IN MEMORY', garland: 'GET 3 GARDEN THINGS', party: 'TURN ONE WEEK OLD',
     } as Record<Outfit, string>,
   },
   /** Notifications. The title is the pet's name. */
@@ -173,6 +198,8 @@ const EN = {
       accept: (nick: string) => `${nick} is looking after me now!`,
       decline: (nick: string) => `${nick} can't look after me right now.`,
       return: (nick: string) => `${nick} sent me home. Come and fetch me!`,
+      duel: (nick: string) => `${nick} dares you to beat their score!`,
+      duelled: (nick: string) => `${nick} has played your contest. Come and see who won!`,
       guest: (name: string) => `${name} is in your care and needs something.`,
     },
   },
@@ -198,7 +225,7 @@ const EN = {
   stats: {
     title: 'STATS', about: 'ABOUT',
     bars: { hunger: 'FOOD', happy: 'HAPPY', energy: 'ENERGY', hygiene: 'CLEAN', health: 'HEALTH', discipline: 'BEHAVE' },
-    rows: { name: 'NAME', stage: 'STAGE', age: 'AGE', grows: 'GROWS', number: 'PET NO.' },
+    rows: { name: 'NAME', stage: 'STAGE', age: 'AGE', grows: 'GROWS', number: 'PET NO.', trait: 'TRAIT' },
     grown: 'FULLY GROWN', notSoon: 'NOT SOON', inAWhile: 'IN A WHILE', soon: 'SOON', anyMoment: 'ANY MOMENT',
   },
   result: { win: 'YOU WIN!', lose: 'YOU LOSE', score: (n: number) => `SCORE ${n}`, best: 'NEW BEST!', first: 'BEST IN FAMILY!' },
@@ -211,6 +238,8 @@ const EN = {
     jump: { title: 'JUMP', help: ['JUMP OVER THE', 'CACTUSES!', 'ANY BUTTON: JUMP', '8 WINS'] },
     memory: { title: 'MEMORY', help: ['REPEAT THE BEEPS', 'IN ORDER', 'USE A, B AND C', '5 WINS'] },
     darts: { title: 'DARTS', help: ['STOP THE AIM TWICE:', 'SIDEWAYS, THEN UP/DOWN', '5 DARTS, ANY BUTTON', '100 POINTS WINS'] },
+    bubbles: { title: 'BUBBLES', help: ['POP THEM IN THE RINGS', 'BUT NOT THE SPIKY ONES', 'A, B AND C: ONE EACH', '12 BUBBLES WINS'] },
+    tower: { title: 'TOWER', help: ['BUILD AS HIGH AS YOU', 'CAN. WHAT STICKS OUT', 'FALLS. ANY BUTTON: DROP', '8 STOREYS WINS'] },
   },
   play: {
     right: 'RIGHT', yes: 'YES!', nope: 'NOPE', slow: 'TOO SLOW', which: 'WHICH?', watch: 'WATCH', yourTurn: 'YOUR TURN',
@@ -246,6 +275,7 @@ const EN = {
     holidaySure: 'Press B again to confirm.',
     newOutfit: (name: string) => `Something new to wear: ${name}. B: put it on. C: not now.`,
     visit: (pet: string, nick: string) => `${pet} is visiting, from ${nick}. A: play together. B: give a gift. C: say goodbye.`,
+    duel: (nick: string, game: string, score: number) => `${nick} dares you to beat ${score} in ${game}. B: play. C: later.`,
     playing: (title: string) => `Playing ${title}.`,
     result: (won: boolean, score: number, best: boolean) => `${won ? 'You win' : 'You lose'}. Score ${score}.${best ? ' New best!' : ''}`,
   },
@@ -284,7 +314,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or join with a code from a relative',
     familyJoin: 'Join the family',
-    familyPrivacy: "Your family sees your nickname, your scores, and your pet's name and looks. They are kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, and your pet's name, looks and home. They are kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -367,7 +397,7 @@ const FI: Messages = {
   days: paivaa,
 
   keys: {
-    list: 'A SELAA  B OK  C POIS', album: 'A SELAA  C TAKAISIN', stats: 'A LISÄÄ  C TAKAISIN',
+    list: 'A SELAA  B OK  C POIS', album: 'A SELAA B SUKU  C POIS', album2: 'A SELAA  C TAKAISIN', back: 'C TAKAISIN', stats: 'A LISÄÄ  C TAKAISIN',
     help: 'B ALOITA  C TAKAISIN', helpStreak: 'A PUTKI  B PELI  C POIS',
     streakBest: (n) => `PISIN PUTKI ${n}`, any: 'PAINA NAPPIA',
   },
@@ -437,6 +467,28 @@ const FI: Messages = {
     lake: 'JÄRVEEN!', ice: 'AVANTOON!', after: 'AAAH!', tooHot: 'LIIAN KOVAT LÖYLYT!', perfect: 'OLIPA LÖYLYT!',
   },
   party: { title: 'JUHLAT', which: 'MITÄ JUODAAN?', cheers: 'KIPPIS!', dancing: 'OLIPA JUHLAT!', newYear: 'HYVÄÄ UUTTA VUOTTA!' },
+  duel: {
+    menu: 'KISAT', fresh: 'UUSI KISA', who: 'KETÄ VASTAAN?', waiting: 'KESKEN', sent: 'KISA LÄHTI!', dares: 'HAASTAA SINUT!',
+    beat: (n) => `SAATKO YLI ${n}?`, keys: 'B PELAA  C MYÖHEMMIN', won: 'SINÄ VOITIT!', lost: (nick) => `${nick} VOITTI`,
+  },
+  surprise: {
+    star: 'TÄHDENLENTO!', wish: 'B TOIVO JOTAIN', granted: 'TOIVE TOTEUTUI!', hedgehog: 'EKSYNYT SIILI!', bird: 'NÄLKÄINEN PUNATULKKU!',
+    help: 'A VIE KOTIIN  B RUOKI', thanks: 'SE KIITTÄÄ!', buried: 'JOTAIN ON HAUDATTU!', dig: 'MIKÄ NAPPI: KAIVA', found: 'AARRE LÖYTYI!',
+    birthday: 'VIIKON IKÄINEN!', blow: 'MIKÄ NAPPI: PUHALLA',
+  },
+  tree: {
+    title: 'SUKUPUU', none: 'EI PERITTYÄ', passes: (trait) => `MUNA PERII: ${trait}`,
+    traits: { kind: 'KILTTI', tough: 'SITKEÄ', brave: 'ROHKEA', quick: 'VIKKELÄ', cuddly: 'HELLÄ', lively: 'VILKAS' },
+  },
+  home: {
+    title: 'KOTI', sign: (n) => `KOTI: ${n} KOLIKKOA`, room: 'SISUSTA', garden: 'PIHA', goOut: 'MENE ULOS',
+    price: (n, coins) => `HINTA ${n}, SINULLA ${coins}`, on: 'PAIKALLAAN', off: 'VARASTOSSA', broke: 'VOITA LISÄÄ KOLIKOITA',
+    keys: { buy: 'A SELAA B OSTA C POIS', put: 'A SELAA B LAITA C POIS', away: 'A SELAA B PURA C POIS', garden: 'A LEIKI  C SISÄÄN' },
+    names: {
+      stripes: 'RAITATAPETTI', dots: 'PALLOTAPETTI', stars: 'TÄHTITAPETTI', painting: 'TAULU', clock: 'SEINÄKELLO', window: 'IKKUNA', bookshelf: 'KIRJAHYLLY', sofa: 'SOHVA',
+      bed: 'SÄNKY', plant: 'VIHERKASVI', lamp: 'LAMPPU', aquarium: 'AKVAARIO', flowers: 'KUKKAPENKKI', appletree: 'OMENAPUU', pond: 'LAMPI', swing: 'KEINU',
+    },
+  },
   bar: {
     title: 'BAARI', sign: (n) => `BAARI: ${n} KOLIKKOA`, coins: (n) => `KOLIKOT ${n}`, broke: 'KOLIKOT EIVÄT RIITÄ',
     aim: 'PYSÄYTÄ NAPILLA', ventti: 'VENTTI', rules: ['LÄHIMPÄNÄ 21 VOITTAA', 'J 11  Q 12  K 13', 'ÄSSÄ ON 1 TAI 14'],
@@ -445,7 +497,7 @@ const FI: Messages = {
   },
   life: {
     monday: 'MAANANTAI. TAAS.', mondayKeys: 'B KAHVIA  C EI KIITOS',
-    taxes: 'VEROT', refund: 'VERONPALAUTUS', coins: (n) => `${n > 0 ? '+' : ''}${n} KOLIKKOA`,
+    taxes: 'VEROT', refund: 'VERONPALAUTUS', coins: (n) => `${n > 0 ? '+' : ''}${n} ${Math.abs(n) === 1 ? 'KOLIKKO' : 'KOLIKKOA'}`,
     crisis: 'KESKI-IÄN KRIISI!', wants: { motorbike: 'TARVITSEE PRÄTKÄN', guitar: 'TARVITSEE KITARAN', boat: 'TARVITSEE VENEEN' },
     price: (n) => `HINTA ${n}`, have: (n) => `SINULLA ${n}`, crisisKeys: 'B OSTA  C EI TÄNÄÄN',
     bought: 'TAAS NUORI!', tooDear: 'KOLIKOT EIVÄT RIITÄ', tomorrow: 'EHKÄ HUOMENNA',
@@ -458,12 +510,13 @@ const FI: Messages = {
   wardrobe: {
     title: 'ASUT', fresh: 'UUTTA PÄÄLLE!', freshKeys: 'B PUE  C EI NYT', on: 'PÄÄLLÄ', off: 'KAAPISSA', locked: 'EI VIELÄ ANSAITTU',
     keys: { putOn: 'A SELAA  B PUE  C POIS', takeOff: 'A SELAA B RIISU C POIS', locked: 'A SELAA  C POIS' },
-    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI', balloon: 'ILMAPALLO', cap: 'LIPPIS', viking: 'VIIKINKIKYPÄRÄ', halo: 'SÄDEKEHÄ', chef: 'KOKINHATTU' },
+    names: { santa: 'TONTTULAKKI', bow: 'RUSETTI', tophat: 'SILINTERI', crown: 'KRUUNU', shades: 'AURINKOLASIT', scarf: 'HUIVI', balloon: 'ILMAPALLO', cap: 'LIPPIS', viking: 'VIIKINKIKYPÄRÄ', halo: 'SÄDEKEHÄ', chef: 'KOKINHATTU', propeller: 'PROPELLIHATTU', hardhat: 'TYÖMAAKYPÄRÄ', wizard: 'VELHONHATTU', garland: 'KUKKASEPPELE', party: 'JUHLAHATTU' },
     how: {
       santa: 'PELAA JOULUN AIKAAN', bow: 'PELAA 3 ERI PELIÄ', tophat: 'TEE 5 VOITON PUTKI', crown: 'KERÄÄ 4 ALBUMIKUVAA',
       shades: 'VIE LEMMIKKI LOMALLE', scarf: 'SAA LAHJA PERHEELTÄ',
       balloon: 'VOITA PERHEHAASTE', cap: 'VOITA 2 PERHEHAASTETTA', viking: 'VOITA 4 PERHEHAASTETTA', halo: 'VOITA 8 PERHEHAASTETTA',
       chef: 'HOIDA PERHEEN LEMMIKKIÄ',
+      propeller: 'PUHKO 25 KUPLAA', hardhat: 'RAKENNA 12 KERROSTA', wizard: 'MUISTA 8 KIERROSTA', garland: 'HANKI 3 ASIAA PIHALLE', party: 'VIETÄ 1-VIIKKOISJUHLAT',
     },
   },
   push: {
@@ -504,6 +557,8 @@ const FI: Messages = {
       accept: (nick) => `${nick} hoitaa minua nyt!`,
       decline: (nick) => `${nick} ei voi hoitaa minua juuri nyt.`,
       return: (nick) => `${nick} lähetti minut kotiin. Tule hakemaan!`,
+      duel: (nick) => `${nick} haastaa sinut kisaan!`,
+      duelled: (nick) => `${nick} pelasi kisanne. Tule katsomaan, kumpi voitti!`,
       guest: (name) => `Hoidossasi oleva ${name} tarvitsee jotain.`,
     },
   },
@@ -529,7 +584,7 @@ const FI: Messages = {
   stats: {
     title: 'VOINTI', about: 'TIEDOT',
     bars: { hunger: 'RUOKA', happy: 'ILO', energy: 'VIRTA', hygiene: 'PUHTAUS', health: 'TERVEYS', discipline: 'TAVAT' },
-    rows: { name: 'NIMI', stage: 'VAIHE', age: 'IKÄ', grows: 'KASVAA', number: 'NUMERO' },
+    rows: { name: 'NIMI', stage: 'VAIHE', age: 'IKÄ', grows: 'KASVAA', number: 'NUMERO', trait: 'LUONNE' },
     grown: 'ON AIKUINEN', notSoon: 'EI VIELÄ', inAWhile: 'MYÖHEMMIN', soon: 'PIAN', anyMoment: 'IHAN KOHTA',
   },
   result: { win: 'VOITIT!', lose: 'HÄVISIT', score: (n) => `PISTEET ${n}`, best: 'UUSI ENNÄTYS!', first: 'PERHEEN PARAS!' },
@@ -542,6 +597,8 @@ const FI: Messages = {
     jump: { title: 'HYPPY', help: ['HYPPÄÄ KAKTUSTEN YLI!', 'MIKÄ TAHANSA NAPPI', 'VOITTO: 8 KAKTUSTA'] },
     memory: { title: 'MUISTI', help: ['TOISTA ÄÄNET', 'SAMASSA JÄRJESTYKSESSÄ', 'NAPIT A, B JA C', 'VOITTO: 5 KIERROSTA'] },
     darts: { title: 'TIKKA', help: ['PYSÄYTÄ TÄHTÄIN ENSIN', 'SIVU-, SITTEN PYSTY-', 'SUUNNASSA. 5 TIKKAA.', '100 PISTETTÄ VOITTAA'] },
+    bubbles: { title: 'KUPLAT', help: ['PUHKO KUPLAT RENKAISSA', 'MUTTA VARO PIIKKEJÄ!', 'A, B JA C: OMA RENGAS', '12 KUPLAA VOITTAA'] },
+    tower: { title: 'TORNI', help: ['RAKENNA KORKEA TORNI!', 'YLI JÄÄVÄ OSA PUTOAA.', 'MIKÄ NAPPI: PUDOTA', '8 KERROSTA VOITTAA'] },
   },
   play: {
     right: 'OIKEIN', yes: 'JES!', nope: 'EIPÄS', slow: 'LIIAN HIDAS', which: 'KUMPI?', watch: 'KATSO', yourTurn: 'SINUN VUOROSI',
@@ -576,6 +633,7 @@ const FI: Messages = {
     holidaySure: 'Vahvista painamalla B uudelleen.',
     newOutfit: (name) => `Uutta päälle pantavaa: ${name}. B: pue. C: ei nyt.`,
     visit: (pet, nick) => `${pet} on kylässä, omistaja ${nick}. A: leiki. B: anna lahja. C: hyvästele.`,
+    duel: (nick, game, score) => `${nick} haastaa sinut: ${game}, päihitä ${score}. B: pelaa. C: myöhemmin.`,
     playing: (title) => `Peli käynnissä: ${title}.`,
     result: (won, score, best) => `${won ? 'Voitit' : 'Hävisit'}. Pisteet ${score}.${best ? ' Uusi ennätys!' : ''}`,
   },
@@ -613,7 +671,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai liity sukulaiselta saamallasi koodilla',
     familyJoin: 'Liity perheeseen',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi sekä lemmikkisi nimen ja ulkonäön. Ne säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi sekä lemmikkisi nimen, ulkonäön ja kodin. Ne säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',

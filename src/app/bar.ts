@@ -101,6 +101,7 @@ export class VenttiScene implements Scene {
       case 'mine':
         if (button === 'A') {
           this.mine.push(deal(this.rng));
+          this.time = 0;
           app.beep('click');
           return this.check();
         }

@@ -1,8 +1,9 @@
 import { hasGlyph } from '../display/font';
-import { isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, weekOf, type CareLog, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
+import { isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, weekOf, type CareLog, type DuelReport, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
+import { isHomeItem, tidyHome, type HomeItem } from '../home';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type Language } from '../i18n';
-import { ageInDays, FORMS, newEgg, stageAtAge, TEEN_FORMS, type AdultForm, type Needs, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, FORMS, newEgg, stageAtAge, inheritance, TEEN_FORMS, tidyTraits, type AdultForm, type Needs, type Pet, type TeenForm, type Trait } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
 export type Shell = (typeof SHELLS)[number];
@@ -19,6 +20,8 @@ export interface PastPet {
   form: AdultForm | null;
   days: number;
   cause: 'age' | 'neglect';
+  /** What it had inherited. */
+  traits: Trait[];
 }
 const MAX_PAST = 20;
 
@@ -49,6 +52,8 @@ export interface Membership {
   stays: StayReport[];
   /** Relatives' pets in this player's care, by stay, as they were after the last thing done. */
   guests: Record<string, Guest>;
+  /** News of contests, still to be delivered. */
+  duels: DuelReport[];
 }
 export interface Guest { needs: Needs; log: CareLog }
 
@@ -80,10 +85,14 @@ export interface Save {
   cared: boolean;
   /** Whether the player has said they are an adult, or null if not asked yet. */
   adult: boolean | null;
-  /** Play money for the bar. */
+  /** Earned in games, and spent on the home. They can't be bought. */
   coins: number;
   /** The day and month adult life last interrupted, or 0. */
   life: { day: number; month: number };
+  /** Everything bought for the home, what of it is in place, and the day the pet last played in the garden. */
+  home: { owned: HomeItem[]; placed: HomeItem[]; day: number };
+  /** The day of the last rare event, and the generation whose birthday was celebrated last. */
+  surprise: { day: number; feted: number };
 }
 const FIRST_COINS = 20;
 
@@ -93,12 +102,12 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 } };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 } };
 }
 
 /** Starts the next pet, keeping scores and settings. */
 export function nextGeneration(save: Save, now: number): Save {
-  return { ...save, pet: { ...newEgg(now, randomSeed()), worn: save.pet.worn }, generation: save.generation + 1, holiday: null, stay: null };
+  return { ...save, pet: { ...newEgg(now, randomSeed()), worn: save.pet.worn, traits: inheritance(save.pet) }, generation: save.generation + 1, holiday: null, stay: null };
 }
 
 /** Adds what the album should know about the current pet. Call once when it dies. */
@@ -112,6 +121,7 @@ export function remember(save: Save): Save {
     form: pet.form,
     days: ageInDays(pet),
     cause: pet.causeOfDeath ?? 'age',
+    traits: pet.traits,
   };
   return { ...save, past: [entry, ...save.past].slice(0, MAX_PAST) };
 }
@@ -155,9 +165,15 @@ function parseFamily(value: unknown): Membership | null {
     scores: list(family.scores, isScore), visits: list(family.visits, isVisit), taken: list(family.taken, isTaken),
     visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
     wins: list(family.wins, isWins), since: Number.isInteger(family.since) ? family.since! : 0,
-    stays: list(family.stays, isStayReport),
+    stays: list(family.stays, isStayReport), duels: list(family.duels, isDuelReport),
     guests: Object.fromEntries(Object.entries(family.guests ?? {}).filter(([, g]) => isNeeds(g?.needs) && isLog(g?.log))),
   };
+}
+
+function parseHome(value: unknown): Save['home'] {
+  const { owned, placed, day } = (value ?? {}) as Partial<Save['home']>;
+  const own = Array.isArray(owned) ? [...new Set(owned.filter(isHomeItem))] : [];
+  return { owned: own, placed: tidyHome(placed).filter((item) => own.includes(item)), day: Number.isInteger(day) ? day! : 0 };
 }
 
 const MAX_WAITING = 40;
@@ -182,6 +198,7 @@ export function parseSave(text: string | null): Save | null {
       pace: 1,
       teenForm: null,
       worn: [],
+      traits: [],
       drunk: 0,
       hangover: 0,
       chocolate: 0,
@@ -195,6 +212,7 @@ export function parseSave(text: string | null): Save | null {
     if (!isPet(pet)) return null;
     pet.name = cleanName(pet.name);
     pet.worn = tidyOutfits(pet.worn);
+    pet.traits = tidyTraits(pet.traits);
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     const holiday = Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null;
     return {
@@ -207,7 +225,7 @@ export function parseSave(text: string | null): Save | null {
       shell: SHELLS.includes(data.shell!) ? data.shell! : 'red',
       forms: Array.isArray(data.forms) ? [...new Set(data.forms.filter((f) => ALBUM.includes(f)))] : [],
       past: Array.isArray(data.past) ? data.past.filter(isPast).slice(0, MAX_PAST)
-        .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null })) : [],
+        .map((p) => ({ ...p, name: typeof p.name === 'string' ? cleanName(p.name) : '', teenForm: isTeenForm(p.teenForm) ? p.teenForm : null, traits: tidyTraits(p.traits) })) : [],
       family: parseFamily(data.family),
       holiday,
       stay: holiday !== null && isTaken(data.stay?.id) && typeof data.stay.nick === 'string' ? { id: data.stay.id, nick: data.stay.nick } : null,
@@ -215,6 +233,8 @@ export function parseSave(text: string | null): Save | null {
       adult: typeof data.adult === 'boolean' ? data.adult : null,
       coins: Number.isSafeInteger(data.coins) && data.coins! >= 0 ? data.coins! : FIRST_COINS,
       life: Number.isInteger(data.life?.day) && Number.isInteger(data.life?.month) ? { day: data.life!.day, month: data.life!.month } : { day: 0, month: 0 },
+      home: parseHome(data.home),
+      surprise: Number.isInteger(data.surprise?.day) && Number.isInteger(data.surprise?.feted) ? { day: data.surprise!.day, feted: data.surprise!.feted } : { day: 0, feted: 0 },
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
       wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],

@@ -91,3 +91,17 @@ CREATE TABLE IF NOT EXISTS stays (
 );
 CREATE INDEX IF NOT EXISTS stays_by_owner ON stays (owner, at);
 CREATE INDEX IF NOT EXISTS stays_by_carer ON stays (carer, status);
+-- Contests: a score to beat, and what the one who was dared got. Seen means that the sender knows the result.
+CREATE TABLE IF NOT EXISTS duels (
+  id TEXT PRIMARY KEY,
+  sender TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  game TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  answer INTEGER,
+  answered INTEGER,
+  seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS duels_by_receiver ON duels (receiver, at);
+CREATE INDEX IF NOT EXISTS duels_by_sender ON duels (sender, at);

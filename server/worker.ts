@@ -1,8 +1,8 @@
 import {
-  isCard, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
-  type BoardEntry, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport,
+  DUEL_DAYS, FIRST_BOARDS, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  type BoardEntry, type Duel, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport,
 } from '../src/family/protocol.ts';
-import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
+import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -124,8 +124,8 @@ const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
   Array.isArray(value) ? value.slice(0, MAX_ITEMS).filter(check) : [];
 
 /** Rebuilt field by field, so nothing else a request holds is ever stored. */
-const cardText = ({ name, stage, teenForm, form, away, worn }: PetCard) =>
-  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }) });
+const cardText = ({ name, stage, teenForm, form, away, worn, home, traits }: PetCard) =>
+  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }) });
 
 async function limitTries(request: Request, db: Database, now: number): Promise<void> {
   const address = request.headers.get('CF-Connecting-IP');
@@ -170,7 +170,7 @@ async function join(request: Request, db: Database, body: Record<string, unknown
     ...judgeChallenge(db, family.id, now),
   );
   await db.batch(statements);
-  return { token, view: await look(db, { id, family: family.id, code: family.code }, now) };
+  return { token, view: await look(db, { id, family: family.id, code: family.code }, now, body) };
 }
 
 interface Me { id: string; family: string; code: string }
@@ -243,11 +243,26 @@ function moveStay(db: Database, me: Me, { id, kind, to, needs, log }: StayReport
   }
 }
 
+/** Like stays: repeats and latecomers change nothing. One contest at a time from one member to another. */
+function moveDuel(db: Database, me: Me, duel: DuelReport, now: number): Statement {
+  switch (duel.kind) {
+    case 'ask': return db.prepare(
+      `INSERT OR IGNORE INTO duels (id, sender, receiver, game, score, at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?7)
+         AND NOT EXISTS (SELECT 1 FROM duels WHERE sender = ?2 AND receiver = ?3 AND answer IS NULL AND at > ?8)`,
+    ).bind(duel.id, me.id, duel.to, duel.game, duel.score, now, me.family, now - DUEL_DAYS * DAY);
+    // Whoever played a last-minute round offline still gets to tell.
+    case 'answer': return db.prepare('UPDATE duels SET answer = ?, answered = ? WHERE id = ? AND receiver = ? AND answer IS NULL').bind(duel.score, now, duel.id, me.id);
+    case 'seen': return db.prepare('UPDATE duels SET seen = 1 WHERE id = ? AND sender = ? AND answer IS NOT NULL').bind(duel.id, me.id);
+  }
+}
+
 /** Takes in what a member did since last time, and tells them how the family is doing. */
 async function sync(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView }> {
   const me = await whoIs(request, db);
   const week = weekOf(now);
   const stays = list(body.stays, isStayReport);
+  const duels = list(body.duels, isDuelReport);
   if (!isCard(body.card)) throw new Refusal('bad-request');
   await db.batch([
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
@@ -266,17 +281,23 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
     ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
     ...list(body.taken, isTaken).map((id) => db.prepare('UPDATE visits SET taken = 1 WHERE id = ? AND receiver = ?').bind(id, me.id)),
     ...stays.flatMap((stay) => moveStay(db, me, stay, now)),
+    ...duels.map((duel) => moveDuel(db, me, duel, now)),
+    db.prepare('DELETE FROM duels WHERE (sender = ?1 OR receiver = ?1) AND at < ?2').bind(me.id, now - 60 * DAY),
     db.prepare("DELETE FROM stays WHERE owner = ? AND at < ? AND status NOT IN ('asked', 'caring')").bind(me.id, now - 60 * DAY),
     db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
     dropNews(db, me.id),
   ]);
   await tellAboutChallenge(db, me, now);
   if (stays.length) await tellAboutStays(db, me.id, stays, now);
+  if (duels.length) await tellAboutDuels(db, me.id, duels, now);
   if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
-  return { view: await look(db, me, now, body.parties === true) };
+  return { view: await look(db, me, now, body) };
 }
 
-async function look(db: Database, me: Me, now: number, parties = false): Promise<FamilyView> {
+async function look(db: Database, me: Me, now: number, asked: Record<string, unknown>): Promise<FamilyView> {
+  // Games refuse a view with anything in it that they don't know.
+  const version = typeof asked.version === 'number' ? asked.version : 0;
+  const parties = asked.parties === true || version >= 2;
   const week = weekOf(now);
   const members = await db.prepare('SELECT id, nick, card FROM members WHERE family = ? ORDER BY nick').bind(me.family)
     .all<{ id: string; nick: string; card: string }>();
@@ -299,12 +320,18 @@ async function look(db: Database, me: Me, now: number, parties = false): Promise
      WHERE id = (SELECT id FROM stays WHERE owner = ?1 AND status <> 'cancelled' ORDER BY at DESC LIMIT 1)
        OR (carer = ?1 AND seen = 0 AND status IN ('asked', 'caring', 'ended')) ORDER BY at`,
   ).bind(me.id).all<Omit<Stay, 'needs' | 'log'> & { needs: string; log: string }>();
+  const duels = await db.prepare(
+    `SELECT id, sender AS "from", receiver AS "to", game, score, answer FROM duels
+     WHERE sender IN (SELECT id FROM members) AND receiver IN (SELECT id FROM members)
+       AND ((?1 IN (sender, receiver) AND answer IS NULL AND at > ?2) OR (sender = ?1 AND answer IS NOT NULL AND seen = 0)) ORDER BY at, id`,
+  ).bind(me.id, now - DUEL_DAYS * DAY).all<Duel>();
   return {
     code: me.code, me: me.id, week,
     members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
-    scores: scores.results.map((s) => ({ ...s })),
+    scores: scores.results.filter(({ board }) => version >= 2 || FIRST_BOARDS.includes(board)).map((s) => ({ ...s })),
     inbox: inbox.results.map((m) => ({ ...m, kind: m.kind === 'party' && !parties ? 'play' : m.kind })),
     stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
+    duels: duels.results.map((d) => ({ ...d })),
     ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
   };
 }
@@ -321,6 +348,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     // Whoever they were looking after can go home.
     db.prepare("UPDATE stays SET status = 'returned' WHERE carer = ? AND status IN ('asked', 'caring')").bind(me.id),
     db.prepare('DELETE FROM stays WHERE owner = ?').bind(me.id),
+    db.prepare('DELETE FROM duels WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

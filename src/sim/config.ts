@@ -118,3 +118,28 @@ export const COFFEE_CURES = 30;
 /** When a pet starts to wonder whether this is all there is. */
 export const CRISIS_AT = 6 * DAY;
 export const CRISIS_HAPPY = 40;
+
+/** What a won game earns, unless the game says otherwise, and the joy of a first visit to the garden each day. */
+export const WIN_COINS = 3;
+export const LOSS_COINS = 1;
+export const GARDEN_HAPPY = 10;
+
+/** For the winner of a contest between two relatives. */
+export const DUEL_COINS = 5;
+
+/** Rare events: the chance of one per day, and what it brings. */
+export const SURPRISE_CHANCE = 0.35;
+export const SURPRISE_COINS = 6;
+export const SURPRISE_HAPPY = 12;
+/** The birthday, in days, and its presents. */
+export const BIRTHDAY = 7;
+export const BIRTHDAY_COINS = 15;
+export const BIRTHDAY_HAPPY = 25;
+
+/** What an inherited trait does. Small enough that a pet without one misses nothing. */
+export const KIND_TANTRUMS = 0.5;
+export const TOUGH_SICKNESS = 0.5;
+export const BRAVE_HARM = 0.75;
+export const QUICK_ENERGY = 0.5;
+export const CUDDLY_JOY = 0.85;
+export const LIVELY_HAPPY = 4;

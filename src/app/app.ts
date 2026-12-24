@@ -2,6 +2,7 @@ import { setLanguage, t } from '../i18n';
 import type { FamilyClient } from '../family/client';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
+import { DuelScene, VerdictScene } from '../family/duel';
 import { TriumphScene } from '../family/challenge';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { MailScene } from '../family/scenes';
@@ -17,6 +18,7 @@ import { NewOutfitScene, nextOutfit } from './wardrobe';
 import { nextGeneration, remember, type Save } from './save';
 import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
+import { nextSurprise } from './surprises';
 
 export interface AppDeps {
   save: Save;
@@ -84,6 +86,12 @@ export class App {
     if (!this.save.adult || this.onHoliday || !isAlive(this.pet)) return 0;
     if (this.pet.sick) return 1.6;
     return { sober: 0, tipsy: 0.8, drunk: 2.4, out: 1.6 }[drunkenness(this.pet)];
+  }
+
+  /** The number of the calendar day where the phone is. */
+  get today(): number {
+    const d = new Date(this.now());
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
   }
 
   now(): number {
@@ -279,12 +287,22 @@ export class App {
     if (asking) return this.go(new AskScene(this, this.family!, asking));
     const leaving = relaxing ? undefined : this.family?.leaving[0];
     if (leaving) return this.go(new ThanksScene(this, this.family!, leaving));
+    const awake = this.pet.sleep === 'awake';
+    const verdict = relaxing ? null : this.family?.nextVerdict();
+    if (verdict) {
+      this.family!.verdictSeen(verdict.duel);
+      return this.go(new VerdictScene(this, verdict.from, verdict.duel.score, verdict.duel.answer!));
+    }
+    const duel = relaxing || !awake || this.pet.sick ? null : this.family?.nextDuel();
+    if (duel) return this.go(new DuelScene(this, this.family!, duel.duel, duel.from));
     const week = relaxing ? null : this.family?.nextTriumph() ?? null;
     if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
     const item = nextOutfit(this.save, this.now());
     if (item) return this.go(new NewOutfitScene(this, item));
     const trouble = relaxing ? null : nextTrouble(this);
-    if (trouble) this.go(trouble);
+    if (trouble) return this.go(trouble);
+    const surprise = this.scene instanceof HomeScene ? nextSurprise(this, this.scene.lingered) : null;
+    if (surprise) this.go(surprise);
   }
 
   private showGrowth(before: Pet, done: () => void): void {
