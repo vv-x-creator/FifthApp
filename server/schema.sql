@@ -237,3 +237,21 @@ CREATE TABLE IF NOT EXISTS birthdays (
   member TEXT PRIMARY KEY,
   day TEXT NOT NULL
 );
+-- The family's stories. A finished one has a row here, and the one after it is being written.
+CREATE TABLE IF NOT EXISTS stories (
+  family TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (family, n)
+);
+CREATE TABLE IF NOT EXISTS pages (
+  id TEXT PRIMARY KEY,
+  family TEXT NOT NULL,
+  story INTEGER NOT NULL,
+  page INTEGER NOT NULL,
+  member TEXT NOT NULL,
+  text TEXT NOT NULL,
+  art TEXT,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pages_by_family ON pages (family, story);

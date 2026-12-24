@@ -331,6 +331,20 @@ describe('from phone to phone', () => {
     expect(shown).toHaveLength(1);
   });
 
+  it('tells the family that the story goes on, and when it ends', async () => {
+    const { luna, pulla } = await relatives();
+    await luna.family.toStory(1, 'A SECRET', null);
+    await pass(5 * 60_000);
+    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: "ÄITI went on with the family's story. What happens next?", tag: 'story-ÄITI' }]);
+    for (let i = 0; i < 6; i++) expect(await (i % 2 ? luna : pulla).family.toStory(1, 'MORE', null)).toBeNull();
+    expect(await luna.family.toStory(1, 'TWICE IN A ROW', null)).toBe('late');
+    expect(await pulla.family.toStory(1, 'THE END', null)).toBeNull();
+    await luna.family.toStory(2, 'A NEW ONE', null);
+    await pulla.family.readStory();
+    await pass(5 * 60_000);
+    expect(shown).toHaveLength(1); // read already
+  });
+
   it('says nothing about visitors already met, or after leaving the family', async () => {
     const { visit, pulla } = await relatives();
     await visit('play');

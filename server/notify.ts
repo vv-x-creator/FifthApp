@@ -19,10 +19,11 @@ const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
 /** News that names someone: a visitor, a relative who asks or answers, a rival, or a pet in care. */
-type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'present' | 'drawing' | 'wall' | 'birthday' | 'water' | 'egg' | 'throw';
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'present' | 'drawing' | 'wall' | 'story' | 'tale' | 'birthday' | 'water' | 'egg' | 'throw';
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
+interface Me { id: string; family: string }
 interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | TextKind | 'hello' | 'challenge' | 'weekend'; who: string; due: number; tries: number }
 
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
@@ -78,7 +79,7 @@ export const addNoteOnce = (db: Database, { phone, key, kind, who, due }: { phon
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'weekend:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%' OR key LIKE 'card:%' OR key LIKE 'ball:%' OR key LIKE 'wall:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'weekend:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%' OR key LIKE 'card:%' OR key LIKE 'ball:%' OR key LIKE 'wall:%' OR key LIKE 'story:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -138,18 +139,25 @@ export async function tellAboutCards(db: Database, sender: string, now: number):
   if (results.length) await db.batch(results.map(({ phone, offset, who, text, many }) => addNote(db, { phone, key: `card:${sender}`, kind: (many === 1 && ({ gift: 'treasure', p: 'present', d: 'drawing', water: 'water', egg: 'egg' } as const)[text.split(':')[0]!]) || 'card', who, due: afterNight(now, offset), tries: 0 })));
 }
 
+export const dropStoryNotes = (db: Database, member: string) =>
+  db.prepare("DELETE FROM notes WHERE key LIKE 'story:%' AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+
 /** Whoever is looking at the wall needn't be told of it. */
 export const dropWallNotes = (db: Database, member: string) =>
   db.prepare("DELETE FROM notes WHERE key LIKE 'wall:%' AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 
 /** Tells the rest of the family that there's something new, but not what. Several in a row make one note. */
-export async function tellAboutWall(db: Database, me: { id: string; family: string }, now: number): Promise<void> {
+export const tellAboutWall = (db: Database, me: Me, now: number) => tellFamily(db, me, 'wall', `wall:${me.id}`, now);
+/** The same for a new page in the story, or its last one. */
+export const tellAboutStory = (db: Database, me: Me, finished: boolean, now: number) => tellFamily(db, me, finished ? 'tale' : 'story', `story:${me.id}`, now);
+
+async function tellFamily(db: Database, me: Me, kind: NamedKind, key: string, now: number): Promise<void> {
   const { results } = await db.prepare(
     `SELECT phones.id AS phone, phones."offset" AS "offset", (SELECT nick FROM members WHERE id = ?1) AS who
      FROM phones JOIN members ON members.id = phones.member WHERE members.family = ?2 AND members.id <> ?1`,
   ).bind(me.id, me.family).all<{ phone: string; offset: number; who: string }>();
   if (results.length) await db.batch(results.map(({ phone, offset, who }) =>
-    addNoteOnce(db, { phone, key: `wall:${me.id}`, kind: 'wall', who, due: afterNight(now + 2 * 60_000, offset) })));
+    addNoteOnce(db, { phone, key, kind, who, due: afterNight(now + 2 * 60_000, offset) })));
 }
 
 /** Tells whoever the ball is on its way to. Not at once: they may both be playing just now. */
@@ -187,7 +195,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' || kind === 'wall' || kind === 'birthday' ? kind : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' || kind === 'wall' || kind === 'birthday' ? kind : kind === 'story' || kind === 'tale' ? 'story' : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;

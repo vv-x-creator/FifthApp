@@ -203,6 +203,13 @@ Drawings are 32×32 black and white pixels, packed into 171 letters (`src/art.ts
 (`src/family/wall-window.ts`). They go on the wall, or as a gift to someone, one a day to each. Gifts travel as postcards with the text `d:`, and the
 picture is deleted from the server once it has been received. They're kept in ALBUM > GIFTS and can be hung at home.
 
+## The family's story
+
+FAMILY > STORY is a story written together (`src/family/story.ts`, `server/story.ts`). The game gives the first words, and then each in turn adds a
+sentence of up to 60 characters and, if they like, a picture. Nobody writes two pages in a row unless a day has passed without the others. After eight
+pages the story is finished and the next one begins. The six latest finished ones are kept, and one can remove one's own pages. The rules for texts are
+those of the wall, friends from other families never see it, and `/here` tells phones when somebody has gone on with it.
+
 ## Drawing contest
 
 FAMILY > GOALS > DRAWING CONTEST gives everyone the same thing to draw each week (`src/family/contest.ts`, `server/contest.ts`). The 53 subjects
@@ -263,6 +270,13 @@ FAMILY > BALL throws a ball back and forth with a relative, whenever each has ti
 up with every throw. A miss starts from one again, but the best is remembered, and a ball never gets old. The server keeps one ball for
 each pair and numbers the throws, so a throw sent twice counts once (`src/family/ball.ts`, `throwBall` in `server/worker.ts`).
 
+## Tricks
+
+MY PET > TRICKS teaches the pet six tricks (`src/tricks.ts`, `src/app/tricks.ts`). Each has a secret sign of a few button presses and takes three
+lessons: the sign is on the screen during the first one, for a moment in the second, and has to be remembered in the last. A mistake costs nothing. There
+are three lessons a day, and one takes as much out of the pet as a game. It does its tricks at home by itself, and can show them on a visit or to a
+visitor, which both phones see at once. `src/display/tricks.ts` turns the pet's own pixels, so every body and hat works.
+
 ## Hobbies
 
 From being a child, a pet takes up what the player does most with it: music, football, painting, gardening or fishing (`src/hobby.ts`).
@@ -293,7 +307,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, which drawings have been in the contest and the latest winners, birthdays without the year, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, the story being written and the six before it, which drawings have been in the contest and the latest winners, birthdays without the year, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

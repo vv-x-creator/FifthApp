@@ -1,5 +1,6 @@
 import * as C from './config';
 import type { Hobby, Practice } from '../hobby';
+import type { Tricks } from '../tricks';
 import type { Outfit } from '../outfits';
 import { nextRandom } from './rng';
 
@@ -83,6 +84,8 @@ export interface Pet {
   practice: Practice;
   hobby: Hobby | null;
   skill: number;
+  /** Tricks it has been taught, and how many lessons each has had. See tricks.ts. */
+  tricks: Tricks;
   seed: number;
 }
 
@@ -98,7 +101,7 @@ export function newEgg(now: number, seed: number): Pet {
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, worn: [], traits: [], practice: {}, hobby: null, skill: 0, seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, worn: [], traits: [], practice: {}, hobby: null, skill: 0, tricks: {}, seed: seed | 0,
   };
 }
 

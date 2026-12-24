@@ -15,7 +15,7 @@ export function setUpFamily(app: App, family: FamilyClient) {
   /** Leaving takes a second tap. */
   let sure = false;
 
-  const trouble = (what: Trouble) => t().familyTrouble[what];
+  const trouble = (what: Trouble) => t().familyTrouble[what === 'late' ? 'offline' : what];
   const spaced = (text: string) => `${text.slice(0, text.length / 2)}-${text.slice(text.length / 2)}`;
   /** A friend's code is longer than a family's. */
   const isFriendCode = (text: string) => text.replace(/[^a-z0-9]/gi, '').length === FRIEND_CODE_LENGTH;

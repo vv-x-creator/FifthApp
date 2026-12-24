@@ -10,7 +10,9 @@ import { VISIT_HAPPY } from '../sim/config';
 import { cheer, type Pet } from '../sim/pet';
 import type { FamilyClient } from './client';
 import { guestPet } from './guest';
-import { ACTS, type ActKind, type Member } from './protocol';
+import { drawTrick } from '../display/tricks';
+import { isTrick, knownTricks } from '../tricks';
+import { GREETINGS_IN_PERSON, type ActKind, type Member, type Trick } from './protocol';
 
 const FLOOR = 79;
 const LEFT = 24;
@@ -38,6 +40,14 @@ export function drawAct(s: Screen, own: Pet, other: Pet, kind: ActKind, mine: bo
       s.sprite(MUG, x, 62);
       for (let i = 0; i < 3; i++) s.set(x + 3 + Math.sin(time / 220 + i + x), 60 - ((time / 90 + i * 5) % 14));
     }
+    return;
+  }
+  if (isTrick(kind)) {
+    // One performs, and the other can hardly stand still.
+    const joy = time > 1000 ? hop(140) * 5 : 0;
+    drawPet(s, mine ? other : own, mine ? RIGHT : LEFT, FLOOR - joy, { ...pose, look: mine ? -1 : 1 });
+    drawTrick(s, mine ? own : other, kind, mine ? LEFT : RIGHT, FLOOR, time - 300, mine ? 1 : -1);
+    if (time > 1800) for (let i = 0; i < 2; i++) s.sprite(HEART, (mine ? RIGHT : LEFT) - 6 + i * 7, 42 - ((time / 45 + i * 8) % 20));
     return;
   }
   // Whoever started waves first, and the other waves back.
@@ -80,7 +90,19 @@ export class ActScene extends Interlude {
   }
 }
 
-export const actLine = (kind: ActKind, from: Member | null): string => (from ? `${from.nick}: ` : '') + t().acts.said[kind];
+export const actLine = (kind: ActKind, from: Member | null): string =>
+  (from ? `${from.nick}: ` : '') + (!isTrick(kind) ? t().acts.said[kind] : from ? t().tricks.shown : t().tricks.names[kind]);
+
+/** What the pet knows, to be shown to somebody. */
+export function chooseTrick(app: App, back: () => void, show: (trick: Trick) => void): void {
+  const tricks = knownTricks(app.pet);
+  if (!tricks.length) {
+    app.say(t().tricks.none);
+    return app.beep('refuse');
+  }
+  app.beep('confirm');
+  app.go(new ListScene(app, t().tricks.title, back, tricks.map((trick) => ({ label: t().tricks.names[trick], run: () => show(trick) }))));
+}
 
 /** The day's first moment together is a joy. The rest are for fun. */
 export function greetTogether(app: App, member: Member): void {
@@ -90,16 +112,17 @@ export function greetTogether(app: App, member: Member): void {
 /** What there is to do with somebody who has come to visit. */
 export function openGuest(app: App, family: FamilyClient, member: Member, back: () => void): void {
   app.beep('confirm');
-  app.go(new ListScene(app, member.nick, back, ACTS.map((kind) => ({
-    label: t().acts.names[kind],
-    run: () => {
-      const why = !family.visitors.some((v) => v.member.id === member.id) ? t().acts.left : app.pet.sleep !== 'awake' ? t().refusals.ASLEEP : null;
-      if (why) {
-        app.say(why);
-        return app.beep('refuse');
-      }
-      family.act(member, kind);
-      app.go(new ActScene(app, member, kind, true));
-    },
-  }))));
+  const start = (kind: ActKind) => {
+    const why = !family.visitors.some((v) => v.member.id === member.id) ? t().acts.left : app.pet.sleep !== 'awake' ? t().refusals.ASLEEP : null;
+    if (why) {
+      app.say(why);
+      return app.beep('refuse');
+    }
+    family.act(member, kind);
+    app.go(new ActScene(app, member, kind, true));
+  };
+  app.go(new ListScene(app, member.nick, back, [
+    ...GREETINGS_IN_PERSON.map((kind) => ({ label: t().acts.names[kind], run: () => start(kind) })),
+    { label: t().tricks.show1, run: () => chooseTrick(app, () => openGuest(app, family, member, back), start) },
+  ]));
 }

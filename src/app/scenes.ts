@@ -4,7 +4,9 @@ import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { CROWN, ICONS, MEAL, SHELF_SPRITES, SNACK } from '../display/sprites';
 import { drawFall } from '../display/weather';
-import { TOWNS } from '../family/protocol';
+import { TOWNS, TRICKS } from '../family/protocol';
+import { knownTricks } from '../tricks';
+import { openTricks } from './tricks';
 import { openSitters } from '../family/stay';
 import { thumbnail } from '../art';
 import { openShortcuts } from './shortcuts';
@@ -316,10 +318,11 @@ function openOwn(app: App, back: () => void, index = 0): void {
         app.go(new WardrobeScene(app, openAt(0)));
       },
     },
-    { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(1)); } },
+    { label: t().tricks.title, note: () => (isAlive(app.pet) ? `${knownTricks(app.pet).length}/${TRICKS.length}` : ''), run: () => { if (!isAlive(app.pet)) return refuseEgg(); app.beep('confirm'); openTricks(app, openAt(1)); } },
+    { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(2)); } },
     { label: words.name, run: () => (app.pet.stage === 'egg' ? refuseEgg() : app.openName()) },
-    ...(app.onHoliday ? [] : [{ label: t().holiday.title, run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(3))); } }]),
-    ...(app.save.family && app.family ? [{ label: t().stay.menu, run: () => openSitters(app, app.family!, openAt(app.onHoliday ? 3 : 4)) }] : []),
+    ...(app.onHoliday ? [] : [{ label: t().holiday.title, run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(4))); } }]),
+    ...(app.save.family && app.family ? [{ label: t().stay.menu, run: () => openSitters(app, app.family!, openAt(app.onHoliday ? 4 : 5)) }] : []),
   ], index));
 }
 

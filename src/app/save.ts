@@ -6,6 +6,7 @@ import { PLACES, PLANT_KINDS, tidyBook, type Book, type Place } from '../book';
 import { isKeptGift, MAX_GIFTS, type KeptGift } from '../gifts';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
 import { MAX_SKILL, tidyHobby, tidyPractice } from '../hobby';
+import { tidyTricks } from '../tricks';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type GameId, type Language } from '../i18n';
 import { tidyPhotos, type Photo } from '../photo';
@@ -102,6 +103,10 @@ export interface Save {
   newsSeen: number;
   /** The time of the last message read on the family's wall. */
   wallSeen: number;
+  /** The same for the family's story. */
+  storySeen: number;
+  /** How many lessons in tricks the pet has had, and on which day. */
+  lessons: { day: number; count: number };
   /** Whose real weather it is in the game, if any. */
   town: Town | null;
   /** Weeks in which the player's family won its challenge. */
@@ -177,7 +182,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
     yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: LATEST_NEWS, year: newYearLog(new Date(now).getFullYear()), contests: { told: 0, seen: 0 }, birthday: null, feasts: {},
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
@@ -353,6 +358,7 @@ export function parseSave(text: string | null): Save | null {
       practice: {},
       hobby: null,
       skill: 0,
+      tricks: {},
       // Older pets had no way to learn manners, so don't hold it against them.
       discipline: ['teen', 'adult'].includes(data.pet?.stage as string) ? 50 : 0,
       ...(data.pet as Partial<Pet>),
@@ -363,6 +369,7 @@ export function parseSave(text: string | null): Save | null {
     pet.traits = tidyTraits(pet.traits);
     pet.practice = tidyPractice(pet.practice);
     pet.hobby = tidyHobby(pet.hobby);
+    pet.tricks = tidyTricks(pet.tricks);
     pet.skill = pet.hobby ? Math.max(1, Math.min(MAX_SKILL, Math.floor(pet.skill))) : 0;
     const scores = Object.entries(data.highScores ?? {}).filter(([, n]) => Number.isFinite(n));
     const holiday = Number.isFinite(data.holiday) && pet.stage !== 'egg' && pet.stage !== 'dead' ? data.holiday! : null;
@@ -392,6 +399,8 @@ export function parseSave(text: string | null): Save | null {
       shown: isKeptGift(data.shown) ? tidyGift(data.shown) : null,
       newsSeen: Number.isFinite(data.newsSeen) ? data.newsSeen! : 0,
       wallSeen: Number.isFinite(data.wallSeen) ? data.wallSeen! : 0,
+      storySeen: Number.isFinite(data.storySeen) ? data.storySeen! : 0,
+      lessons: { day: Number.isInteger(data.lessons?.day) ? data.lessons!.day : 0, count: Number.isInteger(data.lessons?.count) ? data.lessons!.count : 0 },
       town: TOWNS.find((town) => town === data.town) ?? null,
       wonWeeks: integers(data.wonWeeks),
       photos: tidyPhotos(data.photos, isPose, WEEKENDS),

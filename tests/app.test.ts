@@ -1,5 +1,6 @@
 import { isWallPost, THEMES } from '../src/family/protocol';
 import { afterEach, expect, it } from 'vitest';
+import { wrap } from '../src/family/wall-text';
 import { App } from '../src/app/app';
 import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
 import { drawShareCard, shareText } from '../src/app/share-card';
@@ -227,7 +228,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, year: { of: 0, whole: true, first: 1, games: 0, visits: 0, told: 0, last: null }, contests: { told: 0, seen: 0 }, birthday: null, feasts: {}, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, year: { of: 0, whole: true, first: 1, games: 0, visits: 0, told: 0, last: null }, contests: { told: 0, seen: 0 }, birthday: null, feasts: {}, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0, tricks: {} }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -378,6 +379,15 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...bare, ...Object.values(wall)]) fits(text, 23);
   for (const text of [...phrases, ...Object.values(signs)]) { fits(text, 19); expect(isWallPost({ id: 'x'.repeat(8), kind: 'text', body: text })).toBe(true); }
   for (const text of [hung, newOnWall, hearted, unhearted, removed, tooMany]) fits(text, 21);
+  const { names: trickNames, results: lessonResults, keys: lessonKeys, enough: tired, none: noTricks, shown: showing, show1: showOne, ...tricks } = m.tricks;
+  for (const text of [...lessonResults, ...Object.values(tricks), lessonKeys(3, 3), ...Object.values(trickNames), `ÄÄÄÄÄÄÄÄÄÄ: ${showing}`]) fits(text, 23);
+  for (const text of [tired, noTricks]) fits(text, 21);
+  for (const text of [showOne, tricks.title]) fits(text, 19);
+  for (const name of Object.values(trickNames)) fits(name, 15); // next to what it knows
+  const { keys: storyKeys, openings, title: storyTitle, left: pagesLeft, ...story } = m.story;
+  for (const text of [...Object.values(storyKeys), storyTitle(999)]) fits(text, 23);
+  for (const text of [...Object.values(story), pagesLeft(1), pagesLeft(8)]) fits(text, 21);
+  for (const text of openings) { fits(text, 60); expect(wrap(text, 21).length).toBeLessThanOrEqual(4); }
   const { keys: drawingKeys, ...drawings } = m.drawings;
   for (const text of [...Object.values(drawingKeys), ...Object.values(drawings), `${drawings.name} 24.12.2026`, `${drawings.name} > ÄÄÄÄÄÄÄÄÄÄ`]) fits(text, 23);
   const { with: guestRow, ...quick } = m.quick;

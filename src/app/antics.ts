@@ -4,12 +4,14 @@ import { WIDTH, type Screen, type Sprite } from '../display/screen';
 import { BALLOON, BAT, BUBBLE, BUTTERFLY, CANDLE, CUP, EASTER_EGG, GIFT_SPRITES, HEART, LANTERN_PUMPKIN, MEAL, NOTE, POOP, SKULL, SLEDGE, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
 import { drawToy } from './adult-life';
+import { drawTrick } from '../display/tricks';
+import { knownTricks } from '../tricks';
 import { drawHobby } from './hobbies';
 import { drawParty } from './party';
 import type { SeasonId } from './seasons';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
-export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy' | 'hobby';
+export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy' | 'hobby' | 'trick';
 
 const WALK_MS = 9000;
 export const ANTIC_MS = 3500;
@@ -30,6 +32,7 @@ export function pickAntic(pet: Pet, round: number, morning: 'monday' | 'coffee' 
   if (pet.hygiene < 25) needs.push('flies');
   const joys: Antic[] = pet.happy > 60 ? ['dance', 'chase', 'spin'] : ['look', 'chase'];
   if (pet.hobby) joys.splice(1, 0, 'hobby');
+  if (knownTricks(pet).length) joys.splice(2, 0, 'trick');
   if (pet.toy) joys.push('toy');
   if (morning) joys.unshift('coffee');
   const wishes: Antic[] = needs.length ? needs : morning === 'monday' ? ['coffee', 'yawn'] : joys;
@@ -60,7 +63,7 @@ export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winte
   const stomp = Math.floor(time / 160) % 2 ? 3 : 0;
   const x = asleep || fussing ? 34 : 18 + (step < path ? step : path * 2 - step);
   if (since !== null && !asleep && !fussing && !pet.sick) {
-    return drawAntic(s, pet, pickAntic(pet, round, morning), x, floor, since, winter);
+    return drawAntic(s, pet, pickAntic(pet, round, morning), x, floor, since, winter, round);
   }
   drawPet(s, pet, x, floor - (asleep ? 0 : fussing ? stomp : beat % 2), { ...(morning === 'monday' && !asleep && !pet.sick && { mood: 'sad' }), look: asleep || fussing ? 0 : step < path ? 1 : -1, scale: 2 });
   if (asleep) {
@@ -73,7 +76,7 @@ export function drawLife(s: Screen, pet: Pet, time: number, floor: number, winte
   }
 }
 
-export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: number, since: number, winter: boolean): void {
+export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: number, since: number, winter: boolean, round = 0): void {
   const beat = Math.floor(since / 250);
   switch (antic) {
     case 'dance': {
@@ -113,6 +116,10 @@ export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: n
     case 'hobby':
       // Room for what it needs, wherever its walk ended.
       return drawHobby(s, pet, pet.hobby!, pet.skill, Math.min(x, 44), floor, since);
+    case 'trick': {
+      const tricks = knownTricks(pet);
+      return drawTrick(s, pet, tricks[round % tricks.length]!, x, floor, since);
+    }
     case 'hungry':
     case 'bored':
       drawPet(s, pet, x, floor, { mood: 'sad', look: 1, scale: 2 });
