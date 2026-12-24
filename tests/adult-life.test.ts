@@ -152,6 +152,7 @@ it('has a midlife crisis until it gets what it wants', () => {
     expect(rich.app.describe()).toContain('Your adult LUNA');
     rich.state.now += 24 * HOUR;
     rich.app.setPet({ ...rich.app.pet, lastTick: rich.state.now });
+    rich.app.update({ surprise: { ...rich.app.save.surprise, day: rich.app.today } });
     rich.wait(1000);
     expect(rich.app.describe()).toContain('Your adult LUNA');
   }
