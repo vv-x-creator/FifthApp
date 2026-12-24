@@ -1,0 +1,198 @@
+import type { HomeItem } from '../home';
+import { noise } from './moments';
+import { WIDTH, type Screen } from './screen';
+import { MOON, SUN } from './sprites';
+
+const TOP = 17;
+
+/** Fills a shape with paper before its outline is drawn, so that the wallpaper doesn't show through. */
+function box(s: Screen, x: number, y: number, w: number, h: number): void {
+  s.rect(x, y, w, h, false);
+  s.frame(x, y, w, h);
+}
+
+function disc(s: Screen, cx: number, cy: number, radius: number, flat = 1): void {
+  for (let y = -radius; y <= radius; y++) {
+    for (let x = -radius; x <= radius; x++) {
+      const far = Math.hypot(x, y);
+      if (far <= radius + 0.3) s.set(cx + x, cy + y * flat, far > radius - 0.8);
+    }
+  }
+}
+
+export const isDark = (now: number) => {
+  const hour = new Date(now).getHours();
+  return hour >= 20 || hour < 7;
+};
+
+/** The home around the pet, drawn before it. `side` is false when something else needs the right-hand corner. */
+export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, side = true): void {
+  for (const item of items) {
+    switch (item) {
+      case 'stripes':
+        for (let x = 5; x < WIDTH; x += 12) for (let y = TOP; y < floor - 3; y += 4) s.rect(x, y, 1, 2);
+        break;
+      case 'dots':
+        for (let y = TOP + 1; y < floor - 3; y += 8) for (let x = ((y - TOP) % 16 > 7 ? 10 : 4); x < WIDTH; x += 12) s.rect(x, y, 2, 2);
+        break;
+      case 'stars':
+        for (let i = 0; i < 24; i++) {
+          const [x, y] = [6 + (i % 6) * 16 + noise(i + 1) * 7, TOP + 3 + Math.floor(i / 6) * 14 + noise(i + 70) * 8];
+          s.rect(x - 1, y, 3, 1);
+          s.rect(x, y - 1, 1, 3);
+        }
+    }
+  }
+  for (const item of items) {
+    switch (item) {
+      case 'painting':
+        box(s, 38, TOP + 1, 21, 15);
+        s.frame(40, TOP + 3, 17, 11);
+        // Mountains and a sun.
+        for (let i = 0; i < 6; i++) { s.set(41 + i, TOP + 12 - i); s.set(46 + i, TOP + 7 + i); s.set(50 + i, TOP + 12 - Math.min(i, 5 - i) * 2); }
+        s.rect(53, TOP + 5, 2, 2);
+        break;
+      case 'clock': {
+        const d = new Date(now);
+        disc(s, 48, TOP + 9, 8);
+        const hand = (turn: number, length: number) => {
+          for (let i = 0; i <= length; i++) s.set(48 + Math.sin(turn * Math.PI * 2) * i, TOP + 9 - Math.cos(turn * Math.PI * 2) * i);
+        };
+        hand(d.getMinutes() / 60, 6);
+        hand((d.getHours() + d.getMinutes() / 60) / 12, 4);
+        break;
+      }
+      case 'window': {
+        box(s, 37, TOP + 1, 23, 17);
+        const dark = isDark(now);
+        if (dark) for (let i = 0; i < 7; i++) s.set(39 + noise(i) * 19, TOP + 3 + noise(i + 9) * 12, Math.floor(time / 700 + i) % 5 !== 0);
+        else for (let i = 0; i < 2; i++) { const x = 38 + ((time / 400 + i * 12) % 17); s.rect(x, TOP + 5 + i * 5, 4, 1); s.rect(x + 1, TOP + 4 + i * 5, 2, 1); }
+        s.rect(48, TOP + 1, 1, 17);
+        s.rect(37, TOP + 9, 23, 1);
+        s.rect(35, TOP + 18, 27, 2);
+        break;
+      }
+      case 'bookshelf':
+        box(s, 1, floor - 32, 21, 33);
+        for (let shelf = 0; shelf < 3; shelf++) {
+          const y = floor - 22 + shelf * 10;
+          s.rect(1, y, 21, 1);
+          for (let i = 0; i < 6; i++) { const h = 5 + Math.floor(noise(shelf * 7 + i) * 4); if (i !== 4 - shelf) s.rect(3 + i * 3, y - h, 2, h, true); }
+        }
+        break;
+      case 'sofa':
+        box(s, 2, floor - 17, 26, 14);
+        box(s, 0, floor - 11, 5, 9);
+        box(s, 25, floor - 11, 5, 9);
+        s.rect(5, floor - 8, 20, 1);
+        s.rect(15, floor - 17, 1, 9);
+        s.rect(2, floor - 2, 2, 2);
+        s.rect(26, floor - 2, 2, 2);
+        break;
+      case 'bed':
+        s.rect(0, floor - 21, 2, 21);
+        box(s, 2, floor - 10, 27, 7);
+        box(s, 3, floor - 14, 9, 5);
+        for (let x = 14; x < 28; x += 4) s.rect(x, floor - 8, 2, 3);
+        s.rect(28, floor - 13, 2, 13);
+        break;
+    }
+    if (!side) continue;
+    switch (item) {
+      case 'plant': {
+        box(s, 81, floor - 8, 11, 9);
+        const sway = Math.sin(time / 1300) * 1.2;
+        for (const [dx, h] of [[-7, 13], [-3, 18], [1, 21], [5, 17], [8, 11]] as const) {
+          for (let i = 0; i < h; i++) { const lean = (dx * i * i) / (h * h) + (sway * i) / h; s.rect(86 + lean, floor - 9 - i, i > h / 3 && i < h - 2 ? 3 : 1, 1); }
+        }
+        break;
+      }
+      case 'lamp':
+        s.rect(85, floor - 26, 1, 26);
+        s.rect(81, floor - 1, 9, 2);
+        for (let i = 0; i < 8; i++) s.rect(82 - i / 2, floor - 34 + i, 7 + i, 1, i === 0 || i === 7 || i % 2 === 0);
+        if (isDark(now)) for (let i = -2; i <= 2; i++) s.rect(85 + i * 4, floor - 23 + Math.abs(i % 2) * 2, 1, 3);
+        break;
+      case 'aquarium': {
+        box(s, 72, floor - 21, 23, 15);
+        s.rect(74, floor - 6, 2, 6);
+        s.rect(91, floor - 6, 2, 6);
+        for (let x = 73; x < 94; x += 3) s.set(x + (Math.floor(time / 500) % 2), floor - 18);
+        const swim = (time / 160) % 26;
+        const left = swim > 13;
+        const x = 75 + (left ? 26 - swim : swim);
+        s.rect(x, floor - 14, 4, 2);
+        s.rect(left ? x + 4 : x - 1, floor - 15, 1, 4);
+        s.rect(77, floor - 10, 1, 3);
+        s.rect(89, floor - 11, 1, 4);
+        s.set(84, floor - 9 - ((time / 200) % 8));
+        break;
+      }
+    }
+  }
+}
+
+/** The garden, by day or night. The pet is drawn after it, in the middle. */
+export function drawGarden(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, swinging = false): void {
+  const month = new Date(now).getMonth();
+  const winter = month === 11 || month <= 1;
+  if (isDark(now)) {
+    s.sprite(MOON, 40, 18);
+    for (let i = 0; i < 16; i++) if (Math.floor(time / 600 + i) % 6) s.set(noise(i + 3) * WIDTH, 13 + noise(i + 33) * 28);
+  } else {
+    s.sprite(SUN, 41, 17);
+    for (let i = 0; i < 2; i++) { const x = ((time / 250 + i * 60) % 120) - 20; s.rect(x, 21 + i * 9, 12, 1); s.rect(x + 2, 19 + i * 9, 6, 1); }
+  }
+  // A fence along the back.
+  for (let x = 2; x < WIDTH; x += 7) { s.rect(x, floor - 13, 2, 13); s.set(x, floor - 14); }
+  s.rect(0, floor - 10, WIDTH, 1);
+  s.rect(0, floor - 5, WIDTH, 1);
+  s.rect(0, floor, WIDTH, 1);
+  if (winter) for (let i = 0; i < 14; i++) s.set(noise(i + 40) * WIDTH, 14 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 14)));
+  for (const item of items) {
+    switch (item) {
+      case 'appletree':
+        s.rect(12, floor - 18, 5, 18, false);
+        s.rect(12, floor - 18, 1, 18);
+        s.rect(16, floor - 18, 1, 18);
+        disc(s, 7, floor - 24, 7);
+        disc(s, 21, floor - 25, 7);
+        disc(s, 14, floor - 32, 9);
+        s.rect(5, floor - 27, 19, 8, false);
+        if (winter) for (let i = 0; i < 7; i++) s.rect(4 + i * 3, floor - 30 + (i % 3) * 4, 2, 1);
+        else for (const [x, y] of [[8, 24], [15, 33], [20, 27], [13, 26], [23, 22]] as const) s.rect(x, floor - y, 2, 2);
+        break;
+      case 'pond':
+        for (let y = 0; y < 8; y++) { const w = [18, 26, 30, 32, 32, 30, 26, 18][y]!; s.rect(48 - w / 2, floor + 2 + y * 0.9, w, 1, y === 0 || y >= 7); }
+        for (let i = 0; i < 4; i++) s.rect(36 + ((i * 7 + time / 300) % 22), floor + 4 + (i % 2) * 2, 4, 1);
+        if (!winter) { s.rect(57, floor + 1, 4, 2); s.rect(60, floor - 1, 2, 2); s.set(62, floor); }
+        break;
+      case 'swing': {
+        const angle = Math.sin(time / 420) * (swinging ? 0.25 : 0.08);
+        s.rect(68, floor - 14, 26, 14, false);
+        s.rect(68, floor - 36, 26, 1);
+        for (let i = 0; i < 36; i++) { s.set(69 - i / 9, floor - 36 + i); s.set(92 + i / 9, floor - 36 + i); }
+        const [x, y] = [81 + Math.sin(angle) * 28, floor - 36 + Math.cos(angle) * 28];
+        for (let i = 0; i < 28; i++) { s.set(77 + (Math.sin(angle) * i), floor - 36 + Math.cos(angle) * i); s.set(85 + Math.sin(angle) * i, floor - 36 + Math.cos(angle) * i); }
+        s.rect(x - 6, y, 12, 2);
+        break;
+      }
+      case 'flowers':
+        // In front, on both sides of the pond.
+        for (let i = 0; i < 8; i++) {
+          const x = 4 + i * 6 + (i > 3 ? 44 : 0);
+          const top = floor + 2 + (i % 2) * 2;
+          const lean = Math.round(Math.sin(time / 900 + i) * 0.7);
+          s.rect(x, top + 1, 1, 6);
+          if (winter) s.rect(x - 1, top, 3, 1);
+          else { s.rect(x - 1 + lean, top - 1, 3, 3); s.set(x + lean, top, false); }
+        }
+    }
+  }
+}
+
+/** Where the swing's seat is, for whoever sits on it. */
+export function swingSeat(floor: number, time: number): { x: number; y: number } {
+  const angle = Math.sin(time / 420) * 0.25;
+  return { x: 81 + Math.sin(angle) * 28, y: floor - 36 + Math.cos(angle) * 28 };
+}

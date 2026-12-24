@@ -7,6 +7,17 @@ export const FORMS = ['good', 'ok', 'bad', 'sporty', 'round', 'rebel'] as const;
 export type AdultForm = (typeof FORMS)[number];
 export const TEEN_FORMS = ['tidy', 'wild', 'gloomy'] as const;
 export type TeenForm = (typeof TEEN_FORMS)[number];
+/** Passed on by a pet that lived to old age, according to what it grew up to be. */
+export const TRAITS = ['kind', 'tough', 'brave', 'quick', 'cuddly', 'lively'] as const;
+export type Trait = (typeof TRAITS)[number];
+const PASSED_ON: Record<AdultForm, Trait> = { good: 'kind', ok: 'tough', bad: 'brave', sporty: 'quick', round: 'cuddly', rebel: 'lively' };
+const MAX_TRAITS = 2;
+/** Keeps what this version of the game knows. */
+export const tidyTraits = (value: unknown): Trait[] =>
+  (Array.isArray(value) ? [...new Set(value)].filter((trait): trait is Trait => TRAITS.includes(trait)).slice(0, MAX_TRAITS) : []);
+/** What the next egg gets from this pet: its own mark first, then the newest of its parent's. */
+export const inheritance = ({ causeOfDeath, form, traits }: Pet): Trait[] =>
+  (causeOfDeath === 'age' && form ? tidyTraits([PASSED_ON[form], ...traits]) : []);
 export type Sleep = 'awake' | 'nap' | 'night';
 
 export interface Pet {
@@ -58,6 +69,8 @@ export interface Pet {
   toy: number;
   /** What it has on. Only for looks. */
   worn: Outfit[];
+  /** Inherited from its parent. */
+  traits: Trait[];
   seed: number;
 }
 
@@ -73,7 +86,7 @@ export function newEgg(now: number, seed: number): Pet {
     pace: 1 + (nextRandom(seed).value * 2 - 1) * C.PACE_SPREAD,
     hunger: 60, happy: 60, energy: 100, hygiene: 100, health: 100,
     poops: 0, poopIn: 45, sick: false, sleep: 'awake', awakeUntil: 0,
-    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, worn: [], seed: seed | 0,
+    careTotal: 0, careMinutes: 0, snacks: 0, wins: 0, discipline: 0, tantrum: 0, causeOfDeath: null, drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, worn: [], traits: [], seed: seed | 0,
   };
 }
 
@@ -187,7 +200,7 @@ function updateNeeds(p: Pet): void {
   const factor = (napping ? C.NAP_DECAY_FACTOR : 1) / 60;
 
   p.hunger = clamp(p.hunger - rate.hunger * factor);
-  p.happy = clamp(p.happy - rate.happy * factor);
+  p.happy = clamp(p.happy - rate.happy * factor * (p.traits.includes('cuddly') ? C.CUDDLY_JOY : 1));
   p.energy = clamp(p.energy + (napping ? C.NAP_ENERGY / 60 : -rate.energy / 60));
   p.hygiene = clamp(p.hygiene - (C.HYGIENE_DECAY + C.HYGIENE_DECAY_PER_POOP * p.poops) * factor);
 
@@ -199,13 +212,13 @@ function updateNeeds(p: Pet): void {
   const sickChance = C.SICK_BASE
     + (p.hygiene < 30 ? C.SICK_DIRTY : 0)
     + (p.hunger <= 0 ? C.SICK_STARVING : 0);
-  if (random(p) < sickChance / 60) p.sick = true;
+  if (random(p) < (sickChance * (p.traits.includes('tough') ? C.TOUGH_SICKNESS : 1)) / 60) p.sick = true;
 
   const harm = (p.hunger <= 0 ? C.HARM.starving : 0)
     + (p.sick && p.upset === 0 ? C.HARM.sick : 0)
     + (p.hygiene <= 0 ? C.HARM.filthy : 0)
     + (p.happy <= 0 ? C.HARM.miserable : 0);
-  p.health = clamp(p.health + (harm > 0 ? -harm : C.HEALTH_RECOVERY) / 60);
+  p.health = clamp(p.health + (harm > 0 ? -harm * (p.traits.includes('brave') ? C.BRAVE_HARM : 1) : C.HEALTH_RECOVERY) / 60);
 
   p.careTotal += (p.hunger + p.happy + p.hygiene + p.health) / 4;
   p.careMinutes++;
@@ -216,7 +229,7 @@ function updateTantrum(p: Pet): void {
   if (!canFuss) p.tantrum = 0;
   else if (p.tantrum > 0) p.tantrum--;
   // Well-mannered pets fuss less, but never stop entirely.
-  else if (random(p) < (C.TANTRUM_CHANCE * (1 - p.discipline / 150)) / 60) p.tantrum = C.TANTRUM_MINUTES;
+  else if (random(p) < (C.TANTRUM_CHANCE * (1 - p.discipline / 150) * (p.traits.includes('kind') ? C.KIND_TANTRUMS : 1)) / 60) p.tantrum = C.TANTRUM_MINUTES;
 }
 
 function updateStage(p: Pet): void {
@@ -362,7 +375,7 @@ export function act(pet: Pet, action: Action): Outcome {
       if (pet.energy < 15) return refuse('TOO TIRED');
       if (pet.hunger < 10) return refuse('TOO HUNGRY');
       return accept({
-        energy: clamp(pet.energy - C.PLAY_ENERGY),
+        energy: clamp(pet.energy - C.PLAY_ENERGY * (pet.traits.includes('quick') ? C.QUICK_ENERGY : 1)),
         hunger: clamp(pet.hunger - C.PLAY_HUNGER),
       });
   }
@@ -372,7 +385,7 @@ export function act(pet: Pet, action: Action): Outcome {
 export function rewardPlay(pet: Pet, won: boolean): Pet {
   if (!isAlive(pet)) return pet;
   // Not much fun with a headache.
-  const joy = (won ? C.WIN_HAPPY : C.LOSE_HAPPY) / (isHungover(pet) ? 2 : 1);
+  const joy = ((won ? C.WIN_HAPPY : C.LOSE_HAPPY) + (pet.traits.includes('lively') ? C.LIVELY_HAPPY : 0)) / (isHungover(pet) ? 2 : 1);
   return {
     ...pet,
     happy: clamp(pet.happy + joy),

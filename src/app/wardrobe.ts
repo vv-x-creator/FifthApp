@@ -4,6 +4,7 @@ import { PRESENT, type Moment } from '../display/moments';
 import { HEART, OUTFIT_SPRITES } from '../display/sprites';
 import { GAMES } from '../games';
 import type { Button } from '../games/types';
+import { isIndoors } from '../home';
 import { t } from '../i18n';
 import { OUTFITS, toggleOutfit, type Outfit } from '../outfits';
 import type { App } from './app';
@@ -15,6 +16,10 @@ import type { Scene } from './scenes';
 const GAMES_FOR_BOW = 3;
 const STREAK_FOR_TOPHAT = 5;
 const FORMS_FOR_CROWN = 4;
+const BUBBLES_FOR_PROPELLER = 25;
+const STOREYS_FOR_HARDHAT = 12;
+const ROUNDS_FOR_WIZARD = 8;
+const GARDEN_FOR_GARLAND = 3;
 
 export function isChristmas(now: number): boolean {
   const date = new Date(now);
@@ -33,6 +38,11 @@ const EARNED: Record<Outfit, (save: Save, now: number) => boolean> = {
   viking: ({ wonWeeks }) => wonWeeks.length >= 4,
   halo: ({ wonWeeks }) => wonWeeks.length >= 8,
   chef: ({ cared }) => cared,
+  propeller: ({ highScores }) => highScores.bubbles! >= BUBBLES_FOR_PROPELLER,
+  hardhat: ({ highScores }) => highScores.tower! >= STOREYS_FOR_HARDHAT,
+  wizard: ({ highScores }) => highScores.memory! >= ROUNDS_FOR_WIZARD,
+  garland: ({ home }) => home.owned.filter((item) => !isIndoors(item)).length >= GARDEN_FOR_GARLAND,
+  party: ({ surprise }) => surprise.feted > 0,
 };
 
 /** Something the player has earned but not been given yet. Looks at the save alone, so old deeds count too. */

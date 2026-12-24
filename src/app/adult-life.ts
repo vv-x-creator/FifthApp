@@ -21,10 +21,6 @@ const TOY_PRICE = 30;
 const TOYS = [{ id: 'motorbike', sprite: MOTORBIKE }, { id: 'guitar', sprite: GUITAR }, { id: 'boat', sprite: BOAT }] as const;
 export type Toy = (typeof TOYS)[number]['id'];
 
-const dayOf = (now: number) => {
-  const d = new Date(now);
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
-};
 const monthOf = (now: number) => new Date(now).getFullYear() * 12 + new Date(now).getMonth();
 
 /** Longing for coffee before noon, and even more so on a Monday. */
@@ -40,7 +36,7 @@ export function nextTrouble(app: App): Scene | null {
   const { save, pet } = app;
   if (!save.adult) return null;
   const now = app.now();
-  const [day, month] = [dayOf(now), monthOf(now)];
+  const [day, month] = [app.today, monthOf(now)];
   const { life } = save;
   const note = (changes: Partial<typeof life>) => app.update({ life: { ...app.save.life, ...changes } });
   // Nothing on the first day: whoever has just told their age shouldn't notice that it mattered.

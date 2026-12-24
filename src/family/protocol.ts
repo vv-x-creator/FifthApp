@@ -6,7 +6,11 @@ import type { AdultForm, Needs, Stage, TeenForm } from '../sim/pet';
  */
 
 /** Every score list. A streak counts how many rounds in a row were won. */
-export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory'] as const;
+export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory', 'bubbles', 'tower'] as const;
+/** What games from before versions were sent know. They refuse a family with anything else in it. */
+export const FIRST_BOARDS: readonly BoardId[] = BOARDS.slice(0, 6);
+/** Sent with every request, so that the server only tells a game what it can understand. */
+export const GAME_VERSION = 2;
 export type BoardId = (typeof BOARDS)[number];
 
 export const GIFTS = ['flower', 'cake', 'ball'] as const;
@@ -28,6 +32,10 @@ export interface PetCard {
   away?: boolean;
   /** What the pet has on; may hold things only newer versions know. */
   worn?: string[];
+  /** What its home has in it, with the same freedom. */
+  home?: string[];
+  /** What it has inherited, likewise. */
+  traits?: string[];
 }
 
 /** `at` is when it was played, or null for a best score from before joining. */
@@ -73,6 +81,16 @@ export interface StayReport {
   log?: CareLog;
 }
 
+/** Days a contest waits for its answer. */
+export const DUEL_DAYS = 7;
+/** A score for a relative to beat. The answer is what they got. */
+export interface Duel { id: string; from: string; to: string; game: string; score: number; answer: number | null }
+/** Seen means that the one who started it knows how it went. */
+export type DuelReport =
+  | { id: string; kind: 'ask'; to: string; game: BoardId; score: number }
+  | { id: string; kind: 'answer'; score: number }
+  | { id: string; kind: 'seen' };
+
 /** What a family looks like to one of its members. */
 export interface FamilyView {
   code: string;
@@ -85,11 +103,13 @@ export interface FamilyView {
   challenge?: Challenge;
   /** The member's own pet if it's in care, and pets in the member's care. Missing from older servers. */
   stays?: Stay[];
+  /** Contests waiting for the member, and the member's own until they know the result. Missing from older servers. */
+  duels?: Duel[];
 }
 
-export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string }
+export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string; version?: number }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
 export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
@@ -108,11 +128,14 @@ const isName = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= MAX_NICK && /^[\p{L}\d .,:!?'/+<>-]*$/u.test(value);
 export const isNick = (value: unknown): value is string => isName(value) && value.trim() !== '';
 
+const isWords = (value: unknown, most: number) =>
+  value === undefined || (Array.isArray(value) && value.length <= most && value.every((w) => typeof w === 'string' && w.length <= 20));
+
 export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
     && (value.away === undefined || typeof value.away === 'boolean')
-    && (value.worn === undefined || (Array.isArray(value.worn) && value.worn.length <= 5 && value.worn.every((w) => typeof w === 'string' && w.length <= 20)));
+    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.traits, 5);
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>
@@ -149,6 +172,17 @@ const isStay = (value: unknown): value is Stay =>
   isObject(value) && isId(value.id) && isId(value.owner) && isId(value.carer) && Number.isFinite(value.at)
   && ['asked', 'caring', 'declined', 'returned', 'ended'].includes(value.status as string) && isNeeds(value.needs) && isLog(value.log);
 
+const isPoints = (value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 10_000;
+export const isDuelReport = (value: unknown): value is DuelReport => {
+  if (!isObject(value) || !isId(value.id)) return false;
+  if (value.kind === 'ask') return isId(value.to) && BOARDS.includes(value.game as BoardId) && isPoints(value.score) && value.score !== 0;
+  return value.kind === 'seen' || (value.kind === 'answer' && isPoints(value.score));
+};
+/** Any game will do, so that new ones don't trouble older versions. */
+const isDuel = (value: unknown): value is Duel =>
+  isObject(value) && isId(value.id) && isId(value.from) && isId(value.to) && typeof value.game === 'string' && isPoints(value.score)
+  && (value.answer === null || isPoints(value.answer));
+
 const isChallenge = (value: unknown): value is Challenge =>
   isObject(value) && Number.isInteger(value.goal) && (value.goal as number) > 0
   && Array.isArray(value.wins) && value.wins.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
@@ -157,6 +191,7 @@ const isChallenge = (value: unknown): value is Challenge =>
 export function isView(value: unknown): value is FamilyView {
   if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
   const { members, scores, inbox } = value;
+  if (value.duels !== undefined && !(Array.isArray(value.duels) && value.duels.every(isDuel))) return false;
   if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
   if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
   return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))

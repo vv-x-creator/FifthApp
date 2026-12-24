@@ -116,7 +116,7 @@ it('shows relatives who is away, and holds visitors until the pet is home', () =
   const store = { getItem: (k: string) => files.get(k) ?? null, setItem: () => {} };
   game.app.family = new FamilyClient(game.app, 'https://x.test', store, 'view', (async () => { throw new TypeError('offline'); }) as typeof fetch);
   game.press('AAAAAAAAB' + 'AAAAAA' + 'BB'); // one further down, below the family
-  game.app.update({ family: { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {} } });
+  game.app.update({ family: { id: 'member-0001', token: 't', nick: 'ÄITI', scores: [], visits: [], taken: [], visited: {}, wins: [], since: 0, stays: [], guests: {}, duels: [] } });
   expect(cardOf(game.app.save).away).toBe(true);
   game.wait(3000);
   expect(game.app.describe()).toContain('on holiday');

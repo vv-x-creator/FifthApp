@@ -222,7 +222,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0 }, past: [{ ...past[0], name: '' }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [] }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -300,13 +300,23 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [sent, tomorrow, alone, offline, m.holiday.home, m.holiday.away]) fits(text, 21);
   const { keys: wardrobeKeys, names, how, title, ...wardrobe } = m.wardrobe;
   for (const text of [...Object.values(wardrobe), ...Object.values(wardrobeKeys), ...Object.values(how), title]) fits(text, 23);
-  for (const text of Object.values(names)) fits(`${text} 10/10`, 23);
+  for (const text of Object.values(names)) fits(`${text} 16/16`, 23);
   const { keys: stayKeys, help: stayHelp, rows: stayRows, say: _y, sayGuest: _z, caring, asks, guest, report, sentBack, ...stay } = m.stay;
   for (const text of [...Object.values(stayKeys), ...stayHelp, ...Object.values(stay), caring(0), caring(1), caring(99), asks('ÄÄÄÄÄÄÄÄÄÄ'), guest('ÄÄÄÄÄÄÄÄÄÄ'), report('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 23);
   for (const text of Object.values(stayRows)) fits(text, 9);
   fits(sentBack, 21);
   for (const text of Object.values(m.party)) fits(text, 23);
   fits(m.party.cheers, 11);
+  const { traits, passes, ...tree } = m.tree;
+  for (const text of [...Object.values(tree), ...Object.values(traits).map(passes)]) fits(text, 23);
+  for (const text of [tree.none, `${traits.quick}, ${traits.cuddly}`]) fits(text, 17);
+  const { beat, lost, ...duel } = m.duel;
+  for (const text of [...Object.values(duel), ...Object.values(m.surprise), beat(999), lost('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 23);
+  fits(duel.sent, 21);
+  fits(duel.waiting, 21);
+  const { keys: homeKeys, names: homeNames, sign: homeSign, price: homePrice, ...home } = m.home;
+  for (const text of [...Object.values(homeKeys), homeSign(9999), homePrice(60, 999), ...Object.values(homeNames).map((n) => `${n} 10/12`), ...Object.values(home)]) fits(text, 23);
+  fits(home.broke, 21);
   const { keys: barKeys, rules, sign, coins, bet, won, ...bar } = m.bar;
   for (const text of [...Object.values(barKeys), ...rules, sign(9999), coins(9999), ...Object.values(bar)]) fits(text, 23);
   for (const text of [bet(25), won(50), bar.lost, bar.bust]) fits(text, 17);
@@ -398,15 +408,15 @@ it('celebrates a beaten high score, then shows the result', () => {
   press('B'); // leftover tap from the game
   expect(app.scene.moment).toBeDefined();
   wait(6000);
-  expect(app.describe()).toBe('You lose. Score 4. New best!');
+  expect(app.describe()).toBe('You lose. Score 4. New best! +1 COIN.');
   expect(app.save.highScores['stop-bar']).toBe(4);
   press('B');
   expect(app.describe()).toContain('Selected: play');
 });
 
 it('does not celebrate a poor first try or an unbeaten score', () => {
-  expect(playStopBar(undefined, 1).app.describe()).toBe('You lose. Score 1. New best!');
-  expect(playStopBar(6, 6).app.describe()).toBe('You win. Score 6.');
+  expect(playStopBar(undefined, 1).app.describe()).toBe('You lose. Score 1. New best! +1 COIN.');
+  expect(playStopBar(6, 6).app.describe()).toBe('You win. Score 6. +3 COINS.');
   expect(playStopBar(undefined, 5).app.scene.moment).toMatchObject({ kind: 'record', previous: 0, score: 5 });
 });
 

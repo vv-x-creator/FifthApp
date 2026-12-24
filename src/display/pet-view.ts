@@ -43,6 +43,7 @@ export function drawPet(s: Screen, pet: Pet, x: number, floor: number, pose: Pet
   const turn = sick ? 0 : look * (narrow ? 1 : 2);
   const gap = body.gap + (sick && narrow ? 1 : 0);
   const dot: Dot = (fx, fy, w = 1, h = 1, on = true) => s.rect(left + fx * scale, top + fy * scale, w * scale, h * scale, on);
+  drawTraits(pet, body, turn, gap, dot);
   drawFace(body.eyeX + turn, body.eyeY, gap, mood, dot);
   for (const item of pet.worn) {
     if (item === 'shades') drawShades(body.eyeX + turn, body.eyeY, gap, dot);
@@ -61,6 +62,48 @@ export function hatRows(pet: Pet): number {
   const body = bodyOf(pet);
   const hats = pet.worn.filter((item) => item in HATS) as (keyof typeof HATS)[];
   return body ? Math.max(0, ...hats.map((item) => HATS[item].length - 1 - body.hatY)) : 0;
+}
+
+/** The marks of its forebears. Small ones, that fit every body. */
+function drawTraits({ traits, worn }: Pet, { sprite, eyeX, eyeY, hatY }: Body, turn: number, gap: number, dot: Dot): void {
+  const rows = sprite.length;
+  const width = sprite[0]!.length;
+  const x = eyeX + turn;
+  const mid = x + Math.floor(gap / 2);
+  for (const trait of traits) {
+    switch (trait) {
+      case 'kind': // rosy cheeks
+        dot(x - 2, eyeY + 3);
+        dot(x + gap + 2, eyeY + 3);
+        break;
+      case 'tough': { // stripes on its sides
+        for (const y of rows < 12 ? [rows - 4] : [rows - 5, rows - 7]) {
+          const edge = sprite[y]!.search(/[#o]/);
+          dot(edge + 1, y, 2);
+          dot(width - edge - 3, y, 2);
+        }
+        break;
+      }
+      case 'brave': { // a mark on its forehead, above a headband
+        const y = sprite[eyeY - 2]![mid] === '#' ? eyeY - 4 : eyeY - 2;
+        if (y > hatY) dot(mid, y - 1, 2);
+        dot(mid, y, 2);
+        break;
+      }
+      case 'quick': { // a tail
+        const y = rows - 4;
+        const edge = Math.max(0, sprite[y]!.search(/[#o]/));
+        dot(edge - 1, y); dot(edge - 2, y - 1); dot(edge - 3, y - 2); dot(edge - 3, y - 3); dot(edge - 2, y - 4);
+        break;
+      }
+      case 'cuddly': // a heart on its belly
+        if (rows >= 14) { dot(mid - 1, rows - 6); dot(mid + 1, rows - 6); dot(mid - 1, rows - 5, 3); dot(mid, rows - 4); }
+        else dot(mid, rows - (rows < 12 ? 2 : 4), 2);
+        break;
+      case 'lively': // a tuft of hair, unless it's under a hat
+        if (!worn.some((item) => item in HATS)) { const c = width / 2; dot(c - 1, hatY - 2, 1, 3); dot(c + 1, hatY - 3, 1, 3); dot(c - 2, hatY - 3); dot(c + 2, hatY - 4); }
+    }
+  }
 }
 
 function drawShades(x: number, y: number, gap: number, dot: Dot): void {

@@ -4,8 +4,9 @@ const FILES = __FILES__;
 // Some servers send 'Vary: Origin', which would otherwise make cached scripts miss.
 const MATCH = { ignoreVary: true };
 
+// Past the browser's own cache, which may still hold the previous page, whose scripts are gone.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -22,7 +23,7 @@ self.addEventListener('fetch', (event) => {
   // Pages come from the network when possible, so updates arrive; everything else is cache-first.
   event.respondWith(
     request.mode === 'navigate'
-      ? fetch(request).catch(() => caches.match('./', MATCH))
+      ? fetch(request, { cache: 'no-cache' }).catch(() => caches.match('./', MATCH))
       : caches.match(request, MATCH).then((hit) => hit ?? fetch(request)),
   );
 });

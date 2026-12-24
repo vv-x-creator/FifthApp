@@ -1,5 +1,5 @@
 import { MESSAGES } from '../src/i18n.ts';
-import type { StayReport, VisitKind } from '../src/family/protocol.ts';
+import type { DuelReport, StayReport, VisitKind } from '../src/family/protocol.ts';
 import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
 import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
 import type { Database, Env, Statement } from './worker.ts';
@@ -15,8 +15,8 @@ const FORGET_AFTER = 45 * 24 * HOUR;
 const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
-/** News that names someone: a visitor, a relative who asks or answers, or a pet in care. */
-type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return';
+/** News that names someone: a visitor, a relative who asks or answers, a rival, or a pet in care. */
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled';
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
@@ -71,7 +71,7 @@ export function forgetPhone(db: Database, id: string): Statement[] {
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'stay:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -104,6 +104,20 @@ export async function tellAboutStays(db: Database, me: string, reports: StayRepo
        WHERE stays.id = ?2 AND stays.status = ?3 AND stays.at = ?4 AND ${news === 'ask' ? 'stays.owner' : 'stays.carer'} = ?1`,
     ).bind(me, id, expected[news], now).all<{ phone: string; offset: number; who: string }>();
     if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `stay:${id}`, kind: news, who, due: afterNight(now, offset), tries: 0 })));
+  }
+}
+
+/** Tells the relative who is dared, or the one who dared how it went. */
+export async function tellAboutDuels(db: Database, me: string, reports: DuelReport[], now: number): Promise<void> {
+  for (const { id, kind } of reports) {
+    if (kind === 'seen') continue;
+    const asked = kind === 'ask';
+    const { results } = await db.prepare(
+      `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who
+       FROM duels JOIN phones ON phones.member = ${asked ? 'duels.receiver' : 'duels.sender'} JOIN members ON members.id = ?1
+       WHERE duels.id = ?2 AND ${asked ? 'duels.at = ?3 AND duels.sender' : 'duels.answered = ?3 AND duels.receiver'} = ?1`,
+    ).bind(me, id, now).all<{ phone: string; offset: number; who: string }>();
+    if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `duel:${id}`, kind: asked ? 'duel' : 'duelled', who, due: afterNight(now, offset), tries: 0 })));
   }
 }
 
