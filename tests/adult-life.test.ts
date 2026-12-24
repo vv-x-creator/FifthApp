@@ -49,16 +49,25 @@ function play(now = TUESDAY, changes: Partial<Save> = {}, pet: Partial<Pet> = {}
 it('knows the feasts of the year', () => {
   const days: [string | null, ...[number, number, number][]][] = [
     ['newyear', [2026, 12, 30], [2026, 12, 31], [2027, 1, 1]],
+    ['valentine', [2027, 2, 13], [2027, 2, 14]],
+    // Shrove Tuesday is 47 days before Easter.
+    ['shrove', [2027, 2, 7], [2027, 2, 9], [2028, 2, 29], [2026, 2, 17]],
+    ['mothers', [2027, 5, 8], [2027, 5, 9], [2026, 5, 10], [2022, 5, 8], [2023, 5, 14]],
+    ['halloween', [2026, 10, 28], [2026, 10, 31], [2026, 11, 1]],
+    ['fathers', [2026, 11, 8], [2027, 11, 14], [2026, 11, 7]],
+    ['independence', [2026, 12, 6]],
     ['easter', [2027, 3, 21], [2027, 3, 28], [2027, 3, 29], [2028, 4, 16], [2038, 4, 25]],
     ['vappu', [2027, 4, 28], [2027, 5, 1], [2027, 5, 2]],
     ['midsummer', [2027, 6, 25], [2027, 6, 26], [2026, 6, 20], [2032, 6, 26]],
     ['crayfish', [2027, 7, 21], [2027, 8, 31]],
-    [null, [2026, 12, 24], [2027, 1, 2], [2027, 3, 30], [2027, 5, 3], [2027, 6, 28], [2027, 9, 1]],
+    [null, [2026, 12, 5], [2026, 12, 7], [2027, 2, 12], [2027, 2, 15], [2027, 2, 10], [2027, 5, 7], [2027, 5, 10], [2026, 11, 2], [2026, 11, 9], [2026, 12, 24], [2027, 1, 2], [2027, 3, 30], [2027, 5, 3], [2027, 6, 28], [2027, 9, 1]],
   ];
   for (const [season, ...dates] of days) for (const [y, m, d] of dates) expect([y, m, d, seasonAt(at(y, m, d, 0)), seasonAt(at(y, m, d, 23))]).toEqual([y, m, d, season, season]);
   expect(seasonalDrink(at(2026, 12, 24)).word).toBe('glogi');
   expect(seasonalDrink(at(2026, 12, 31)).word).toBe('sparkling');
   expect(seasonalFood(TUESDAY)).toBeNull();
+  expect(seasonalFood(at(2026, 12, 24))!.word).toBe('gingerbread');
+  expect(seasonalFood(at(2026, 12, 31))!.word).toBe('hotdog');
 });
 
 it('serves the food of the season to everyone, and its drink to adults', () => {

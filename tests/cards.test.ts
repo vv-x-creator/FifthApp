@@ -111,13 +111,15 @@ it('has a picture and words for every greeting, in its season', () => {
   expect(on(3, 5)[0]).toBe('easter');
   expect(on(4, 1)[0]).toBe('vappu');
   expect(on(5, 19)[0]).toBe('midsummer');
-  expect(new Set(GREETINGS).size).toBe(13);
+  expect([on(1, 14)[0], on(1, 15)[0], on(4, 10)[0], on(9, 31)[0], on(10, 8)[0]]).toEqual(['valentine', 'shrove', 'mothers', 'halloween', 'fathers']);
+  expect(on(11, 6).slice(0, 2)).toEqual(['christmas', 'independence']);
+  expect(new Set(GREETINGS).size).toBe(19);
 });
 
 it('shows every postcard', async () => {
   const [a] = await twoPhones();
   const seen = new Set<string>();
-  for (const [month, day] of [[11, 28], [3, 5], [4, 1], [5, 19]] as const) {
+  for (const [month, day] of [[11, 28], [3, 5], [4, 1], [5, 19], [1, 14], [1, 15], [4, 10], [9, 31], [10, 8], [11, 6]] as const) {
     clock = new Date(2026, month, day, 12).getTime();
     a.app.setPet({ ...a.app.pet, lastTick: clock });
     a.app.home();
@@ -134,7 +136,7 @@ it('shows every postcard', async () => {
       expect(text).toBeTruthy();
     }
   }
-  expect(seen.size).toBeGreaterThanOrEqual(13);
+  expect(seen.size).toBeGreaterThanOrEqual(19);
 });
 
 // --- The ball ---
@@ -293,7 +295,7 @@ it('tells games from before only of the score lists they know', async () => {
   const card = { name: 'X', stage: 'teen', teenForm: 'wild', form: null };
   const a = await post('/create', { nick: 'A', card, scores: BOARDS.map((board) => ({ board, score: 5, at: null })), version: 3 });
   const lists = async (version?: number) => (await post('/sync', { card, scores: [], visits: [], taken: [], version }, a.token)).view.scores.length;
-  expect([await lists(), await lists(2), await lists(3)]).toEqual([6, 8, 9]);
+  expect([await lists(), await lists(2), await lists(3), await lists(4)]).toEqual([6, 8, 9, 12]);
 });
 
 it('tells about cards and balls on the phone, unless the player is there already', async () => {

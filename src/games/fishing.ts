@@ -1,6 +1,9 @@
+import { nextFish, type FishKind } from '../book';
+import { BOOK_SPRITES } from '../display/finds';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { FISH, HEART, ICONS } from '../display/sprites';
+import { t } from '../i18n';
 import type { GameContext, GameResult, GameSession, MiniGame } from './types';
 
 const PIER = 40;
@@ -23,6 +26,9 @@ export class FishingSession implements GameSession {
   score = 0;
   lives = LIVES;
   phase: Phase = 'wait';
+  /** What the last one was, and whether it was the first of its kind. */
+  fish: FishKind = 'perch';
+  private fresh = false;
   private left = 1200;
   private nibbles = 0;
   private time = 0;
@@ -48,8 +54,10 @@ export class FishingSession implements GameSession {
     if (this.result) return;
     if (this.phase === 'bite') {
       this.score++;
-      this.ctx.beep('good');
-      this.enter('caught', 650);
+      this.fish = nextFish(this.ctx.rng, this.ctx.now ?? 0);
+      this.fresh = this.ctx.caught?.(this.fish) ?? false;
+      this.ctx.beep(this.fresh ? 'grow' : 'good');
+      this.enter('caught', this.fresh ? 1500 : 800);
     } else if (this.phase === 'nibble' || (this.phase === 'wait' && this.left < JUST_BEFORE)) {
       this.lose();
     }
@@ -100,7 +108,11 @@ export class FishingSession implements GameSession {
       const up = Math.min(1, this.spent / 400);
       const y = HOOK_Y - up * 48;
       for (let row = tip; row < y; row++) s.set(52, row);
-      s.sprite(FISH, 47, y, 1);
+      const sprite = BOOK_SPRITES[this.fish];
+      s.sprite(sprite, 52 - sprite[0]!.length / 2, y, 1);
+      const name = t().book.names[this.fish];
+      s.rect(0, 84, WIDTH, 12, false);
+      s.centered(this.fresh ? t().book.fresh(name) : name, 88);
       return;
     }
     const bob = phase === 'bite' ? 5 : phase === 'nibble' ? Math.abs(Math.sin(this.spent / 50)) * 2 : Math.sin(time / 400) * 0.6;

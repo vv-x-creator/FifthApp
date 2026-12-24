@@ -7,10 +7,10 @@ export type Practice = Partial<Record<Hobby, number>>;
 
 /** How much each thing done together teaches. What can only be done now and then teaches more at a time. */
 const LESSONS: Record<string, [Hobby, number]> = {
-  'play:left-right': ['music', 1], 'play:memory': ['music', 1],
-  'play:catch': ['football', 1], 'play:jump': ['football', 1], 'play:stop-bar': ['football', 1], throw: ['football', 1],
+  'play:left-right': ['music', 1], 'play:memory': ['music', 1], 'play:rhythm': ['music', 1],
+  'play:catch': ['football', 1], 'play:jump': ['football', 1], 'play:stop-bar': ['football', 1], throw: ['football', 1], 'play:sledge': ['football', 1],
   'play:rps': ['painting', 1], 'play:bubbles': ['painting', 1], 'play:tower': ['painting', 1],
-  garden: ['gardening', 1], water: ['gardening', 3],
+  'play:snake': ['gardening', 1], garden: ['gardening', 1], water: ['gardening', 3],
   'play:fishing': ['fishing', 1], sauna: ['fishing', 1],
 };
 /** Lessons needed to take something up, to be good at it, and to master it. */

@@ -112,7 +112,9 @@ export class PatchScene implements Scene {
     if (this.ripe) {
       this.picked = PLANTS[patch.seed].pays;
       app.update({ patch: null, coins: app.save.coins + this.picked, pet: cheer(app.pet, HARVEST_HAPPY) });
-      return app.beep('fanfare');
+      app.beep('fanfare');
+      app.collect(patch.seed);
+      return;
     }
     if (patch.day === app.today) {
       app.say(t().family.tomorrow);

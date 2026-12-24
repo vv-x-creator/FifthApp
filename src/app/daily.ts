@@ -23,7 +23,7 @@ export function nextTasks(app: App): TaskId[] {
   return [
     `win:${toWin.id}`,
     pick<TaskId>(['meal', 'clean', ...others.slice(0, 1).map((game): TaskId => `play:${pick(others, 4)?.id ?? game.id}`)], 2),
-    pick<TaskId>(['garden', 'sauna', ...(patch ? ['water' as const] : []), ...(company ? ['visit' as const, 'gift' as const] : [])], 3),
+    pick<TaskId>(['garden', 'sauna', ...(patch ? ['water' as const] : []), ...(company ? ['visit' as const, 'gift' as const, 'yard' as const] : [])], 3),
   ];
 }
 

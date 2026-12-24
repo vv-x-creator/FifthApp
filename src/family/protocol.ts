@@ -6,13 +6,13 @@ import type { AdultForm, Needs, Stage, TeenForm } from '../sim/pet';
  */
 
 /** Every score list. A streak counts how many rounds in a row were won. */
-export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory', 'bubbles', 'tower', 'fishing'] as const;
+export const BOARDS = ['left-right-streak', 'rps-streak', 'stop-bar', 'catch', 'jump', 'memory', 'bubbles', 'tower', 'fishing', 'snake', 'sledge', 'rhythm'] as const;
 /** What games from before versions were sent know. They refuse a family with anything else in it. */
 export const FIRST_BOARDS: readonly BoardId[] = BOARDS.slice(0, 6);
 /** Sent with every request, so that the server only tells a game what it can understand. */
-export const GAME_VERSION = 3;
+export const GAME_VERSION = 4;
 /** The score lists a version of the game knows. */
-export const boardsOf = (version: number): readonly BoardId[] => (version >= 3 ? BOARDS : version === 2 ? BOARDS.slice(0, 8) : FIRST_BOARDS);
+export const boardsOf = (version: number): readonly BoardId[] => (version >= 4 ? BOARDS : version === 3 ? BOARDS.slice(0, 9) : version === 2 ? BOARDS.slice(0, 8) : FIRST_BOARDS);
 export type BoardId = (typeof BOARDS)[number];
 
 export const GIFTS = ['flower', 'cake', 'ball'] as const;
@@ -40,6 +40,8 @@ export interface PetCard {
   traits?: string[];
   /** What it does in its spare time, likewise. */
   hobby?: string;
+  /** What its player has brought to the yard the family shares, likewise. */
+  yard?: string[];
 }
 
 /** `at` is when it was played, or null for a best score from before joining. */
@@ -200,7 +202,7 @@ export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
     && (value.away === undefined || typeof value.away === 'boolean')
-    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby));
+    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.yard, 5) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby));
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>

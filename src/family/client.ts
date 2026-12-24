@@ -4,6 +4,7 @@ import { advanceInCare, needsOf, resume, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
 import { duelGame } from './duel';
 import { guestPet } from './guest';
+import { asGift, giftIn, type BookItem } from '../book';
 import { isGreeting, type Greeting } from './greetings';
 import {
   BOARDS, GAME_VERSION, isView, isWeekend, weekendOf, weekOf,
@@ -26,8 +27,8 @@ const bondAfter = (met: number): Bond => (met >= BEST_FRIENDS_AT ? 2 : met >= FR
 
 const TIMEOUT_MS = 12_000;
 
-export const cardOf = ({ pet, holiday, home }: Save): PetCard =>
-  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }), ...(pet.hobby && { hobby: pet.hobby }) });
+export const cardOf = ({ pet, holiday, home, yard }: Save): PetCard =>
+  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }), ...(pet.hobby && { hobby: pet.hobby }), ...(yard.placed.length && { yard: yard.placed }) });
 
 /**
  * Keeps in touch with the family server. The game never waits for it: scores and visits are kept in
@@ -217,6 +218,38 @@ export class FamilyClient {
     const { [cardKey(from)]: _, ...visited } = family.visited;
     this.app.update({ family: { ...family, taken: [...family.taken, id], visited } });
     void this.sync();
+  }
+
+  /** Something for the collection that a relative has given. */
+  nextTreasure(): { id: string; item: BookItem; from: Member } | null {
+    for (const { id, from: sender, text } of this.current?.cards ?? []) {
+      const from = this.members.find((m) => m.id === sender);
+      const item = giftIn(text);
+      if (from && item && !this.app.save.family!.taken.includes(id)) return { id, item, from };
+    }
+    return null;
+  }
+
+  takeTreasure(id: string): void {
+    const family = this.app.save.family!;
+    this.app.update({ family: { ...family, taken: [...family.taken, id] } });
+    void this.sync();
+  }
+
+  /** One thing a day to each relative. */
+  canGive = (to: Member): boolean => this.app.save.family?.visited[giftKey(to)] !== today(this.app.now());
+
+  /** Gives away one of something. False if there's nothing to spare. */
+  give(to: Member, item: BookItem): boolean {
+    const { family, book } = this.app.save;
+    const many = book[item] ?? 0;
+    if (!family || many < 2 || !this.canGive(to)) return false;
+    this.app.update({
+      book: { ...book, [item]: many - 1 },
+      family: { ...family, cards: [...family.cards, { id: newId(), to: to.id, text: asGift(item) }], visited: { ...this.todaysVisits(), [giftKey(to)]: today(this.app.now()) } },
+    });
+    void this.sync();
+    return true;
   }
 
   /** False with a server from before greetings and balls. */
@@ -587,6 +620,7 @@ function addWin(wins: WinReport[], week: number): WinReport[] {
 }
 /** A pet that's an egg, gone or on holiday can't catch. */
 export const canPlayBall = ({ card: { stage, away } }: Member) => stage !== 'egg' && stage !== 'dead' && !away;
+const giftKey = (to: Member) => `${to.id}:gift`;
 const cardKey = (to: Member) => `${to.id}:card`;
 const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' || kind === 'party' ? kind : 'gift'}`;
 /** Changes at midnight, wherever the phone is. */

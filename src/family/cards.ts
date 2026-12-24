@@ -4,7 +4,7 @@ import { ListScene, type Scene } from '../app/scenes';
 import { drawBuild } from '../display/builds';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { BALLOON, BUTTERFLY, CLOVER, EASTER_EGG, GIFT_SPRITES, HEART, HOUSE, MOON, NOTE, STAR, SUN, TREE, ZED } from '../display/sprites';
+import { BALLOON, BAT, BUTTERFLY, CANDLE, CLOVER, CREAM_BUN, EASTER_EGG, BLUE_CROSS, GIFT_SPRITES, HEART, HOUSE, LANTERN_PUMPKIN, MOON, NOTE, SLEDGE, SPRUCE, STAR, SUN, TREE, ZED } from '../display/sprites';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { VISIT_HAPPY } from '../sim/config';
@@ -105,6 +105,34 @@ function drawCard(s: Screen, pet: Pet, text: Greeting, time: number): void {
         for (let i = 0; i < 10; i++) s.rect(x + Math.cos((i / 10) * Math.PI * 2) * Math.min(r, 10), y + Math.sin((i / 10) * Math.PI * 2) * Math.min(r, 10), r < 10 ? 2 : 1, r < 10 ? 2 : 1);
       }
       s.sprite(NOTE, 52, 40 + beat);
+      break;
+    case 'valentine':
+      for (const [x, y, scale] of [[52, 34, 4], [74, 20, 3], [58, 16, 2]] as const) s.sprite(HEART, x, y + (scale + beat) % 2, scale);
+      break;
+    case 'shrove':
+      // A hill, with a sledge on its way down.
+      for (let i = 0; i < 46; i++) s.set(46 + i, FLOOR - Math.round(i * 0.55));
+      s.sprite(SPRUCE, 76, FLOOR - 20 - SPRUCE.length);
+      s.sprite(SLEDGE, 52, FLOOR - 10);
+      s.sprite(CREAM_BUN, 55, 14 + beat);
+      break;
+    case 'mothers':
+      for (let i = 0; i < 4; i++) s.sprite(GIFT_SPRITES.flower, 50 + i * 10, FLOOR - GIFT_SPRITES.flower.length - (i % 2 === beat ? 1 : 0));
+      s.sprite(HEART, 62, 20, 3);
+      break;
+    case 'halloween':
+      s.sprite(LANTERN_PUMPKIN, 52, FLOOR - LANTERN_PUMPKIN.length * 2, 2);
+      s.sprite(BAT[beat]!, 56, 18);
+      s.sprite(BAT[1 - beat]!, 78, 25);
+      break;
+    case 'fathers':
+      s.sprite(GIFT_SPRITES.cake, 58, FLOOR - GIFT_SPRITES.cake.length * 2, 2);
+      stars([[52, 15], [66, 20], [82, 14]]);
+      break;
+    case 'independence':
+      s.rect(56, 14, 1, FLOOR - 14);
+      s.sprite(BLUE_CROSS, 57, 15 + beat);
+      for (const x of [74, 84]) { s.sprite(CANDLE, x, FLOOR - CANDLE.length); if (beat) s.set(x + 2, FLOOR - CANDLE.length - 2); }
       break;
     case 'easter':
       for (const [x, scale] of [[50, 1], [60, 2], [80, 1]] as const) s.sprite(EASTER_EGG, x, FLOOR - EASTER_EGG.length * scale, scale);
