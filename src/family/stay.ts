@@ -31,6 +31,8 @@ export function openSitters(app: App, family: FamilyClient, back: () => void): v
     app.say(text);
     app.beep('refuse');
   };
+  // Whatever is refused, never stay on a page that can't be left.
+  back();
   if (app.onHoliday) return refuse(t().holiday.away);
   if (!isAlive(app.pet)) return refuse(t().refusals[app.pet.stage === 'egg' ? 'STILL AN EGG' : 'GONE']);
   if (!family.relatives.length) return refuse(family.offline ? t().family.offline : t().family.alone);

@@ -24,6 +24,8 @@ export function openDuels(app: App, family: FamilyClient, back: () => void): voi
     app.say(text);
     app.beep('refuse');
   };
+  // Whatever is refused, never stay on a page that can't be left.
+  back();
   if (app.onHoliday) return refuse(t().holiday.away);
   if (!family.knowsDuels) return refuse(t().family.offline);
   if (!family.relatives.length) return refuse(t().family.alone);
@@ -49,6 +51,7 @@ function chooseRival(app: App, family: FamilyClient, back: () => void): void {
     app.say(text);
     app.beep('refuse');
   };
+  if (!family.relatives.length) return back(); // the last one left during the game
   app.beep('confirm');
   app.go(new ListScene(app, t().duel.who, back, family.relatives.map((member) => ({
     label: member.nick,

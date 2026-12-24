@@ -101,8 +101,11 @@ export class FamilyClient {
   }
 
   private forget(): void {
-    this.app.update({ family: null });
+    const { app } = this;
+    app.update({ family: null });
     this.keep(null);
+    // Nothing on the family's pages makes sense any more. A game may be finished first.
+    if (!app.idle && !app.scene.busy) app.home();
   }
 
   /** Delivers what's waiting and fetches the latest. Safe to call often. */
@@ -261,7 +264,8 @@ export class FamilyClient {
   }
 
   private report(report: DuelReport): void {
-    const family = this.app.save.family!;
+    const { family } = this.app.save;
+    if (!family) return; // it ended during the game
     this.app.update({ family: { ...family, duels: [...family.duels, report] } });
     void this.sync();
   }
@@ -319,7 +323,8 @@ export class FamilyClient {
   }
 
   private queue(report: StayReport, changes: { guests?: Record<string, Guest> } = {}): void {
-    const family = this.app.save.family!;
+    const { family } = this.app.save;
+    if (!family) return;
     // Only the latest state of a pet matters.
     const waiting = family.stays.filter((s) => !(s.kind === 'care' && s.id === report.id));
     this.app.update({ family: { ...family, ...changes, stays: [...waiting, report] } });
@@ -424,7 +429,8 @@ export class FamilyClient {
   }
 
   visit(to: Member, kind: VisitKind): void {
-    const family = this.app.save.family!;
+    const { family } = this.app.save;
+    if (!family) return;
     const day = today(this.app.now());
     const recent = Object.entries(family.visited).filter(([, when]) => when === day);
     this.app.update({

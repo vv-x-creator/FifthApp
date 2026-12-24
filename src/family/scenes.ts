@@ -32,7 +32,10 @@ const UNWRAPPED_MS = WALK_MS + PRESENT.end;
 const petTitle = (member: Member) => member.card.name || formName(member.card);
 
 export function openFamily(app: App, family: FamilyClient, back: () => void, index = 0): void {
-  if (!app.save.family) return app.openFamily();
+  if (!app.save.family) {
+    back(); // this may be the way back from a page of a family that is no more
+    return app.openFamily();
+  }
   void family.sync();
   const words = t().family;
   const again = (at: number) => () => openFamily(app, family, back, at);
@@ -65,7 +68,10 @@ function openRelatives(app: App, family: FamilyClient, back: () => void): void {
     app.beep('refuse');
   };
   if (app.onHoliday) return refuse(t().holiday.away);
-  if (!relatives.length) return refuse(family.offline ? words.offline : words.alone);
+  if (!relatives.length) {
+    back(); // the last one may have left during a visit
+    return refuse(family.offline ? words.offline : words.alone);
+  }
   app.beep('confirm');
   app.go(new ListScene(app, words.visit, back, relatives.map((member) => ({
     label: member.nick,

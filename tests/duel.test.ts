@@ -213,3 +213,35 @@ it('server: tells games from before versions only what they understand', async (
   const late = await post<JoinReply>('/join', { nick: 'D', card, scores: [], code: a.view.code });
   expect(late.view.scores.map((s) => s.board)).toEqual(['jump']);
 });
+
+it('finds its way home when the last relative leaves during a contest', async () => {
+  const [a, b] = await twoPhones();
+  openDuels(a);
+  a.press('BBAAAB' + 'B'); // against Ville, the fourth game: jump
+  await b.family.leave();
+  await a.family.sync();
+  playJump(a);
+  await settle();
+  a.press('BBCCCCCC'); // past any messages and out of the menus
+  a.app.draw(new Screen());
+  expect(a.app.describe()).toContain('Your adult LUNA');
+});
+
+it('goes home from the pages of a family that is no more', async () => {
+  const [a, b] = await twoPhones();
+  a.press('AAAAAAAAB' + 'AAAAB' + 'AB' + 'B'); // visiting Ville
+  expect(a.app.describe()).toContain('PULLA');
+  env.DB = memoryDatabase(); // the server has forgotten everyone
+  await a.family.sync();
+  expect(a.app.save.family).toBeNull();
+  expect(a.app.describe()).toContain('Your adult LUNA');
+
+  // A contest is played to its end, and then nobody is told.
+  openDuels(b);
+  b.press('BBAAAB' + 'B');
+  await b.family.sync();
+  expect(b.app.save.family).toBeNull();
+  playJump(b);
+  b.press('BBCCCCCC');
+  expect(b.app.describe()).toContain('Your adult PULLA');
+});
