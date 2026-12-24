@@ -4,6 +4,8 @@ import { noise } from './moments';
 import { isDark } from './room';
 import { WIDTH, type Screen, type Sprite } from './screen';
 import { BALLOON, BAT, BLUE_CROSS, CANDLE, EASTER_EGG, GIFT_SPRITES, HEART, LANTERN_PUMPKIN, MOON, SLEDGE, STAR, SUN, TREE } from './sprites';
+import type { Weather } from '../family/protocol';
+import { drawClouds, drawFall, isOvercast } from './weather';
 
 /** One thing in a corner of the yard, standing on `floor` with its middle at `x`. At most 24 wide. */
 export function drawYardItem(s: Screen, item: YardItem, x: number, floor: number, time: number, now: number): void {
@@ -104,10 +106,11 @@ export function drawYardItem(s: Screen, item: YardItem, x: number, floor: number
 }
 
 /** Sky, fence and ground. `from` is how far along the yard the left edge of the screen is. */
-export function drawYard(s: Screen, from: number, floor: number, time: number, now: number, plots: number, width: number): void {
+export function drawYard(s: Screen, from: number, floor: number, time: number, now: number, plots: number, width: number, sky: Weather | null = null): void {
   const month = new Date(now).getMonth();
   const winter = month === 11 || month <= 1;
-  if (isDark(now)) {
+  if (isOvercast(sky)) drawClouds(s, time, from);
+  else if (isDark(now)) {
     s.sprite(MOON, 78 - (from / (plots * width)) * 30, 20);
     for (let i = 0; i < 16; i++) if (Math.floor(time / 600 + i) % 6) s.set((((noise(i + 3) * 130 - from / 8) % WIDTH) + WIDTH) % WIDTH, 12 + noise(i + 33) * 26);
   } else {
@@ -126,7 +129,8 @@ export function drawYard(s: Screen, from: number, floor: number, time: number, n
     s.rect(x - 2, floor - 12, 4, 1);
     for (const [dx, up] of [[-3, 7], [1, 9], [2, 4], [-1, 3]] as const) s.set(x + dx, floor - up);
   }
-  if (winter) for (let i = 0; i < 16; i++) s.set((((noise(i + 40) * WIDTH - from * 0.6) % WIDTH) + WIDTH) % WIDTH, 12 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 13)));
+  if (sky) drawFall(s, sky.kind, time, 0, WIDTH, 24, floor, from * 0.6);
+  else if (winter) for (let i = 0; i < 16; i++) s.set((((noise(i + 40) * WIDTH - from * 0.6) % WIDTH) + WIDTH) % WIDTH, 12 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 13)));
 }
 
 /** What each feast puts along the fence: a picture, how far apart, and how high up. */

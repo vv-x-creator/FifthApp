@@ -7,6 +7,8 @@ import { handle, type Env } from './worker.ts';
 const port = Number(process.env.PORT ?? 4174);
 const env: Env = {
   DB: memoryDatabase(),
+  // So that nobody has to be asked while trying things out.
+  weather: async () => Response.json({ current: { temperature_2m: -4.6, weather_code: 73 } }),
   // Notifications aren't really sent from here.
   send: async (to) => {
     console.log(`Notification for ${String(to).slice(0, 60)}`);

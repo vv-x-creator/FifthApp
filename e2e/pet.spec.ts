@@ -131,7 +131,7 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
 
 test('shares a picture through the phone, or saves it where sharing is missing', async ({ page }) => {
   const openShare = async () => {
-    await more(page, 'MY PET', 'SHARE');
+    await more(page, 'MY PET', 'ALBUM', 'SHARE');
     await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
   };
   await page.addInitScript(() => {
@@ -356,7 +356,7 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
     await button(äiti, 'C').tap(); // past the flower, and the scarf it earns
     await expect(status(äiti)).toContainText('LUNA', { timeout: 500 });
   }).toPass();
-  await more(äiti, 'PERHE', 'VIE HOITOON');
+  await more(äiti, 'OMA LEMMIKKI', 'VIE HOITOON');
   for (const key of 'BB') await button(äiti, key).tap();
   await expect(status(äiti)).toContainText('LUNA on hoidossa: VILLE. ODOTTAA VASTAUSTA');
   await expect(async () => {
@@ -620,7 +620,7 @@ test('relatives send a postcard and play ball', async ({ browser }) => {
     code = (await page.locator('#family-invite').textContent())!;
     await page.getByRole('button', { name: 'Sulje' }).tap();
   }
-  await pick(ville, 'PERHE', 'POSTIKORTTI', 'ÄITI', 'TSEMPPIÄ!');
+  await pick(ville, 'PERHE', 'KORTIT JA PELIT', 'POSTIKORTTI', 'ÄITI', 'TSEMPPIÄ!');
   await ville.waitForTimeout(500);
   await button(ville, 'B').tap();
   await expect(status(ville)).toHaveText('KORTTI LÄHTI!');

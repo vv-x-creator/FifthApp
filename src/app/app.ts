@@ -1,6 +1,10 @@
 import { setLanguage, t, type GameId } from '../i18n';
 import type { FamilyClient } from '../family/client';
 import type { Vault } from './vault';
+import type { WeatherClient } from '../weather';
+import type { Weather } from '../family/protocol';
+import { ActScene } from '../family/acts';
+import { PresentScene } from '../family/present';
 import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
@@ -72,6 +76,11 @@ export class App {
   notifier: Notifier | null = null;
   /** Keeps the backup, unless there's no server. */
   vault: Vault | null = null;
+  weather: WeatherClient | null = null;
+  /** The real weather, if the player wants it and it's known. */
+  get sky(): Weather | null {
+    return this.weather?.current ?? null;
+  }
   private notice: { text: string; ms: number } | null = null;
   /** News that needs no answer, along the bottom of the screen. */
   private banner: { text: string; ms: number } | null = null;
@@ -387,10 +396,14 @@ export class App {
       this.say(t().family.here(arrival.nick));
       return this.beep('good');
     }
+    const act = relaxing || this.pet.sleep !== 'awake' ? null : this.family?.nextAct();
+    if (act) return this.go(new ActScene(this, act.member, act.kind, false));
     const next = relaxing ? null : this.family?.nextMail();
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
     const card = relaxing ? null : this.family?.nextCard();
     if (card) return this.go(new ReadScene(this, this.family!, card.id, card.from, card.text));
+    const present = relaxing ? null : this.family?.nextPresent();
+    if (present) return this.go(new PresentScene(this, this.family!, present.id, present.from, present.present, present.note));
     const treasure = relaxing ? null : this.family?.nextTreasure();
     if (treasure) return this.go(new TreasureScene(this, this.family!, treasure.id, treasure.from, treasure.item));
     const post = relaxing ? null : this.family?.nextFavour();

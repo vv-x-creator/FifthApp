@@ -1,11 +1,12 @@
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { GIFT_SPRITES } from '../display/sprites';
+import { SHELF_SPRITES } from '../display/sprites';
+import { giftName } from '../family/present';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import type { App } from './app';
 import { photoDate } from './photos';
-import type { KeptGift } from './save';
+import type { KeptGift } from '../gifts';
 import type { Scene } from './scenes';
 
 const PER_SHELF = 5;
@@ -24,8 +25,19 @@ export class GiftsScene implements Scene {
   press(button: Button): void {
     this.app.beep('click');
     if (button === 'C' || !this.gifts.length) return this.back();
-    const step = button === 'A' ? 1 : this.gifts.length - 1;
-    this.at = (this.at + step) % this.gifts.length;
+    if (button === 'A') this.at = (this.at + 1) % this.gifts.length;
+    else this.app.update({ shown: this.isShown ? null : this.gifts[this.at]! });
+  }
+
+  /** Whether the chosen one is on display at home. */
+  private get isShown(): boolean {
+    const { shown } = this.app.save;
+    const gift = this.gifts[this.at];
+    return Boolean(shown && gift && shown.kind === gift.kind && shown.nick === gift.nick && shown.day === gift.day);
+  }
+
+  private get keys(): string {
+    return this.isShown ? t().shelf.keys.away : t().shelf.keys.show;
   }
 
   tick(): void {}
@@ -46,17 +58,19 @@ export class GiftsScene implements Scene {
       const x = 6 + (i % PER_SHELF) * 18;
       const y = SHELVES[Math.floor(i / PER_SHELF)]!;
       if (first + i === at) s.frame(x - 1, y - 12, 13, 13);
-      s.sprite(GIFT_SPRITES[kind], x + 1, y - 10);
+      s.sprite(SHELF_SPRITES[kind], x + 1, y - 10);
     });
-    s.centered(`${t().family.gifts[gifts[at]!.kind]} ${photoDate(gifts[at]!)}`, 70);
-    s.centered(gifts[at]!.nick, 78);
-    s.centered(words.keys, 88);
+    const { kind, nick, note } = gifts[at]!;
+    s.centered(`${giftName(kind)} ${photoDate(gifts[at]!)}`, 69);
+    s.centered(nick, 75);
+    if (note) s.centered(`'${t().cards.texts[note]}'`, 81);
+    s.centered(this.keys, 89);
   }
 
   describe(): string {
     const { gifts, at } = this;
     const words = t().shelf;
     const gift = gifts[at];
-    return gift ? `${words.title} ${at + 1}/${gifts.length}: ${t().family.gifts[gift.kind]}, ${gift.nick}, ${photoDate(gift)}. ${words.keys}` : `${words.title}: ${words.empty.join(' ')}`;
+    return gift ? `${words.title} ${at + 1}/${gifts.length}: ${giftName(gift.kind)}, ${gift.nick}, ${photoDate(gift)}${gift.note ? `, ${t().cards.texts[gift.note]}` : ''}. ${this.keys}` : `${words.title}: ${words.empty.join(' ')}`;
   }
 }

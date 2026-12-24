@@ -3,14 +3,15 @@ import { memoryDatabase } from '../server/sqlite';
 import { handle, type Env } from '../server/worker';
 import { App } from '../src/app/app';
 import { GiftsScene } from '../src/app/gifts';
-import { fromCode, MAX_GIFTS, newSave, parseSave, toCode, type Save } from '../src/app/save';
+import { fromCode, newSave, parseSave, toCode, type Save } from '../src/app/save';
 import { HomeScene } from '../src/app/scenes';
 import { Screen } from '../src/display/screen';
 import { FamilyClient } from '../src/family/client';
+import { MAX_GIFTS } from '../src/gifts';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import type { Pet } from '../src/sim/pet';
-import { choose } from './menu';
+import { choose, pick } from './menu';
 
 const NOON = new Date(2026, 5, 10, 12).getTime();
 const DAY = 86_400_000;
@@ -68,7 +69,7 @@ it('shows a visitor at home while they are there, and brings the gift at once', 
   const withGuest = home(a);
 
   b.press('B');
-  b.press('B'); // a flower
+  pick(b.app, 'BRING WHAT?', 'FLOWER');
   await settle();
   await a.family.beat();
   a.wait(100);
@@ -150,9 +151,16 @@ it('keeps gifts on a shelf', () => {
   app.update({ gifts });
   choose(app, 'more', 'MY PET', 'ALBUM', 'GIFTS');
   expect(app.describe()).toMatch(/^GIFTS 1\/20: FLOWER, V0, \d+\.\d+\.2026/);
-  app.press('B');
+  for (let i = 0; i < 19; i++) app.press('A');
   expect(app.describe()).toContain('GIFTS 20/20: CAKE, V19');
   app.draw(new Screen());
+  // On display at home, and back again.
+  app.press('B');
+  expect(app.save.shown).toEqual(gifts[19]);
+  expect(app.describe()).toContain('B AWAY');
+  expect(fromCode(toCode(app.save))!.shown).toEqual(gifts[19]);
+  app.press('B');
+  expect(app.save.shown).toBeNull();
   app.press('A');
   expect(app.describe()).toContain('1/20');
   expect(fromCode(toCode(app.save))!.gifts).toEqual(gifts);

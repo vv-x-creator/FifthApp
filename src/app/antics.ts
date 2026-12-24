@@ -150,8 +150,8 @@ export function drawFeast(s: Screen, feast: SeasonId, time: number, floor: numbe
 }
 
 /** Snow, and a tree while nothing else needs its corner. */
-export function drawWinter(s: Screen, time: number, floor: number, tree: boolean): void {
-  for (let i = 0; i < 18; i++) {
+export function drawWinter(s: Screen, time: number, floor: number, tree: boolean, snowing = true): void {
+  if (snowing) for (let i = 0; i < 18; i++) {
     const y = 17 + ((time / (45 + (i % 4) * 14) + noise(i) * 62) % (floor - 18));
     s.set(noise(i + 40) * WIDTH + Math.sin(time / 700 + i) * 3, y);
   }

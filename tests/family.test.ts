@@ -9,7 +9,7 @@ import { GAMES } from '../src/games';
 import type { Button } from '../src/games/types';
 import { setLanguage } from '../src/i18n';
 import type { Pet } from '../src/sim/pet';
-import { choose } from './menu';
+import { choose, pick } from './menu';
 
 const NOON = new Date(2026, 5, 3, 12).getTime(); // a Wednesday
 const DAY = 86_400_000;
@@ -111,10 +111,11 @@ it('visits a relative, plays and leaves a gift, once a day', async () => {
   a.press('A');
   expect(a.app.pet.happy).toBe(60);
   a.wait(3000);
-  a.press('A');
-  expect(a.app.describe()).toBe('AGAIN TOMORROW');
-  a.press('A'); // dismisses the message
-  a.press('BAB'); // a cake
+  a.press('A'); // just for fun from now on
+  expect(a.app.describe()).toBe("LET'S PLAY!");
+  a.wait(4000);
+  a.app.press('B');
+  pick(a.app, 'BRING WHAT?', 'CAKE');
   expect(a.app.describe()).toBe('GIFT SENT!');
   await settle();
 
@@ -145,21 +146,25 @@ it('parties with a relative, each phone pouring for its own pet', async () => {
   b.app.update({ adult: false });
   openVisit(a);
   a.wait(1500);
-  a.press('BAAAB');
+  a.press('B');
+  pick(a.app, 'PARTY');
   expect(a.app.describe()).toBe('WHAT TO DRINK? menu: WINE');
   a.press('C');
   expect(a.family.canVisit(a.family.relatives[0]!, 'party')).toBe(true); // changed one's mind
-  a.press('BAAABB');
+  a.press('B');
+  pick(a.app, 'PARTY');
+  a.press('B');
   expect(a.app.describe()).toContain('CHEERS!');
   a.wait(5000);
   expect(a.app.describe()).toBe('WHAT A PARTY!');
   expect(a.app.pet).toMatchObject({ drunk: 60, happy: 90 });
   a.wait(4000);
   a.press('A');
-  a.press('BAAAB');
+  a.press('B');
+  pick(a.app, 'PARTY');
   expect(a.app.describe()).toBe('AGAIN TOMORROW');
   a.press('A');
-  a.press('AB');
+  pick(a.app, 'BRING WHAT?', 'FLOWER');
   expect(a.app.describe()).toBe('GIFT SENT!'); // a gift is still possible
   await settle();
 
@@ -200,7 +205,8 @@ it('counts down at New Year, and lights up the page', async () => {
   const [a] = await twoPhones(phone('LUNA', { lastTick: clock }), phone('PULLA', { lastTick: clock }));
   a.app.update({ outfits: ['santa'] });
   openVisit(a);
-  a.press('BAAAB');
+  a.press('B');
+  pick(a.app, 'PARTY');
   a.wait(8000);
   expect(a.app.describe()).toBe('HAPPY NEW YEAR!');
   a.wait(6000);

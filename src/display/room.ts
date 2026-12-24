@@ -1,7 +1,9 @@
+import type { Weather } from '../family/protocol';
 import type { HomeItem } from '../home';
 import { noise } from './moments';
 import { WIDTH, type Screen } from './screen';
 import { MOON, SUN } from './sprites';
+import { drawClouds, drawFall, isOvercast } from './weather';
 
 const TOP = 17;
 
@@ -26,7 +28,7 @@ export const isDark = (now: number) => {
 };
 
 /** The home around the pet, drawn before it. `side` is false when something else needs the right-hand corner. */
-export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, side = true): void {
+export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, side = true, sky: Weather | null = null): void {
   for (const item of items) {
     switch (item) {
       case 'stripes':
@@ -76,7 +78,10 @@ export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, t
       case 'window': {
         box(s, 37, TOP + 1, 23, 17);
         const dark = isDark(now);
-        if (dark) for (let i = 0; i < 7; i++) s.set(39 + noise(i) * 19, TOP + 3 + noise(i + 9) * 12, Math.floor(time / 700 + i) % 5 !== 0);
+        if (sky && isOvercast(sky)) {
+          drawFall(s, sky.kind, time, 38, 59, TOP + (sky.kind === 'cloud' || sky.kind === 'fog' ? 2 : 6), TOP + 17);
+          for (let i = 0; i < 3; i++) s.rect(38 + i * 7 + (Math.floor(time / 900) % 2), TOP + 2 + (i % 2), 6, 3);
+        } else if (dark) for (let i = 0; i < 7; i++) s.set(39 + noise(i) * 19, TOP + 3 + noise(i + 9) * 12, Math.floor(time / 700 + i) % 5 !== 0);
         else for (let i = 0; i < 2; i++) { const x = 38 + ((time / 400 + i * 12) % 17); s.rect(x, TOP + 5 + i * 5, 4, 1); s.rect(x + 1, TOP + 4 + i * 5, 2, 1); }
         s.rect(48, TOP + 1, 1, 17);
         s.rect(37, TOP + 9, 23, 1);
@@ -226,10 +231,11 @@ function drawCeiling(s: Screen, items: readonly HomeItem[], time: number): void 
 }
 
 /** The garden, by day or night. The pet is drawn after it, in the middle. */
-export function drawGarden(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, swinging = false): void {
+export function drawGarden(s: Screen, items: readonly HomeItem[], floor: number, time: number, now: number, swinging = false, sky: Weather | null = null): void {
   const month = new Date(now).getMonth();
   const winter = month === 11 || month <= 1;
-  if (isDark(now)) {
+  if (isOvercast(sky)) drawClouds(s, time);
+  else if (isDark(now)) {
     s.sprite(MOON, 40, 18);
     for (let i = 0; i < 16; i++) if (Math.floor(time / 600 + i) % 6) s.set(noise(i + 3) * WIDTH, 13 + noise(i + 33) * 28);
   } else {
@@ -241,7 +247,8 @@ export function drawGarden(s: Screen, items: readonly HomeItem[], floor: number,
   s.rect(0, floor - 10, WIDTH, 1);
   s.rect(0, floor - 5, WIDTH, 1);
   s.rect(0, floor, WIDTH, 1);
-  if (winter) for (let i = 0; i < 14; i++) s.set(noise(i + 40) * WIDTH, 14 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 14)));
+  if (sky) drawFall(s, sky.kind, time, 0, WIDTH, 26, floor);
+  else if (winter) for (let i = 0; i < 14; i++) s.set(noise(i + 40) * WIDTH, 14 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 14)));
   for (const item of items) {
     switch (item) {
       case 'appletree':

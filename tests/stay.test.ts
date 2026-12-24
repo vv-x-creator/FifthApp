@@ -47,7 +47,7 @@ async function twoPhones(changes: Partial<Pet> = {}): Promise<[Phone, Phone]> {
   return [a, b];
 }
 const ask = async (p: Phone) => {
-  choose(p.app, 'more', 'FAMILY', 'PET SITTING');
+  choose(p.app, 'more', 'MY PET', 'PET SITTING');
   p.press('BB');
   p.wait(2300);
   await settle();

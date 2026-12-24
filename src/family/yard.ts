@@ -226,7 +226,7 @@ export class YardScene implements Scene {
 
   draw(s: Screen): void {
     const { app, time, from, members } = this;
-    drawYard(s, from, FLOOR, time, app.now(), members.length + 1, PLOT);
+    drawYard(s, from, FLOOR, time, app.now(), members.length + 1, PLOT, app.sky);
     const season = seasonAt(app.now()) ?? (isChristmas(app.now()) ? 'christmas' : null);
     if (season) drawYardFeast(s, season, from, FLOOR, time);
     const left = (i: number) => Math.round(i * PLOT - from);
@@ -305,7 +305,7 @@ class YardShopScene implements Scene {
     const { app, item, time } = this;
     const { placed } = app.save.yard;
     const left = (WIDTH - PLOT) / 2;
-    drawYard(s, PLOT - left, FLOOR, time, app.now(), 2, PLOT);
+    drawYard(s, PLOT - left, FLOOR, time, app.now(), 2, PLOT, app.sky);
     drawThings(s, placed.includes(item) ? placed : toggleYard(placed, item), left, time, app.now());
     s.rect(0, 0, WIDTH, 17, false);
     s.centered(this.title, 3);

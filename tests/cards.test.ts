@@ -50,7 +50,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
 
 it('sends a postcard, which is read once and can be answered', async () => {
   const [a, b] = await twoPhones();
-  choose(a.app, 'more', 'FAMILY', 'POSTCARD', 'VILLE', 'GOOD LUCK!');
+  choose(a.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'POSTCARD', 'VILLE', 'GOOD LUCK!');
   expect(a.app.describe()).toBe('TO VILLE: GOOD LUCK!. B SEND  C BACK');
   a.wait(500);
   a.press('B');
@@ -58,7 +58,7 @@ it('sends a postcard, which is read once and can be answered', async () => {
   await settle();
   expect(a.app.save.family!.cards).toEqual([]);
   a.press('A');
-  expect(a.app.describe()).toBe('FAMILY menu: POSTCARD');
+  expect(a.app.describe()).toBe('CARDS AND GAMES menu: POSTCARD');
   a.press('B' + 'B');
   expect(a.app.describe()).toBe('AGAIN TOMORROW');
 
@@ -78,7 +78,7 @@ it('sends a postcard, which is read once and can be answered', async () => {
 
   // Whoever gets a card may always answer it, even on the same day.
   await a.family.sync();
-  a.press('ACCCC');
+  a.press('ACCCCC');
   a.wait(1000);
   expect(a.app.describe()).toContain('VILLE: THANK YOU!');
   expect(a.family.canGreet(a.family.relatives[0]!)).toBe(true);
@@ -123,7 +123,7 @@ it('shows every postcard', async () => {
     clock = new Date(2026, month, day, 12).getTime();
     a.app.setPet({ ...a.app.pet, lastTick: clock });
     a.app.home();
-    choose(a.app, 'more', 'FAMILY', 'POSTCARD', 'VILLE');
+    choose(a.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'POSTCARD', 'VILLE');
     for (const text of greetingsAt(clock)) {
       a.press('B');
       a.wait(1500);
@@ -151,7 +151,7 @@ function catchBall(p: Phone) {
 
 it('throws a ball back and forth, one throw at a time', async () => {
   const [a, b] = await twoPhones();
-  choose(a.app, 'more', 'FAMILY', 'BALL', 'VILLE');
+  choose(a.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'BALL', 'VILLE');
   expect(a.app.describe()).toBe('VILLE. A NEW BALL!. B THROW  C BACK');
   a.press('B');
   expect(a.app.scene.busy).toBe(true);
@@ -190,7 +190,7 @@ it('starts over after a miss, but remembers the best', async () => {
     b.family.throwTo(äiti, true); await settle(); await a.family.sync();
   }
   expect(a.family.ballWith(ville)).toMatchObject({ count: 6, best: 6, mine: true });
-  choose(a.app, 'more', 'FAMILY', 'BALL');
+  choose(a.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'BALL');
   expect(a.app.describe()).toBe('THROW TO WHOM? menu: VILLE YOURS!');
   a.press('BB');
   a.press('B'); // far too early
@@ -244,7 +244,7 @@ it('can be left for later, and delivers a throw only once', async () => {
 
 it('leaves out pets that cannot catch, and ends with the family', async () => {
   const [a, b] = await twoPhones(phone('LUNA'), phone('PULLA', { stage: 'egg', ageMinutes: 0 }));
-  choose(a.app, 'more', 'FAMILY', 'BALL', 'VILLE');
+  choose(a.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'BALL', 'VILLE');
   expect(a.app.describe()).toBe('STILL AN EGG');
   a.press('A');
   b.app.setPet({ ...b.app.pet, stage: 'adult', form: 'ok', ageMinutes: 9000, lastTick: clock });
