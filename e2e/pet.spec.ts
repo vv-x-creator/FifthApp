@@ -936,10 +936,10 @@ test('after an update the next start opens a present with what is new, once', as
     localStorage.setItem('pet-save', JSON.stringify(old));
   });
   await page.reload();
-  await expect(status(page)).toContainText('UUTTA PELISSÄ! 10 UUTTA JUTTUA');
+  await expect(status(page)).toContainText('UUTTA PELISSÄ! 13 UUTTA JUTTUA');
   await expect(page.locator('#stage')).toBeVisible();
   await expect(page.locator('#stage')).toBeHidden({ timeout: 15_000 });
-  for (const title of ['OPETA TEMPPUJA', 'YHTEINEN TARINA', 'VUOTESI', 'PIIRROSKISA', 'SYNTTÄRIT', 'PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
+  for (const title of ['PERHEEN SIRKUS', 'TARINASTA KIRJA', 'KEVÄÄLLÄ TULOSSA', 'OPETA TEMPPUJA', 'YHTEINEN TARINA', 'VUOTESI', 'PIIRROSKISA', 'SYNTTÄRIT', 'PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
     await button(page, 'B').tap();
     await expect(status(page)).toContainText(title);
   }
@@ -1000,4 +1000,50 @@ test('a pet learns a trick, and the family writes a story together', async ({ br
   await button(ville, 'A').tap();
   await expect(status(ville)).toContainText('VILLE 1/1: KARTTA VEI SAUNAAN. (PIIRROS)');
   await expect(status(äiti)).toContainText('TARINA JATKUU!', { timeout: 15_000 });
+});
+
+test('the family puts on a circus, hunts for eggs and makes a book of its story', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const page = await grownPet(browser, 'LUNA', { date: '2026-04-04T12:00:00Z' });
+  await more(page, 'PERHE');
+  await page.locator('#family-nick').fill('Äiti');
+  await page.getByRole('button', { name: 'Perusta uusi perhe' }).tap();
+  await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+  await page.getByRole('button', { name: 'Sulje' }).tap();
+  await pick(page, 'PERHE', 'YHTEINEN PIHA');
+  await button(page, 'B').tap();
+  await pick(page, 'SIRKUS', 'ALOITA ESITYS');
+  await expect(status(page)).toContainText('TERVETULOA SIRKUKSEEN!');
+  await expect(status(page)).toContainText('YRITTÄÄ PARHAANSA', { timeout: 8000 });
+  await expect(status(page)).toContainText('KIITOS, KIITOS!', { timeout: 12_000 });
+  await button(page, 'C').tap();
+  await button(page, 'C').tap();
+  await pick(page, 'MUNAJAHTI');
+  for (let i = 0; i < 5; i++) {
+    await expect(status(page)).toContainText(new RegExp(`${i}/5. MISSÄ MUNA ON\\? [ABC]$`), { timeout: 8000 });
+    await button(page, (await status(page).textContent())!.trim().at(-1)!).tap();
+    await expect(status(page)).toContainText('MUNA LÖYTYI!');
+  }
+  await expect(status(page)).toContainText('HUOMENNA LISÄÄ!', { timeout: 8000 });
+  await page.reload();
+
+  // A finished story, straight from the server's reply.
+  await page.route('**/story', async (route) => {
+    const from = await page.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).family.id);
+    await route.fulfill({ json: { now: 2, pages: Array.from({ length: 8 }, (_, i) => ({ id: `page-000${i}`, story: 1, from, text: `SIVU ${i}, JOSSA TAPAHTUU PALJON KAIKENLAISTA JA VÄHÄN MUUTAKIN`, art: i % 2 ? null : 'A7'.repeat(85) + 'A', at: 1_770_000_000_000 + i })) } });
+  });
+  await more(page, 'PERHE', 'TARINA');
+  await expect(status(page)).toContainText('TARINA 2');
+  await button(page, 'B').tap();
+  await pick(page, 'TARINA 1');
+  await expect(status(page)).toContainText('TARINA 1. ');
+  for (let i = 0; i < 10 && !(await status(page).textContent())!.includes('LOPPU'); i++) { await button(page, 'A').tap(); await page.waitForTimeout(150); }
+  await button(page, 'B').tap();
+  await pick(page, 'TALLENNA KIRJANA');
+  await expect(page.locator('#share-title')).toHaveText('Meidän kuvakirja');
+  await expect(page.locator('#share-picture')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('#share-save')).toHaveAttribute('download', 'tarina.png');
+  expect(await page.locator('#share-picture').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalHeight > img.naturalWidth))).toBe(true);
+  await page.getByRole('button', { name: 'Sulje' }).tap();
+  await expect(page.locator('#share')).toBeHidden();
 });

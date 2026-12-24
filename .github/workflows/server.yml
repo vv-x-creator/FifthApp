@@ -39,7 +39,7 @@ jobs:
           node-version: 22
           cache: npm
       - if: steps.ready.outputs.yes
-        run: npm ci && npx vitest run tests/server.test.ts tests/notify.test.ts tests/friends.test.ts tests/news.test.ts tests/wall.test.ts tests/contest.test.ts tests/story.test.ts
+        run: npm ci && npx vitest run tests/server.test.ts tests/notify.test.ts tests/friends.test.ts tests/news.test.ts tests/wall.test.ts tests/contest.test.ts tests/story.test.ts tests/spring.test.ts
       - if: steps.ready.outputs.yes
         name: Find or create the database, then deploy
         working-directory: server

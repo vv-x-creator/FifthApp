@@ -255,3 +255,22 @@ CREATE TABLE IF NOT EXISTS pages (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS pages_by_family ON pages (family, story);
+-- The vegetable garden: how many days each has watered it this year, and the last of them.
+CREATE TABLE IF NOT EXISTS watering (
+  family TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  member TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  day INTEGER NOT NULL,
+  PRIMARY KEY (family, year, member)
+);
+-- Easter eggs found by each, and how many of them on the last day.
+CREATE TABLE IF NOT EXISTS eggs (
+  family TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  member TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  day INTEGER NOT NULL,
+  today INTEGER NOT NULL,
+  PRIMARY KEY (family, year, member)
+);

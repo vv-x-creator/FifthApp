@@ -248,8 +248,9 @@ it('has room for three things, the oldest giving way', () => {
 it('shows everyone what a player has brought to the yard', async () => {
   const [a, b] = await twoPhones();
   choose(a.app, 'more', 'FAMILY', 'SHARED YARD');
-  expect(a.app.describe()).toBe("THE FAMILY'S YARD: GOALS MAKE IT GROW. A NEXT  B SHAKE  C BACK");
+  expect(a.app.describe()).toBe("THE FAMILY'S YARD: GOALS MAKE IT GROW. A NEXT B CHOOSE C BACK");
   a.press('B');
+  pick(a.app, 'SHAKE THE TREE');
   a.wait(300);
   // Members come in the order of their names on every phone.
   a.press('A');

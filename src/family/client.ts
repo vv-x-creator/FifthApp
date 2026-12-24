@@ -1,11 +1,12 @@
 import type { App } from '../app/app';
 import { asPresent, presentIn, PRESENTS, type Present } from '../gifts';
-import { ACTS, DRAWING, isArt, isNewsItem, wallIn, storyIn, STORY_TURN_MS, type StoryPage, type StoryReply, type WallPost, type WallReport, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
+import { ACTS, DRAWING, isArt, isNewsItem, wallIn, storyIn, isYardReply, yardDay, type HuntReport, type YardReply, STORY_TURN_MS, type StoryPage, type StoryReply, type WallPost, type WallReport, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
 import { addScore, cleanName, SEEDS, type Guest, type Membership, type Save, type Seed, type Store } from '../app/save';
 import { advanceInCare, needsOf, resume, tidyTraits, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
 import { duelGame } from './duel';
 import { guestPet } from './guest';
+import { ownAct } from './circus';
 import { PLANTS } from '../app/patch';
 import { asWater, EGG_ASK, EGG_NO, EGG_YES, favourIn, type Favour } from './favours';
 import { asGift, giftIn, type BookItem } from '../book';
@@ -34,8 +35,10 @@ const bondAfter = (met: number): Bond => (met >= BEST_FRIENDS_AT ? 2 : met >= FR
 
 const TIMEOUT_MS = 12_000;
 
-export const cardOf = ({ pet, holiday, home, yard, patch }: Save): PetCard =>
-  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }), ...(pet.hobby && { hobby: pet.hobby }), ...(yard.placed.length && { yard: yard.placed }), ...(patch && { plant: { seed: patch.seed, growth: patch.growth, day: patch.day } }) });
+/** Only a pet that knows a trick has something to show in the circus. */
+const actOf = (pet: Pet, act: Save['act']) => { const trick = ownAct({ pet, act }); return trick && { act: trick }; };
+export const cardOf = ({ pet, holiday, home, yard, patch, act }: Save): PetCard =>
+  ({ name: pet.name, stage: pet.stage, teenForm: pet.teenForm, form: pet.form, ...(holiday !== null && { away: true }), ...(pet.worn.length && { worn: pet.worn }), ...(home.placed.length && { home: home.placed }), ...(pet.traits.length && pet.stage !== 'egg' && { traits: pet.traits }), ...(pet.hobby && { hobby: pet.hobby }), ...actOf(pet, act), ...(yard.placed.length && { yard: yard.placed }), ...(patch && { plant: { seed: patch.seed, growth: patch.growth, day: patch.day } }) });
 
 /**
  * Keeps in touch with the family server. The game never waits for it: scores and visits are kept in
@@ -621,6 +624,39 @@ export class FamilyClient {
     if (!posts) return (reply as { error?: Trouble }).error ?? 'offline';
     // An answer that was overtaken by a newer one is out of date.
     if (ask === this.wallAsks && this.app.save.family?.id === family.id) this.posts = { family: family.id, posts };
+    return null;
+  }
+
+  // --- What is done together in the yard -------------------------------------
+
+  private yard: { family: string; reply: YardReply } | null = null;
+
+  private get plot(): YardReply | null {
+    return this.yard && this.yard.family === this.app.save.family?.id ? this.yard.reply : null;
+  }
+
+  get yardKnown(): boolean {
+    return this.plot !== null;
+  }
+
+  get waterings(): YardReply['water'] {
+    return this.plot?.water ?? [];
+  }
+
+  get eggs(): YardReply['eggs'] {
+    return this.plot?.eggs ?? [];
+  }
+
+  get wateredToday(): boolean {
+    return this.waterings.some(({ member, day }) => this.isMe(member) && day >= yardDay(this.app.now()));
+  }
+
+  async askYard(change: { water?: true; eggs?: HuntReport }): Promise<Trouble | null> {
+    const { family } = this.app.save;
+    if (!family) return 'gone';
+    const reply = await this.post<unknown>('/yard', change, family.token);
+    if (!isYardReply(reply)) return (reply as { error?: Trouble }).error ?? 'offline';
+    if (this.app.save.family?.id === family.id) this.yard = { family: family.id, reply };
     return null;
   }
 

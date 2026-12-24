@@ -84,13 +84,29 @@ const EN = {
     menu: 'STORY', title: (n: number) => `STORY ${n}`, old: 'OLD STORIES', wait: 'JUST A MOMENT...', fresh: 'THE STORY GOES ON!', mine: 'YOUR PAGE', look: 'SEE THE PICTURE',
     then: 'WHAT HAPPENED NEXT?', left: (n: number) => (n === 1 ? 'THE LAST PAGE!' : `${n} PAGES LEFT`), others: "IT'S OTHERS' TURN", end: 'THE END',
     picture: 'A PICTURE?', draw: 'DRAW A PICTURE', plain: 'NO PICTURE', rewrite: 'WRITE IT AGAIN', added: 'IN THE STORY!', finished: 'THE STORY IS DONE!',
-    keys: { read: 'A READ  C BACK', cover: 'A READ  B OLD  C BACK', next: 'A NEXT  C BACK', picture: 'A NEXT B PIC C BACK', mine: 'A NEXT B MORE C BACK', write: 'B GO ON  C BACK', others: 'A START  C BACK', done: 'A START B NEW C BACK' },
+    keys: { read: 'A READ  C BACK', cover: 'A READ  B OLD  C BACK', next: 'A NEXT  C BACK', picture: 'A NEXT B PIC C BACK', mine: 'A NEXT B MORE C BACK', write: 'B GO ON  C BACK', others: 'A START  C BACK', done: 'A START B MORE C BACK' }, book: 'SAVE AS A BOOK', fresh2: 'THE NEW STORY',
     openings: [
       'ONCE UPON A TIME A PET FOUND AN OLD MAP UNDER ITS BED.', 'ONE MORNING THERE WAS A STRANGE DOOR IN THE GARDEN.', 'THE SNOWMAN BLINKED AND SAID: AT LAST YOU ARE HERE!',
       'GRANDMA HAD A SECRET THAT NOBODY WAS TO KNOW.', 'THE BOAT CAME ASHORE, AND THERE WAS NOBODY IN IT.', 'IT ALL BEGAN WHEN THE CAKE DISAPPEARED.',
       'DEEP IN THE FOREST LIVED A BEAR WHO COULD NOT SLEEP.', 'THE ROCKET WAS READY, BUT THE CAPTAIN WAS MISSING.', 'THAT NIGHT THE MOON WAS GREEN.',
       'THE PET OPENED THE LETTER, AND ITS EYES WENT ROUND.', 'NOBODY BELIEVED THERE WAS A DRAGON IN THE SAUNA.', 'THE LAST BUS LEFT, AND THEN IT BEGAN TO SNOW.',
     ],
+  },
+  /** Everyone's pet shows a trick, one after another. */
+  circus: {
+    title: 'CIRCUS', start: 'START THE SHOW', mine: 'MY OWN ACT', welcome: 'WELCOME TO THE SHOW!', thanks: 'THANK YOU, THANK YOU!', clumsy: 'GIVES IT A TRY...',
+    applause: (n: number) => `YOU CLAPPED ${n} TIMES`, keys: { show: 'A SKIP B CLAP C LEAVE', end: 'B CLAP  C LEAVE' },
+  },
+  /** Easter eggs in the yard. */
+  hunt: {
+    title: 'EGG HUNT', where: 'WHERE IS THE EGG?', found: 'AN EGG!', chick: 'OOPS, JUST A CHICK!', done: 'MORE TOMORROW!', fresh: 'EGGS IN THE YARD!',
+    together: (n: number, goal: number) => `TOGETHER ${n}/${goal}`, golden: (n: number) => `GOLDEN EGG! COINS +${n}`, all: 'YOU GOT THE GOLDEN ONE',
+  },
+  /** The vegetables the family grows together. */
+  garden: {
+    title: 'OUR GARDEN', rest: 'THE GARDEN IS RESTING', when: 'SOWING ON 1 APRIL', thirsty: 'WATER IT, PLEASE!', watered: 'WATERED TODAY', nobody: 'NOBODY YET',
+    sizes: ['A SMALL CROP IS RIPE', 'A GOOD CROP IS RIPE!', 'A HUGE CROP IS RIPE!'], gone: 'ALL HARVESTED', sown: 'WATER OUR GARDEN!', ripe: 'TIME TO HARVEST!',
+    keys: { grow: 'A WHO B WATER C BACK', ripe: 'A WHO B HARVEST C BACK', gone: 'A WHO  C BACK' },
   },
   drawings: { name: 'DRAWING', make: 'DRAW A GIFT', brought: 'DREW YOU A PICTURE!', keys: { look: 'A NEXT B LOOK C BACK', show: 'B SHOW  C BACK', away: 'B PUT AWAY  C BACK' } },
   /** Things to do with a visitor, or on a visit. */
@@ -253,7 +269,8 @@ const EN = {
   /** The yard the whole family shares. */
   yard: {
     menu: 'SHARED YARD', title: "THE FAMILY'S YARD", tree: (goals: number) => (goals ? `FAMILY TREE, GOALS ${goals}` : 'GOALS MAKE IT GROW'),
-    keys: { tree: 'A NEXT  B SHAKE  C BACK', mine: 'A NEXT B FURNISH C BACK', other: 'A NEXT B CHOOSE C BACK' }, greet: 'SAY HELLO',
+    common: 'UNDER THE TREE', shake: 'SHAKE THE TREE',
+    keys: { tree: 'A NEXT B CHOOSE C BACK', mine: 'A NEXT B FURNISH C BACK', other: 'A NEXT B CHOOSE C BACK' }, greet: 'SAY HELLO',
     names: {
       gnome: 'GNOME', mailbox: 'MAILBOX', bench: 'BENCH', birdhouse: 'BIRDHOUSE', lantern: 'LANTERN', sandpit: 'SANDPIT', flamingo: 'FLAMINGO', flagpole: 'FLAGPOLE',
       hammock: 'HAMMOCK', windmill: 'WINDMILL', well: 'WELL', spruce: 'CHRISTMAS TREE', jackolantern: 'PUMPKIN LANTERN',
@@ -322,6 +339,9 @@ const EN = {
       drawing: { title: 'DRAWINGS', lines: ['DRAW WITH YOUR FINGER.', 'HANG IT ON THE WALL OR', 'GIVE IT ON A VISIT.'], where: 'FAMILY > VISIT' },
       year: { title: 'YOUR YEAR', lines: ['PETS, RECORDS AND', 'PHOTOS OF THE YEAR, AS', 'A CARD TO SHARE TOO.'], where: 'MY PET > ALBUM' },
       contest: { title: 'DRAWING CONTEST', lines: ['NEW SUBJECT EVERY WEEK.', 'THE MOST HEARTS GETS', 'FRAMED IN THE YARD.'], where: 'FAMILY > GOALS' },
+      circus: { title: 'THE FAMILY CIRCUS', lines: ["EVERYONE'S PET SHOWS A", 'TRICK IN THE RING, AND', 'YOU CLAP FOR THEM.'], where: 'FAMILY > SHARED YARD' },
+      book: { title: 'A BOOK OF YOUR STORY', lines: ['A FINISHED STORY CAN', 'BE SAVED AS A PICTURE', 'TO SHARE OR PRINT.'], where: 'FAMILY > STORY' },
+      spring: { title: 'COMING IN SPRING', lines: ['EGGS TO FIND AT EASTER', 'AND A GARDEN TO WATER', 'TOGETHER FROM APRIL.'], where: 'FAMILY > SHARED YARD' },
       tricks: { title: 'TEACH IT TRICKS', lines: ['A SECRET SIGN, THREE', 'LESSONS, AND YOUR PET', 'CAN DO A BACKFLIP!'], where: 'MY PET > TRICKS' },
       story: { title: 'A STORY TOGETHER', lines: ['EACH ADDS A SENTENCE', 'AND A PICTURE. WHAT', 'WILL HAPPEN NEXT?'], where: 'FAMILY > STORY' },
       birthday: { title: 'BIRTHDAYS', lines: ['TELL YOUR DAY IF YOU', 'LIKE, AND YOUR FAMILY', 'WILL REMEMBER IT.'], where: 'SETTINGS' },
@@ -490,6 +510,7 @@ const EN = {
     today: (name: string) => `My pixel pet${name && ` ${name}`} hatched today! Raise your own:`,
     old: (name: string, n: number) => `My pixel pet${name && ` ${name}`} is ${days(n).toLowerCase()} old! Raise your own:`,
     alt: 'Picture with its best minigame scores.',
+    book: (n: number) => `Story ${n}, written and drawn by our whole family with our pixel pets. Raise your own:`,
     year: (of: number, raised: number) => (raised === 1 ? `My year ${of} with my pixel pet. Raise your own:` : `My year ${of} with ${raised} pixel pets. Raise your own:`),
     photo: (title: string, names: string) => `From my pixel pet's photo album: ${names}. ${title}`,
   },
@@ -553,6 +574,9 @@ const EN = {
     shareSend: 'Share',
     shareSave: 'Save picture',
     shareFile: 'my-pet.png',
+    bookTitle: 'Our picture book',
+    bookWhy: "The picture shows the nicknames of those who wrote it. It only goes where you send it.",
+    bookFile: 'our-story.png',
     shareFailed: "Sharing didn't work. Save the picture instead.",
     notifyTitle: 'Notifications',
     notifyWhy: 'Your pet can call you when it needs care, has grown, or has had a visitor. Never at night, and each need only once.',
@@ -580,7 +604,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or type a code from a relative or a friend',
     familyJoin: 'Join with the code',
-    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days, and its stories, of which the six latest are kept. If you tell your birthday, your family sees the day and the month. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days, and its stories, of which the six latest are kept, and who has watered the garden and found Easter eggs this year. If you tell your birthday, your family sees the day and the month. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -736,13 +760,26 @@ const FI: Messages = {
     menu: 'TARINA', title: (n) => `TARINA ${n}`, old: 'VANHAT TARINAT', wait: 'HETKINEN...', fresh: 'TARINA JATKUU!', mine: 'SINUN SIVUSI', look: 'KATSO KUVAA',
     then: 'MITÄ SITTEN TAPAHTUI?', left: (n) => (n === 1 ? 'VIIMEINEN SIVU!' : `${n} SIVUA JÄLJELLÄ`), others: 'NYT ON MUIDEN VUORO', end: 'LOPPU',
     picture: 'KUVA TARINAAN?', draw: 'PIIRRÄ KUVA', plain: 'ILMAN KUVAA', rewrite: 'KIRJOITA UUDESTAAN', added: 'TARINASSA!', finished: 'TARINA ON VALMIS!',
-    keys: { read: 'A LUE  C POIS', cover: 'A LUE B VANHAT C POIS', next: 'A SEURAAVA  C POIS', picture: 'A SEUR B KUVA C POIS', mine: 'A SEUR B LISÄÄ C POIS', write: 'B JATKA  C POIS', others: 'A ALKUUN  C POIS', done: 'A ALKUUN B UUSI C POIS' },
+    keys: { read: 'A LUE  C POIS', cover: 'A LUE B VANHAT C POIS', next: 'A SEURAAVA  C POIS', picture: 'A SEUR B KUVA C POIS', mine: 'A SEUR B LISÄÄ C POIS', write: 'B JATKA  C POIS', others: 'A ALKUUN  C POIS', done: 'A ALKUUN B LISÄÄ C POIS' }, book: 'TALLENNA KIRJANA', fresh2: 'UUSI TARINA',
     openings: [
       'OLIPA KERRAN LEMMIKKI, JOKA LÖYSI SÄNGYN ALTA KARTAN.', 'ERÄÄNÄ AAMUNA PIHALLE OLI ILMESTYNYT OUTO OVI.', 'LUMIUKKO RÄPÄYTTI SILMÄÄ JA SANOI: VIHDOINKIN TULIT!',
       'MUMMOLLA OLI SALAISUUS, JOSTA KUKAAN EI SAANUT TIETÄÄ.', 'VENE LIPUI RANTAAN, EIKÄ SIINÄ OLLUT KETÄÄN.', 'KAIKKI ALKOI SIITÄ, KUN KAKKU KATOSI.',
       'SYVÄLLÄ METSÄSSÄ ASUI KARHU, JOKA EI SAANUT UNTA.', 'RAKETTI OLI VALMIS, MUTTA KAPTEENI PUUTTUI.', 'SINÄ YÖNÄ KUU OLI VIHREÄ.',
       'LEMMIKKI AVASI KIRJEEN, JA SEN SILMÄT PYÖRISTYIVÄT.', 'KUKAAN EI USKONUT, ETTÄ SAUNASSA ASUI LOHIKÄÄRME.', 'VIIMEINEN BUSSI LÄHTI, JA SITTEN ALKOI SATAA LUNTA.',
     ],
+  },
+  circus: {
+    title: 'SIRKUS', start: 'ALOITA ESITYS', mine: 'OMA NUMERO', welcome: 'TERVETULOA SIRKUKSEEN!', thanks: 'KIITOS, KIITOS!', clumsy: 'YRITTÄÄ PARHAANSA...',
+    applause: (n) => `TAPUTIT ${n} KERTAA`, keys: { show: 'A OHI B TAPUTA C POIS', end: 'B TAPUTA  C POIS' },
+  },
+  hunt: {
+    title: 'MUNAJAHTI', where: 'MISSÄ MUNA ON?', found: 'MUNA LÖYTYI!', chick: 'HUPS, SEHÄN OLI TIPU!', done: 'HUOMENNA LISÄÄ!', fresh: 'PIHALLA ON MUNIA!',
+    together: (n, goal) => `YHDESSÄ ${n}/${goal}`, golden: (n) => `KULTAMUNA! KOLIKOT +${n}`, all: 'KULTAMUNA ON SAATU',
+  },
+  garden: {
+    title: 'KASVIMAA', rest: 'KASVIMAA LEPÄÄ', when: 'KYLVÖ 1.4.', thirsty: 'KAIPAA VETTÄ!', watered: 'KASTELTU TÄNÄÄN', nobody: 'EI VIELÄ KUKAAN',
+    sizes: ['PIENI SATO ON KYPSÄ', 'HYVÄ SATO ON KYPSÄ!', 'VALTAVA SATO KYPSÄ!'], gone: 'SATO ON KORJATTU', sown: 'KASTELE KASVIMAATA!', ripe: 'SATO ON KYPSÄ!',
+    keys: { grow: 'A KUKA B KASTELE C POIS', ripe: 'A KUKA B KORJAA C POIS', gone: 'A KUKA  C POIS' },
   },
   drawings: { name: 'PIIRROS', make: 'PIIRRÄ LAHJA', brought: 'PIIRSI SINULLE KUVAN!', keys: { look: 'A SELAA B KATSO C POIS', show: 'B ESILLE  C POIS', away: 'B POIS ESILTÄ  C POIS' } },
   acts: {
@@ -890,7 +927,8 @@ const FI: Messages = {
   },
   yard: {
     menu: 'YHTEINEN PIHA', title: 'PERHEEN PIHA', tree: (goals) => (goals ? `PERHEEN PUU, VOITOT ${goals}` : 'KASVAA TAVOITTEISTA'),
-    keys: { tree: 'A SEUR B RAVISTA C POIS', mine: 'A SEUR B SISUSTA C POIS', other: 'A SEUR B VALITSE C POIS' }, greet: 'MOIKKAA',
+    common: 'PUUN ALLA', shake: 'RAVISTA PUUTA',
+    keys: { tree: 'A SEUR B VALITSE C POIS', mine: 'A SEUR B SISUSTA C POIS', other: 'A SEUR B VALITSE C POIS' }, greet: 'MOIKKAA',
     names: {
       gnome: 'PIHATONTTU', mailbox: 'POSTILAATIKKO', bench: 'PENKKI', birdhouse: 'LINNUNPÖNTTÖ', lantern: 'LYHTY', sandpit: 'HIEKKALAATIKKO', flamingo: 'FLAMINGO', flagpole: 'LIPPUTANKO',
       hammock: 'RIIPPUMATTO', windmill: 'TUULIMYLLY', well: 'KAIVO', spruce: 'JOULUKUUSI', jackolantern: 'KURPITSALYHTY',
@@ -950,6 +988,9 @@ const FI: Messages = {
       drawing: { title: 'PIIRROKSET', lines: ['PIIRRÄ SORMELLA KUVA.', 'RIPUSTA SE SEINÄLLE TAI', 'ANNA LAHJAKSI KYLÄSSÄ.'], where: 'PERHE > KYLÄILE' },
       year: { title: 'VUOTESI', lines: ['VUODEN LEMMIKIT,', 'ENNÄTYKSET JA KUVAT.', 'LOPUKSI KORTTI JAKOON.'], where: 'OMA LEMMIKKI > ALBUMI' },
       contest: { title: 'PIIRROSKISA', lines: ['JOKA VIIKKO UUSI AIHE.', 'ENITEN SYDÄMIÄ SAANUT', 'KEHYSTETÄÄN PIHALLE.'], where: 'PERHE > TAVOITTEET' },
+      circus: { title: 'PERHEEN SIRKUS', lines: ['KAIKKIEN LEMMIKIT', 'TEKEVÄT TEMPUN, JA', 'SINÄ TAPUTAT.'], where: 'PERHE > YHTEINEN PIHA' },
+      book: { title: 'TARINASTA KIRJA', lines: ['VALMIIN TARINAN VOI', 'TALLENTAA KUVANA JA', 'JAKAA TAI TULOSTAA.'], where: 'PERHE > TARINA' },
+      spring: { title: 'KEVÄÄLLÄ TULOSSA', lines: ['PÄÄSIÄISENÄ MUNAJAHTI', 'JA HUHTIKUUSTA ALKAEN', 'YHTEINEN KASVIMAA.'], where: 'PERHE > YHTEINEN PIHA' },
       tricks: { title: 'OPETA TEMPPUJA', lines: ['SALAINEN MERKKI, KOLME', 'OPPITUNTIA, JA PIAN', 'LEMMIKKI TEKEE VOLTIN!'], where: 'OMA LEMMIKKI > TEMPUT' },
       story: { title: 'YHTEINEN TARINA', lines: ['JOKAINEN LISÄÄ LAUSEEN', 'JA KUVAN VUOROLLAAN.', 'MITÄ SITTEN TAPAHTUU?'], where: 'PERHE > TARINA' },
       birthday: { title: 'SYNTTÄRIT', lines: ['KERRO SYNTTÄRISI, JOS', 'HALUAT, NIIN PERHE', 'MUISTAA PÄIVÄN.'], where: 'ASETUKSET' },
@@ -1115,6 +1156,7 @@ const FI: Messages = {
     today: (name) => `Pikselilemmikkini${name && ` ${name}`} kuoriutui tänään! Kasvata omasi:`,
     old: (name, n) => `Pikselilemmikkini${name && ` ${name}`} on ${paivaa(n).toLowerCase()} vanha! Kasvata omasi:`,
     alt: 'Kuvassa ovat myös sen parhaat pelitulokset.',
+    book: (n) => `Tarina ${n}, jonka perheemme kirjoitti ja piirsi yhdessä pikselilemmikkien kanssa. Kasvata omasi:`,
     year: (of, raised) => (raised === 1 ? `Vuoteni ${of} pikselilemmikin kanssa. Kasvata omasi:` : `Vuoteni ${of} ja ${raised} pikselilemmikkiä. Kasvata omasi:`),
     photo: (title, names) => `Pikselilemmikkini valokuva-albumista: ${names}. ${title}`,
   },
@@ -1176,6 +1218,9 @@ const FI: Messages = {
     shareSend: 'Jaa',
     shareSave: 'Tallenna kuva',
     shareFile: 'lemmikki.png',
+    bookTitle: 'Meidän kuvakirja',
+    bookWhy: 'Kuvassa näkyvät kirjoittajien nimimerkit. Se menee vain sinne, minne sen lähetät.',
+    bookFile: 'tarina.png',
     shareFailed: 'Jakaminen ei onnistunut. Tallenna kuva sen sijaan.',
     notifyTitle: 'Ilmoitukset',
     notifyWhy: 'Lemmikkisi voi kutsua sinua, kun se tarvitsee hoitoa, on kasvanut tai on saanut vieraan. Ei koskaan yöllä, ja jokaisesta tarpeesta vain kerran.',
@@ -1203,7 +1248,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai kirjoita sukulaiselta tai kaverilta saamasi koodi',
     familyJoin: 'Liity koodilla',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Myös tarinat näkee vain oma perhe, ja niistä säilyy kuusi viimeisintä. Jos kerrot syntymäpäiväsi, perheesi näkee päivän ja kuukauden. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Myös tarinat näkee vain oma perhe, ja niistä säilyy kuusi viimeisintä, sekä sen, kuka on tänä vuonna kastellut kasvimaata ja löytänyt pääsiäismunia. Jos kerrot syntymäpäiväsi, perheesi näkee päivän ja kuukauden. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',

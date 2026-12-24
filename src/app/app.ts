@@ -12,6 +12,8 @@ import { FeastScene, nextFeast } from '../family/feast';
 import { FrameScene } from '../family/contest';
 import { LATEST_NEWS } from './releases';
 import { WhatsNewScene } from './whats-new';
+import { springNews } from '../family/spring-news';
+import type { StoryBook } from '../family/story-book';
 import type { Purpose, Sender } from '../family/wall-window';
 import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
@@ -70,7 +72,7 @@ export interface AppDeps {
   /** Opens the window for telling the player's birthday. */
   openBirthday?: () => void;
   /** Opens the window for sharing a picture of the pet, one from the album, or a year. */
-  openShare?: (what?: Photo | YearReview) => void;
+  openShare?: (what?: Photo | YearReview | StoryBook) => void;
   /** Opens the window for writing a message. */
   openWrite?: (send: Sender, purpose?: 'story') => void;
   /** Opens the window for drawing. */
@@ -319,7 +321,7 @@ export class App {
     this.beep('good');
   }
 
-  openShare(what?: Photo | YearReview): void {
+  openShare(what?: Photo | YearReview | StoryBook): void {
     this.deps.openShare?.(what);
   }
 
@@ -496,6 +498,11 @@ export class App {
       this.update({ contests: { ...this.save.contests, told: week } });
       // Nothing to press: it mustn't get in the way.
       this.banner = { text: t().contest.fresh, ms: 4000 };
+      return this.beep('good');
+    }
+    const season = relaxing || !this.save.family ? null : springNews(this);
+    if (season) {
+      this.banner = { text: season, ms: 5000 };
       return this.beep('good');
     }
     const item = nextOutfit(this.save, this.now());

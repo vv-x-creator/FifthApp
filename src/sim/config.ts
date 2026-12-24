@@ -157,6 +157,13 @@ export const BUILT_HAPPY = 25;
 export const BUILT_COINS = 15;
 
 /** For the week's best drawing. */
+/** For the family's vegetables: a small crop, a good one and a great one. */
+export const CROP_COINS = [10, 25, 50];
+/** Joy from each Easter egg, and what the golden one is worth. */
+export const EGG_HAPPY = 3;
+export const GOLDEN_COINS = 30;
+/** For the day's first circus show. */
+export const CIRCUS_COINS = 5;
 export const CONTEST_COINS = 20;
 /** For the player's own birthday, once a year. */
 export const WISH_COINS = 30;

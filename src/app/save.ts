@@ -1,7 +1,7 @@
 import { LATEST_NEWS } from './releases';
 import { newYearLog, type YearLog, type YearReview } from './year-log';
 import { hasGlyph } from '../display/font';
-import { TOWNS, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, isBirthday, WEEKENDS, weekOf, type CardReport, type CareLog, type Town, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
+import { TOWNS, TRICKS, type Trick, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, isBirthday, WEEKENDS, weekOf, type CardReport, type CareLog, type Town, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
 import { PLACES, PLANT_KINDS, tidyBook, type Book, type Place } from '../book';
 import { isKeptGift, MAX_GIFTS, type KeptGift } from '../gifts';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
@@ -107,6 +107,13 @@ export interface Save {
   storySeen: number;
   /** How many lessons in tricks the pet has had, and on which day. */
   lessons: { day: number; count: number };
+  /** The trick the player has chosen for the circus, and the day of the last show. */
+  act: Trick | null;
+  circus: number;
+  /** Easter eggs found, and on which day. */
+  hunt: { day: number; found: number };
+  /** The years in which the player has been told of the garden, the crop and the eggs, has harvested, and has got a golden egg. */
+  spring: { sown: number; ripe: number; eggs: number; harvested: number; golden: number };
   /** Whose real weather it is in the game, if any. */
   town: Town | null;
   /** Weeks in which the player's family won its challenge. */
@@ -181,8 +188,11 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
+const NO_SPRING: Save['spring'] = { sown: 0, ripe: 0, eggs: 0, harvested: 0, golden: 0 };
+const whole = (n: unknown): number => (Number.isSafeInteger(n) ? n as number : 0);
+
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, act: null, circus: 0, hunt: { day: 0, found: 0 }, spring: { ...NO_SPRING }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
     yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: LATEST_NEWS, year: newYearLog(new Date(now).getFullYear()), contests: { told: 0, seen: 0 }, birthday: null, feasts: {},
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
@@ -400,6 +410,10 @@ export function parseSave(text: string | null): Save | null {
       newsSeen: Number.isFinite(data.newsSeen) ? data.newsSeen! : 0,
       wallSeen: Number.isFinite(data.wallSeen) ? data.wallSeen! : 0,
       storySeen: Number.isFinite(data.storySeen) ? data.storySeen! : 0,
+      act: TRICKS.find((trick) => trick === data.act) ?? null,
+      circus: whole(data.circus),
+      hunt: { day: whole(data.hunt?.day), found: whole(data.hunt?.found) },
+      spring: Object.fromEntries(Object.keys(NO_SPRING).map((key) => [key, whole(data.spring?.[key as keyof Save['spring']])])) as unknown as Save['spring'],
       lessons: { day: Number.isInteger(data.lessons?.day) ? data.lessons!.day : 0, count: Number.isInteger(data.lessons?.count) ? data.lessons!.count : 0 },
       town: TOWNS.find((town) => town === data.town) ?? null,
       wonWeeks: integers(data.wonWeeks),
