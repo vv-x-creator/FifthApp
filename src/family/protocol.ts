@@ -269,6 +269,13 @@ export const isVisit = (value: unknown): value is VisitReport =>
 
 export const isTaken = isId;
 
+/** Who is visiting right now, and what mail is waiting. */
+export interface HereReply { guests: string[]; mail: string[] }
+/** Visits are short, so a visitor stays a little longer than its player. */
+export const STAY_AROUND_MS = 2 * 60_000;
+export const isHere = (value: unknown): value is HereReply =>
+  isObject(value) && [value.guests, value.mail].every((ids) => Array.isArray(ids) && ids.every(isId));
+
 export const isWins = (value: unknown): value is WinReport =>
   isObject(value) && Number.isInteger(value.week) && Number.isInteger(value.count) && (value.count as number) > 0 && (value.count as number) < 1000;
 

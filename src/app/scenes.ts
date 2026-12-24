@@ -26,6 +26,8 @@ import { morning } from './adult-life';
 import { BigMoment } from './interlude';
 import { seasonalFood, seasonAt } from './seasons';
 import { treats } from './party';
+import { guestPet } from '../family/guest';
+import { GiftsScene } from './gifts';
 import { TreeScene } from './tree';
 import { tuneOfDay, type TuneName } from './music';
 import { isChristmas, WardrobeScene } from './wardrobe';
@@ -189,8 +191,9 @@ export class HomeScene implements Scene {
     const winter = isChristmas(this.app.now());
     const guests = this.app.family?.guests ?? [];
     const guest = guests.find(({ pet }) => needsAttention(pet)) ?? guests[0];
+    const visitors = this.app.family?.visitors ?? [];
     // The right-hand corner holds one thing at a time. The tree gives way to what the player has put there.
-    const free = pet.poops === 0 && !guest;
+    const free = pet.poops === 0 && !guest && !visitors.length;
     const { placed } = this.app.save.home;
     drawRoom(s, placed, FLOOR, this.time, this.app.now(), free);
     s.rect(0, FLOOR, WIDTH, 1);
@@ -202,12 +205,25 @@ export class HomeScene implements Scene {
       return;
     }
 
-    if (guest && pet.poops === 0) {
+    // Visitors and a pet in care take turns in the corner.
+    const turn = Math.floor(this.time / 6000) % (visitors.length + (guest ? 1 : 0) || 1);
+    const visitor = visitors[turn];
+    if (visitor) {
+      const here = this.app.now() - visitor.since;
+      const arrived = Math.min(1, here / 1500);
+      drawPet(s, guestPet(visitor.member), 85 + Math.round((1 - arrived) * 24), FLOOR - (arrived < 1 ? Math.floor(here / 160) % 2 * 2 : (beat + 1) % 2), { mood: 'happy', look: -1 });
+    } else if (guest && pet.poops === 0) {
       // A relative's pet in the corner, calling if it needs something.
       drawPet(s, guest.pet, 85, FLOOR);
       if (needsAttention(guest.pet) && beat % 2) s.sprite(ICONS.attention, 80, 45);
     }
     drawLife(s, pet, this.time, FLOOR, winter, morning(this.app));
+    if (visitor && this.time % 6000 < 3500) {
+      const { nick } = visitor.member;
+      const x = WIDTH - nick.length * 4;
+      s.rect(x - 1, 49, WIDTH - x + 1, 7, false);
+      s.text(nick, x, 50);
+    }
   }
 
   describe(): string {
@@ -227,7 +243,8 @@ export class HomeScene implements Scene {
       pet.energy < 15 && words.tired,
       pet.poops > 0 && words.poops(pet.poops),
     ].filter(Boolean);
-    return words.pet(t().stages[pet.stage], pet.name, facts.join(', ')) + selected;
+    const visitors = (this.app.family?.visitors ?? []).map(({ member }) => ` ${t().family.here(member.nick)}.`).join('');
+    return words.pet(t().stages[pet.stage], pet.name, facts.join(', ')) + visitors + selected;
   }
 }
 
@@ -289,7 +306,8 @@ function openAlbum(app: App, back: () => void, index = 0): void {
     { label: t().photos.title, note: () => String(app.save.photos.length || ''), run: show((done) => new PhotosScene(app, done), 0) },
     { label: t().album.forms, note: () => `${app.save.forms.length}/${ALBUM.length}`, run: show((done) => new AlbumScene(app, done), 1) },
     { label: t().book.title, note: () => `${BOOK_ITEMS.filter((item) => app.save.book[item]).length}/${BOOK_ITEMS.length}`, run: () => { app.beep('confirm'); openBook(app, again(2)); } },
-    { label: t().tree.title, run: show((done) => new TreeScene(app, done), 3) },
+    { label: t().shelf.title, note: () => String(app.save.gifts.length || ''), run: show((done) => new GiftsScene(app, done), 3) },
+    { label: t().tree.title, run: show((done) => new TreeScene(app, done), 4) },
   ], index));
 }
 

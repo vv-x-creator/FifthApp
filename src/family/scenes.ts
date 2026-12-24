@@ -1,4 +1,5 @@
 import type { App } from '../app/app';
+import { MAX_GIFTS } from '../app/save';
 import { formName } from '../app/forms';
 import { Cues } from '../app/interlude';
 import { ListScene, type Scene } from '../app/scenes';
@@ -229,7 +230,9 @@ class VisitScene implements Scene {
     private readonly family: FamilyClient,
     private readonly member: Member,
     private readonly back: () => void,
-  ) {}
+  ) {
+    family.arrive(member);
+  }
 
   press(button: Button): void {
     const { app, family, member } = this;
@@ -287,6 +290,7 @@ class VisitScene implements Scene {
 
   tick(ms: number): void {
     this.time += ms;
+    this.family.remain(this.member);
     if (this.playedFor >= 0 && (this.playedFor += ms) > PLAY_MS) this.playedFor = -1;
   }
 
@@ -323,7 +327,7 @@ export class MailScene implements Scene {
     // Taken at once, so that closing the app can't deliver it twice.
     family.take(mail);
     app.setPet(cheer(app.pet, GIFT_HAPPY));
-    if (this.gift) app.update({ gotGift: true });
+    if (this.gift) app.update({ gotGift: true, gifts: [{ kind: this.gift, nick: from.nick, day: app.today }, ...app.save.gifts].slice(0, MAX_GIFTS) });
     app.beep('good');
   }
 
@@ -367,6 +371,7 @@ export class MailScene implements Scene {
       const drop = Math.min(1, Math.max(0, (this.time - WALK_MS) / 300));
       const x = WIDTH + 1 - (WIDTH + 1 - 43) * Math.min(1, this.time / WALK_MS);
       s.sprite(GIFT_SPRITES[kind as Gift], x, FLOOR - 24 + drop * 15);
+      if (drop === 1) s.centered(t().shelf.kept, 25);
     }
     if (this.time > 800) s.centered(t().keys.any, 87);
   }

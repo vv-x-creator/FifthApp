@@ -76,8 +76,10 @@ const backup = setUpBackup(app, vault);
 const age = setUpAge(app);
 if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
 const familyWindow = app.family && setUpFamily(app, app.family);
-void app.family?.sync();
+void app.family?.sync().then(() => app.family?.beat());
 setInterval(() => { if (!document.hidden) void app.family?.sync(); }, 5 * 60_000);
+// Often enough to see a visitor come in.
+setInterval(() => { if (!document.hidden) void app.family?.beat(); }, 10_000);
 addEventListener('online', () => { void app.family?.sync(); });
 if (familyUrl && speed === 1) app.notifier = new Notifier(app, familyUrl, store, 'pet-notify');
 const notifyWindow = app.notifier && setUpNotify(app, app.notifier);
@@ -190,7 +192,7 @@ document.addEventListener('visibilitychange', () => {
     void vault?.update(app.save, WHEN_LEAVING);
     void app.notifier?.update();
   } else {
-    void app.family?.sync();
+    void app.family?.sync().then(() => app.family?.beat());
     void clearNotifications();
   }
 });

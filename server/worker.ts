@@ -1,6 +1,6 @@
 import {
-  MAX_BACKUP, boardsOf, cupGames, FRIEND_CODE_DAYS, FRIEND_CODE_LENGTH, latestCup, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
-  type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
+  MAX_BACKUP, boardsOf, cupGames, FRIEND_CODE_DAYS, FRIEND_CODE_LENGTH, latestCup, STAY_AROUND_MS, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
 import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
@@ -107,6 +107,7 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       case '/create': return json(await join(request, env.DB, body, now, true));
       case '/join': return json(await join(request, env.DB, body, now, false));
       case '/sync': return json(await sync(request, env.DB, body, now));
+      case '/here': return json(await here(request, env.DB, body, now));
       case '/friend/code': return json(await friendCode(request, env.DB, now));
       case '/friend/add': return json(await addFriend(request, env.DB, body, now));
       case '/friend/drop': return json(await dropFriend(request, env.DB, body, now));
@@ -316,6 +317,22 @@ function throwBall(db: Database, me: Me, { to, moves, hit }: ThrowReport, now: n
   ).bind(to, hit ? 1 : 0, now, one, two, me.id, moves);
 }
 
+/** Phones ask this every few seconds, so it's kept light, and writes only for someone on a visit. */
+async function here(request: Request, db: Database, { host }: Record<string, unknown>, now: number): Promise<HereReply> {
+  const me = await whoIs(request, db);
+  if (isTaken(host)) await db.batch([db.prepare(
+    `INSERT INTO presence (member, host, at) SELECT ?1, ?2, ?3 WHERE ?1 <> ?2 AND ${knows('?1', '?2', '?4')}
+     ON CONFLICT (member) DO UPDATE SET host = excluded.host, at = excluded.at`,
+  ).bind(me.id, host, now, me.family)]);
+  const [guests, mail] = await Promise.all([
+    db.prepare('SELECT member AS id FROM presence WHERE host = ? AND at > ?').bind(me.id, now - STAY_AROUND_MS).all<{ id: string }>(),
+    db.prepare(
+      'SELECT id FROM (SELECT id FROM visits WHERE receiver = ?1 AND taken = 0 UNION ALL SELECT id FROM cards WHERE receiver = ?1 AND taken = 0) LIMIT 50',
+    ).bind(me.id).all<{ id: string }>(),
+  ]);
+  return { guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
+}
+
 /** A fresh code to give to a friend. The one before stops working. */
 async function friendCode(request: Request, db: Database, now: number): Promise<FriendCode> {
   const me = await whoIs(request, db);
@@ -360,6 +377,7 @@ async function dropFriend(request: Request, db: Database, body: Record<string, u
   if (friends) await db.batch([
     db.prepare('DELETE FROM friendships WHERE one = ? AND two = ?').bind(one, two),
     ...(family ? [] : [
+      db.prepare('DELETE FROM presence WHERE (member = ?1 AND host = ?2) OR (member = ?2 AND host = ?1)').bind(one, two),
       ...['visits', 'cards', 'duels'].map((table) => db.prepare(`DELETE FROM ${table} WHERE (sender = ?1 AND receiver = ?2) OR (sender = ?2 AND receiver = ?1)`).bind(one, two)),
       db.prepare('DELETE FROM balls WHERE one = ? AND two = ?').bind(one, two),
     ]),
@@ -510,6 +528,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM balls WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friendships WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friend_codes WHERE member = ?').bind(me.id),
+    db.prepare('DELETE FROM presence WHERE member = ?1 OR host = ?1').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
