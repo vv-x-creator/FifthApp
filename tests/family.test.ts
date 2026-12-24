@@ -44,7 +44,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
   await a.family.sync();
   return [a, b];
 }
-const openVisit = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAB' + 'AB' + 'B');
+const openVisit = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAAB' + 'AB' + 'B');
 
 it('joins two phones, and brings along best scores from before', async () => {
   const a = phone('LUNA');
@@ -260,7 +260,7 @@ it('shows the ranking, with ties sharing a place', async () => {
   await settle();
   a.app.recordScore('left-right-streak', 4);
   await settle();
-  a.press('AAAAAAAAB' + 'AAAAB' + 'B');
+  a.press('AAAAAAAAB' + 'AAAAAB' + 'B');
   expect(a.app.describe()).toMatch(/^LEFT\/RIGHT STREAK, THIS WEEK: 1\. \S+ 4, 1\. \S+ 4$/);
   a.press('B');
   expect(a.app.describe()).toContain('ALL TIME');
@@ -299,7 +299,7 @@ it('gathers wins from every phone towards the goal of the week', async () => {
   wins(b, 2);
   await settle();
   expect(b.family.challenge).toMatchObject({ total: 7, rows: [{ nick: 'ÄITI', count: 5, mine: false }, { nick: 'VILLE', count: 2, mine: true }] });
-  b.press('AAAAAAAAB' + 'AAAAB' + 'AAB');
+  b.press('AAAAAAAAB' + 'AAAAAB' + 'AAB');
   b.wait(1500);
   expect(b.app.describe()).toBe('CHALLENGE OF THE WEEK: 20 WINS TOGETHER, 7/20. 5 DAYS LEFT');
   b.press('A');

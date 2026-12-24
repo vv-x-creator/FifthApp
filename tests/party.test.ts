@@ -152,7 +152,7 @@ it('passes out on the floor, and wakes with a headache', () => {
 
 it('is settled from the settings, and leaves no trace when turned off', () => {
   const game = play({}, { drunk: 60, hangover: 100, chocolate: 2 });
-  game.press('AAAAAAAAB' + 'AAAB' + 'AAAA');
+  game.press('AAAAAAAAB' + 'AAAAB' + 'AAAA');
   expect(game.app.describe()).toBe('SETTINGS menu: AGE');
   game.press('B');
   expect(game.state.asked).toBe(1);
@@ -172,7 +172,7 @@ it('gives children no hint that adults get more', () => {
     };
     app.setAdult(adult);
     look();
-    press('AAAAAAAAB' + 'AAAB');
+    press('AAAAAAAAB' + 'AAAAB');
     for (let i = 0; i < 5; i++) { look(); press('A'); }
     return texts;
   };

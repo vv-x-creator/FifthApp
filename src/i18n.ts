@@ -1,4 +1,5 @@
-import type { HomeItem } from './home';
+import type { WeekendKind } from './family/protocol';
+import type { HomeItem, Season } from './home';
 import type { Outfit } from './outfits';
 import type { AdultForm, Refusal, Stage, TeenForm, Trait } from './sim/pet';
 
@@ -31,7 +32,7 @@ const EN = {
 
   /** Buttons along the bottom of the pixel screen. */
   keys: {
-    list: 'A NEXT  B OK  C BACK', album: 'A NEXT B TREE  C BACK', album2: 'A NEXT  C BACK', back: 'C BACK', stats: 'A MORE  C BACK',
+    list: 'A NEXT  B OK  C BACK', album2: 'A NEXT  C BACK', back: 'C BACK', stats: 'A MORE  C BACK',
     help: 'B START  C BACK', helpStreak: 'A STREAK B PLAY C BACK',
     streakBest: (n: number) => `BEST STREAK ${n}`, any: 'PRESS A BUTTON',
   },
@@ -40,7 +41,7 @@ const EN = {
     feed: 'FEED', meal: 'MEAL', snack: 'SNACK', play: 'PLAY',
     more: 'MORE', album: 'ALBUM', name: 'NAME', share: 'SHARE', settings: 'SETTINGS', notify: 'REMINDERS',
     sound: 'SOUND', on: 'ON', off: 'OFF', shell: 'SHELL', language: 'LANGUAGE', backup: 'BACKUP',
-    age: 'AGE', chocolate: 'CHOCOLATE', glogi: 'MULLED WINE', wine: 'WINE', water: 'WATER',
+    help: 'HOW TO PLAY', age: 'AGE', chocolate: 'CHOCOLATE', glogi: 'MULLED WINE', wine: 'WINE', water: 'WATER',
     coffee: 'COFFEE', beer: 'BEER', sparkling: 'SPARKLING WINE', snaps: 'SNAPS', juice: 'JUICE',
     hotdog: 'HOT DOG', pudding: 'EASTER PUDDING', doughnut: 'DOUGHNUT', sausage: 'GRILLED SAUSAGE', crayfish: 'CRAYFISH',
   },
@@ -120,12 +121,57 @@ const EN = {
   },
   home: {
     title: 'HOME', sign: (n: number) => `HOME: ${n} COINS`, room: 'FURNISH', garden: 'GARDEN', goOut: 'GO OUTSIDE',
-    price: (n: number, coins: number) => `PRICE ${n}, YOURS ${coins}`, on: 'IN PLACE', off: 'IN THE ATTIC', broke: 'WIN MORE COINS',
-    keys: { buy: 'A NEXT  B BUY  C BACK', put: 'A NEXT B PLACE C BACK', away: 'A NEXT  B AWAY  C BACK', garden: 'A PLAY  C INSIDE' },
+    price: (n: number, coins: number) => `PRICE ${n}, YOURS ${coins}`, on: 'IN PLACE', off: 'IN THE ATTIC', broke: 'WIN MORE COINS', notNow: 'NOT SOLD RIGHT NOW',
+    seasons: { christmas: 'SOLD AT CHRISTMAS', easter: 'SOLD AT EASTER', vappu: 'SOLD ON MAY DAY', autumn: 'SOLD IN AUTUMN' } as Record<Season, string>,
+    keys: { buy: 'A NEXT  B BUY  C BACK', put: 'A NEXT B PLACE C BACK', away: 'A NEXT  B AWAY  C BACK', garden: 'A PLAY B PLANT C BACK' },
     names: {
       stripes: 'STRIPES', dots: 'POLKA DOTS', stars: 'STARRY WALL', painting: 'PAINTING', clock: 'CLOCK', window: 'WINDOW', bookshelf: 'BOOKSHELF', sofa: 'SOFA',
       bed: 'BED', plant: 'PLANT', lamp: 'LAMP', aquarium: 'AQUARIUM', flowers: 'FLOWER BED', appletree: 'APPLE TREE', pond: 'POND', swing: 'SWING',
+      bricks: 'BRICK WALL', map: 'WORLD MAP', tv: 'TV', piano: 'PIANO', fireplace: 'FIREPLACE', lights: 'FAIRY LIGHTS', eggs: 'EASTER EGGS', streamers: 'STREAMERS', lanterns: 'LANTERNS',
     } as Record<HomeItem, string>,
+  },
+  /** Three little things to do each day. */
+  daily: {
+    menu: 'TASKS', title: "TODAY'S TASKS", done: 'done', none: 'NOTHING TO DO NOW', finished: 'ALL DONE FOR TODAY!',
+    pays: (each: number, all: number) => `${each} COINS EACH, ALL +${all}`,
+    oneDone: (coins: number) => `TASK DONE! +${coins}`, allDone: (coins: number) => `ALL TASKS DONE! +${coins}`,
+    win: (game: string) => `WIN: ${game}`, play: (game: string) => `PLAY: ${game}`,
+    deeds: { meal: 'SERVE A MEAL', clean: 'CLEAN UP', garden: 'PLAY IN THE GARDEN', sauna: 'GO TO THE SAUNA', water: 'WATER THE PLANT', visit: 'VISIT A RELATIVE', gift: 'GIVE A GIFT' },
+  },
+  /** Moments kept in the album. */
+  photos: {
+    title: 'PHOTOS', taken: 'A PHOTO FOR THE ALBUM', empty: ['NO PHOTOS YET.', 'BIG MOMENTS ARE', 'KEPT HERE.'], keys: 'A NEXT B SHARE C BACK',
+    grew: { baby: 'JUST HATCHED', child: 'BIG ENOUGH TO PLAY', teen: 'A TEENAGER NOW', adult: 'ALL GROWN UP' },
+    kinds: { hatch: 'JUST HATCHED', birthday: 'ONE WEEK OLD', party: 'AT A PARTY', duel: 'WON A CONTEST', friend: 'NEW FRIENDS', bestie: 'BEST FRIENDS', triumph: 'CHALLENGE WON' },
+  },
+  friends: { notes: ['', 'FRIEND', 'BESTIE'], titles: ['NOW THEY ARE FRIENDS!', 'BEST FRIENDS!'] },
+  /** Something the family builds together. */
+  weekend: {
+    menu: 'WEEKEND WORK', title: 'THE FAMILY BUILDS', done: 'FINISHED! WELL DONE!', how: 'EVERY GAME HELPS', thanks: 'EVERYONE HELPED!',
+    starts: (date: string) => `BEGINS ON SAT ${date}`, progress: (total: number, goal: number) => `${total}/${goal} GAMES PLAYED`, keys: 'A WHO  C BACK',
+    names: { snowman: 'A SNOWMAN', eggs: 'AN EASTER BASKET', meadow: 'A FLOWER MEADOW', bonfire: 'A MIDSUMMER BONFIRE', castle: 'A SANDCASTLE', leaves: 'A HEAP OF LEAVES' } as Record<WeekendKind, string>,
+    built: { snowman: 'THE SNOWMAN IS READY!', eggs: 'THE BASKET IS FULL!', meadow: 'THE MEADOW IS BLOOMING!', bonfire: 'THE BONFIRE IS LIT!', castle: 'THE CASTLE IS READY!', leaves: 'TIME TO JUMP IN!' } as Record<WeekendKind, string>,
+  },
+  /** Something to grow in the garden. */
+  patch: {
+    names: { strawberry: 'STRAWBERRY', sunflower: 'SUNFLOWER', pumpkin: 'PUMPKIN' }, ripe: 'READY TO PICK!', harvested: 'WHAT A HARVEST!',
+    watered: 'WATERED FOR TODAY', grows: (n: number) => (n === 1 ? 'WATER ONCE MORE' : `WATER ON ${n} DAYS`),
+    keys: { sow: 'A NEXT  B SOW  C BACK', water: 'B WATER  C BACK', harvest: 'B PICK  C BACK' },
+  },
+  quiz: {
+    menu: 'PUB QUIZ', title: 'QUIZ OF THE WEEK', rules: ['6 QUESTIONS, 1 TRY', 'AGAINST THE REGULARS'], keys: 'B START  C BACK',
+    nextWeek: 'NEW QUIZ ON MONDAY', won: 'YOU WON THE QUIZ!', lost: 'SO CLOSE!', you: 'YOU',
+  },
+  /** What the game is about, for new players. The same for everyone. */
+  intro: {
+    keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B START' },
+    pages: [
+      { title: 'WELCOME!', lines: ['A PIXEL PET OF YOUR OWN', 'HATCHES FROM THIS EGG', 'IN 5 MINUTES.'] },
+      { title: 'THREE BUTTONS', lines: ['A MOVES ON.', 'B CHOOSES.', 'C GOES BACK.'] },
+      { title: 'TAKE CARE OF IT', lines: ['FEED, PLAY, CLEAN UP.', 'WHEN YOU SEE ! IT NEEDS', 'YOU. A FEW TIMES A DAY', 'IS ENOUGH.'] },
+      { title: 'IT GROWS UP', lines: ['YOUR CARE DECIDES WHAT', 'IT BECOMES. IT LIVES', 'ABOUT A WEEK. THEN YOU', 'GET A NEW EGG.'] },
+      { title: 'HAVE FUN TOGETHER', lines: ['GAMES EARN COINS FOR', "THE PET'S HOME. INVITE", 'YOUR FAMILY AND VISIT', "EACH OTHER'S PETS."] },
+    ],
   },
   bar: {
     title: 'BAR', sign: (n: number) => `BAR: ${n} COINS`, coins: (n: number) => `COINS ${n}`, broke: 'NOT ENOUGH COINS',
@@ -187,6 +233,7 @@ const EN = {
     sick: "I don't feel well. I need medicine.",
     danger: "I'm feeling very weak. Please come soon!",
     challenge: 'Our family reached the goal of the week! Come and celebrate.',
+    weekend: 'Our family finished building! Come and see.',
     /** About someone, by name: visitors, relatives who ask or answer, and pets in care. */
     named: {
       play: (nick: string) => `${nick} came to play.`,
@@ -218,7 +265,7 @@ const EN = {
     poops: (n: number) => `MADE ${n} POOP${n > 1 ? 'S' : ''}`,
   },
   album: {
-    title: 'ALBUM', past: (generation: number) => `PAST PET NO.${generation}`,
+    title: 'ALBUM', forms: 'CHARACTERS', past: (generation: number) => `PAST PET NO.${generation}`,
     named: (name: string, generation: number) => `${name}, NO.${generation}`,
     end: (n: number, cause: 'age' | 'neglect') => `${days(n)}, ${cause === 'age' ? 'OLD AGE' : 'NEGLECT'}`,
   },
@@ -253,6 +300,7 @@ const EN = {
     today: (name: string) => `My pixel pet${name && ` ${name}`} hatched today! Raise your own:`,
     old: (name: string, n: number) => `My pixel pet${name && ` ${name}`} is ${days(n).toLowerCase()} old! Raise your own:`,
     alt: 'Picture with its best minigame scores.',
+    photo: (title: string, names: string) => `From my pixel pet's photo album: ${names}. ${title}`,
   },
 
   /** Sentences for screen readers. */
@@ -314,7 +362,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or join with a code from a relative',
     familyJoin: 'Join the family',
-    familyPrivacy: "Your family sees your nickname, your scores, and your pet's name, looks and home. They are kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks and home. They are kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -397,7 +445,7 @@ const FI: Messages = {
   days: paivaa,
 
   keys: {
-    list: 'A SELAA  B OK  C POIS', album: 'A SELAA B SUKU  C POIS', album2: 'A SELAA  C TAKAISIN', back: 'C TAKAISIN', stats: 'A LISÄÄ  C TAKAISIN',
+    list: 'A SELAA  B OK  C POIS', album2: 'A SELAA  C TAKAISIN', back: 'C TAKAISIN', stats: 'A LISÄÄ  C TAKAISIN',
     help: 'B ALOITA  C TAKAISIN', helpStreak: 'A PUTKI  B PELI  C POIS',
     streakBest: (n) => `PISIN PUTKI ${n}`, any: 'PAINA NAPPIA',
   },
@@ -406,7 +454,7 @@ const FI: Messages = {
     feed: 'RUOKI', meal: 'ATERIA', snack: 'HERKKU', play: 'LEIKI',
     more: 'LISÄÄ', album: 'ALBUMI', name: 'NIMI', share: 'JAA', settings: 'ASETUKSET', notify: 'ILMOITUKSET',
     sound: 'ÄÄNET', on: 'PÄÄLLÄ', off: 'POIS', shell: 'KUORI', language: 'KIELI', backup: 'VARMUUSKOPIO',
-    age: 'IKÄ', chocolate: 'SUKLAA', glogi: 'GLÖGI', wine: 'VIINI', water: 'VESI',
+    help: 'PELIN OHJEET', age: 'IKÄ', chocolate: 'SUKLAA', glogi: 'GLÖGI', wine: 'VIINI', water: 'VESI',
     coffee: 'KAHVI', beer: 'OLUT', sparkling: 'KUOHUVIINI', snaps: 'SNAPSI', juice: 'MEHU',
     hotdog: 'NAKKISÄMPYLÄ', pudding: 'MÄMMI', doughnut: 'MUNKKI', sausage: 'GRILLIMAKKARA', crayfish: 'RAVUT',
   },
@@ -482,12 +530,52 @@ const FI: Messages = {
   },
   home: {
     title: 'KOTI', sign: (n) => `KOTI: ${n} KOLIKKOA`, room: 'SISUSTA', garden: 'PIHA', goOut: 'MENE ULOS',
-    price: (n, coins) => `HINTA ${n}, SINULLA ${coins}`, on: 'PAIKALLAAN', off: 'VARASTOSSA', broke: 'VOITA LISÄÄ KOLIKOITA',
-    keys: { buy: 'A SELAA B OSTA C POIS', put: 'A SELAA B LAITA C POIS', away: 'A SELAA B PURA C POIS', garden: 'A LEIKI  C SISÄÄN' },
+    price: (n, coins) => `HINTA ${n}, SINULLA ${coins}`, on: 'PAIKALLAAN', off: 'VARASTOSSA', broke: 'VOITA LISÄÄ KOLIKOITA', notNow: 'EI MYYNNISSÄ NYT',
+    seasons: { christmas: 'MYYNNISSÄ JOULUNA', easter: 'MYYNNISSÄ PÄÄSIÄISENÄ', vappu: 'MYYNNISSÄ VAPPUNA', autumn: 'MYYNNISSÄ SYKSYLLÄ' },
+    keys: { buy: 'A SELAA B OSTA C POIS', put: 'A SELAA B LAITA C POIS', away: 'A SELAA B PURA C POIS', garden: 'A LEIKI B KASVI C POIS' },
     names: {
       stripes: 'RAITATAPETTI', dots: 'PALLOTAPETTI', stars: 'TÄHTITAPETTI', painting: 'TAULU', clock: 'SEINÄKELLO', window: 'IKKUNA', bookshelf: 'KIRJAHYLLY', sofa: 'SOHVA',
       bed: 'SÄNKY', plant: 'VIHERKASVI', lamp: 'LAMPPU', aquarium: 'AKVAARIO', flowers: 'KUKKAPENKKI', appletree: 'OMENAPUU', pond: 'LAMPI', swing: 'KEINU',
+      bricks: 'TIILISEINÄ', map: 'MAAILMANKARTTA', tv: 'TELEVISIO', piano: 'PIANO', fireplace: 'TAKKA', lights: 'JOULUVALOT', eggs: 'PÄÄSIÄISMUNAT', streamers: 'SERPENTIINIT', lanterns: 'LYHDYT',
     },
+  },
+  daily: {
+    menu: 'TEHTÄVÄT', title: 'PÄIVÄN TEHTÄVÄT', done: 'tehty', none: 'EI TEHTÄVIÄ JUURI NYT', finished: 'KAIKKI TEHTY TÄNÄÄN!',
+    pays: (each, all) => `${each} KOLIKKOA, KAIKKI +${all}`,
+    oneDone: (coins) => `TEHTÄVÄ TEHTY! +${coins}`, allDone: (coins) => `KAIKKI TEHTY! +${coins}`,
+    win: (game) => `VOITA: ${game}`, play: (game) => `PELAA: ${game}`,
+    deeds: { meal: 'TARJOA ATERIA', clean: 'SIIVOA', garden: 'LEIKI PIHALLA', sauna: 'KÄY SAUNASSA', water: 'KASTELE KASVI', visit: 'KÄY KYLÄSSÄ', gift: 'VIE LAHJA' },
+  },
+  photos: {
+    title: 'VALOKUVAT', taken: 'KUVA ALBUMIIN!', empty: ['EI VIELÄ KUVIA.', 'ISOT HETKET', 'TALLENTUVAT TÄNNE.'], keys: 'A SELAA B JAA C POIS',
+    grew: { baby: 'JUURI KUORIUTUNUT', child: 'JO ISO LAPSI', teen: 'NYT TEINI', adult: 'KASVOI AIKUISEKSI' },
+    kinds: { hatch: 'JUURI KUORIUTUNUT', birthday: 'VIIKON IKÄINEN', party: 'JUHLISSA', duel: 'VOITTI KISAN', friend: 'UUDET YSTÄVÄT', bestie: 'PARHAAT YSTÄVÄT', triumph: 'HAASTE VOITETTU' },
+  },
+  friends: { notes: ['', 'YSTÄVÄ', 'BESTIS'], titles: ['HEISTÄ TULI YSTÄVÄT!', 'PARHAAT YSTÄVÄT!'] },
+  weekend: {
+    menu: 'TALKOOT', title: 'PERHEEN TALKOOT', done: 'VALMISTA TULI!', how: 'JOKAINEN PELI AUTTAA', thanks: 'KAIKKI AUTTOIVAT!',
+    starts: (date) => `ALKAA LAUANTAINA ${date}`, progress: (total, goal) => `${total}/${goal} PELIÄ PELATTU`, keys: 'A KUKA  C POIS',
+    names: { snowman: 'LUMIUKKO', eggs: 'PÄÄSIÄISKORI', meadow: 'KUKKANIITTY', bonfire: 'JUHANNUSKOKKO', castle: 'HIEKKALINNA', leaves: 'LEHTIKASA' },
+    built: { snowman: 'LUMIUKKO ON VALMIS!', eggs: 'KORI ON TÄYNNÄ!', meadow: 'NIITTY KUKKII!', bonfire: 'KOKKO PALAA!', castle: 'LINNA ON VALMIS!', leaves: 'KASAAN HYPPÄÄMÄÄN!' },
+  },
+  patch: {
+    names: { strawberry: 'MANSIKKA', sunflower: 'AURINGONKUKKA', pumpkin: 'KURPITSA' }, ripe: 'VALMIS POIMITTAVAKSI!', harvested: 'HIENO SATO!',
+    watered: 'KASTELTU TÄLTÄ PÄIVÄLTÄ', grows: (n) => (n === 1 ? 'KASTELE VIELÄ KERRAN' : `KASTELE ${n} PÄIVÄNÄ`),
+    keys: { sow: 'A SELAA B KYLVÄ C POIS', water: 'B KASTELE  C POIS', harvest: 'B POIMI  C POIS' },
+  },
+  quiz: {
+    menu: 'TIETOVISA', title: 'VIIKON TIETOVISA', rules: ['6 KYSYMYSTÄ, 1 YRITYS', 'VASTASSA VAKIOVIERAAT'], keys: 'B ALOITA  C POIS',
+    nextWeek: 'UUSI VISA MAANANTAINA', won: 'VOITIT VISAN!', lost: 'EI AIVAN RIITTÄNYT!', you: 'SINÄ',
+  },
+  intro: {
+    keys: { first: 'B SEURAAVA  C OHITA', middle: 'B SEURAAVA  C OHITA', last: 'A TAKAISIN  B ALOITA' },
+    pages: [
+      { title: 'TERVETULOA!', lines: ['OMA PIKSELILEMMIKKISI', 'KUORIUTUU TÄSTÄ MUNASTA', 'VIIDESSÄ MINUUTISSA.'] },
+      { title: 'KOLME NAPPIA', lines: ['A SELAA.', 'B VALITSEE.', 'C VIE TAKAISIN.'] },
+      { title: 'PIDÄ SIITÄ HUOLTA', lines: ['RUOKI, LEIKI JA SIIVOA.', '! KERTOO, ETTÄ SE', 'TARVITSEE SINUA. PARI', 'KERTAA PÄIVÄSSÄ RIITTÄÄ'] },
+      { title: 'SE KASVAA', lines: ['HOITOSI RATKAISEE, MIKÄ', 'SIITÄ TULEE. SE ELÄÄ', 'NOIN VIIKON. SITTEN', 'SAAT UUDEN MUNAN.'] },
+      { title: 'HAUSKAA YHDESSÄ', lines: ['PELEISTÄ SAA KOLIKOITA', 'KOTIIN. KUTSU PERHEESI', 'MUKAAN JA KYLÄILKÄÄ', 'TOISTENNE LUONA.'] },
+    ],
   },
   bar: {
     title: 'BAARI', sign: (n) => `BAARI: ${n} KOLIKKOA`, coins: (n) => `KOLIKOT ${n}`, broke: 'KOLIKOT EIVÄT RIITÄ',
@@ -547,6 +635,7 @@ const FI: Messages = {
     sick: 'En voi hyvin. Tarvitsen lääkettä.',
     danger: 'Olen todella heikkona. Tule pian!',
     challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
+    weekend: 'Perheemme talkoot tulivat valmiiksi! Tule katsomaan.',
     named: {
       play: (nick) => `${nick} kävi leikkimässä.`,
       party: (nick) => `${nick} tuli juhlimaan!`,
@@ -577,7 +666,7 @@ const FI: Messages = {
     poops: (n) => (n > 1 ? `${n} KAKKAA` : '1 KAKKA'),
   },
   album: {
-    title: 'ALBUMI', past: (generation) => `LEMMIKKI NRO ${generation}`,
+    title: 'ALBUMI', forms: 'HAHMOT', past: (generation) => `LEMMIKKI NRO ${generation}`,
     named: (name, generation) => `${name}, NRO ${generation}`,
     end: (n, cause) => `${paivaa(n)}, ${cause === 'age' ? 'VANHUUS' : 'HEITTEILLÄ'}`,
   },
@@ -612,6 +701,7 @@ const FI: Messages = {
     today: (name) => `Pikselilemmikkini${name && ` ${name}`} kuoriutui tänään! Kasvata omasi:`,
     old: (name, n) => `Pikselilemmikkini${name && ` ${name}`} on ${paivaa(n).toLowerCase()} vanha! Kasvata omasi:`,
     alt: 'Kuvassa ovat myös sen parhaat pelitulokset.',
+    photo: (title, names) => `Pikselilemmikkini valokuva-albumista: ${names}. ${title}`,
   },
 
   say: {
@@ -671,7 +761,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai liity sukulaiselta saamallasi koodilla',
     familyJoin: 'Liity perheeseen',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi sekä lemmikkisi nimen, ulkonäön ja kodin. Ne säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön ja kodin. Ne säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',

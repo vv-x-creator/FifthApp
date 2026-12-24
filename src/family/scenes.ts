@@ -15,10 +15,11 @@ import { t } from '../i18n';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
 import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
-import type { FamilyClient } from './client';
+import type { Bond, FamilyClient } from './client';
 import { openDuels } from './duel';
 import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
+import { WeekendScene } from './weekend';
 import { openSitters } from './stay';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
 
@@ -57,6 +58,11 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
     { label: t().stay.menu, run: () => openSitters(app, family, again(3)) },
     { label: words.invite, run: () => app.openFamily() },
     { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(5)) },
+    {
+      label: t().weekend.menu,
+      note: () => (family.weekend ? `${family.weekend.total}/${family.weekend.goal}` : ''),
+      run: () => { app.beep('confirm'); app.go(new WeekendScene(app, family, again(6))); },
+    },
   ], index));
 }
 
@@ -75,7 +81,7 @@ function openRelatives(app: App, family: FamilyClient, back: () => void): void {
   app.beep('confirm');
   app.go(new ListScene(app, words.visit, back, relatives.map((member) => ({
     label: member.nick,
-    note: () => (member.card.away ? t().holiday.away : ''),
+    note: () => (member.card.away ? t().holiday.away : t().friends.notes[family.bondWith(member)]),
     run: () => {
       if (!isAlive(app.pet)) return refuse(t().refusals['STILL AN EGG']);
       if (app.pet.sleep !== 'awake') return refuse(t().refusals.ASLEEP);
@@ -138,7 +144,8 @@ class RankingScene implements Scene {
 }
 
 /** Two pets side by side, the guest having walked in from the right. */
-export function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, playing: boolean): void {
+export function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, playing: boolean, bond: Bond = 0): void {
+  if (playing && bond) return playAsFriends(s, host, guest, time, bond);
   s.rect(0, FLOOR, WIDTH, 1);
   const arrived = Math.min(1, time / WALK_MS);
   const x = WIDTH + 18 - (WIDTH + 18 - GUEST_X) * arrived;
@@ -149,6 +156,28 @@ export function drawTogether(s: Screen, host: Pet, guest: Pet, time: number, pla
   if (playing) {
     for (let i = 0; i < 3; i++) s.sprite(HEART, 40 + i * 6 + Math.sin(time / 200 + i) * 3, 44 - ((time / 40 + i * 9) % 26));
   }
+}
+
+/** Friends have games of their own: they throw a ball. Best friends jump up to clap their hands together, too. */
+export function playAsFriends(s: Screen, host: Pet, guest: Pet, time: number, bond: Bond): void {
+  s.rect(0, FLOOR, WIDTH, 1);
+  const pose = { mood: 'happy' as const, scale: 2 };
+  if (bond === 2 && time % 5200 < 2600) {
+    const beat = (time % 1300) / 1300;
+    const jump = Math.sin(beat * Math.PI) * 14;
+    drawPet(s, host, HOST_X + jump * 0.35, FLOOR - jump, { ...pose, look: 1 });
+    drawPet(s, guest, GUEST_X - jump * 0.35, FLOOR - jump, { ...pose, look: -1 });
+    if (beat > 0.4 && beat < 0.75) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const r = 3 + (beat - 0.4) * 26; s.rect(47 + Math.cos(a) * r, 34 + Math.sin(a) * r, 2, 2); }
+    return;
+  }
+  const flight = (time % 1000) / 1000;
+  const toGuest = Math.floor(time / 1000) % 2 === 0;
+  const at = toGuest ? flight : 1 - flight;
+  const caught = flight < 0.2 ? Math.sin((flight / 0.2) * Math.PI) * 4 : 0;
+  drawPet(s, host, HOST_X, FLOOR - (toGuest ? caught : 0), { ...pose, look: 1 });
+  drawPet(s, guest, GUEST_X, FLOOR - (toGuest ? 0 : caught), { ...pose, look: -1 });
+  const ball = GIFT_SPRITES.ball;
+  s.sprite(ball, 34 + at * 27 - ball[0]!.length / 2, 48 - Math.sin(flight * Math.PI) * 20);
 }
 
 class VisitScene implements Scene {
@@ -216,7 +245,9 @@ class VisitScene implements Scene {
     else drawRoom(s, home, FLOOR, this.time, this.app.now());
     s.centered(petTitle(this.member), 2);
     s.centered(this.member.nick, 9);
-    drawTogether(s, this.app.pet, guestPet(this.member), this.time, this.playedFor >= 0);
+    const bond = this.family.bondWith(this.member);
+    const playing = this.playedFor >= 0;
+    drawTogether(s, this.app.pet, guestPet(this.member), playing && bond ? this.playedFor : this.time, playing, bond);
     if (this.playedFor < 0) s.centered(t().family.visitKeys, 87);
   }
 
@@ -230,7 +261,7 @@ export class MailScene implements Scene {
   private time = 0;
   private readonly cues = new Cues(unwrapCues(WALK_MS));
 
-  constructor(private readonly app: App, family: FamilyClient, private readonly mail: Mail, private readonly from: Member) {
+  constructor(private readonly app: App, private readonly family: FamilyClient, private readonly mail: Mail, private readonly from: Member) {
     // Taken at once, so that closing the app can't deliver it twice.
     family.take(mail);
     app.setPet(cheer(app.pet, GIFT_HAPPY));
@@ -272,7 +303,7 @@ export class MailScene implements Scene {
     const { kind } = this.mail;
     s.centered(this.from.nick, 5);
     s.centered(t().family.mail[kind], 15);
-    drawTogether(s, this.app.pet, guestPet(this.from), this.time, kind === 'play' && this.time > WALK_MS);
+    drawTogether(s, this.app.pet, guestPet(this.from), this.time, kind === 'play' && this.time > WALK_MS, this.family.bondWith(this.from));
     if (this.wrapped) return;
     if (this.gift) {
       const drop = Math.min(1, Math.max(0, (this.time - WALK_MS) / 300));

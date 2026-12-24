@@ -2,6 +2,7 @@ import './style.css';
 import { setUpAge } from './app/age';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
+import { IntroScene } from './app/intro';
 import { setUpName } from './app/name';
 import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
@@ -64,7 +65,7 @@ const app = new App({
   openNotify: () => notifyWindow?.open(),
   openName: () => name.open(),
   openAge: () => age.open(),
-  openShare: () => share.open(),
+  openShare: (photo) => share.open(photo),
 });
 const backup = setUpBackup(app);
 const age = setUpAge(app);
@@ -90,9 +91,15 @@ setInterval(() => {
 // Asked the first time the installed app is opened. Phones show their own question only after a tap,
 // so this window comes first. Never in a browser, where a no would also hold for the app on Android.
 const offerNotifications = () => { if (isInstalled() && app.notifier?.shouldOffer()) notifyWindow?.offer(); };
-// Everyone is asked their age once, before that.
-if (app.save.adult === null && speed === 1) age.open(offerNotifications);
-else offerNotifications();
+// What the game is about, for anyone new, before that.
+const introduce = () => {
+  if (app.save.introduced || app.save.adult === null) return offerNotifications();
+  app.go(new IntroScene(app, () => { app.home(); offerNotifications(); }));
+};
+// Everyone is asked their age once, before anything else.
+if (speed > 1) offerNotifications();
+else if (app.save.adult === null) age.open(introduce);
+else introduce();
 const name = setUpName(app);
 const share = setUpShare(app);
 

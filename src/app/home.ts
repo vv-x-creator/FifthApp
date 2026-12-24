@@ -3,12 +3,14 @@ import { drawGarden, drawRoom, swingSeat } from '../display/room';
 import { WIDTH, type Screen } from '../display/screen';
 import { HEART } from '../display/sprites';
 import type { Button } from '../games/types';
-import { HOME_ITEMS, isIndoors, priceOf, toggleHome, type HomeItem } from '../home';
+import { HOME_ITEMS, isIndoors, priceOf, seasonOf, toggleHome, type HomeItem } from '../home';
 import { t } from '../i18n';
 import { GARDEN_HAPPY } from '../sim/config';
 import { cheer, isAlive } from '../sim/pet';
 import type { App } from './app';
+import { drawPlant, PatchScene, PLANTS } from './patch';
 import { ListScene, type Scene } from './scenes';
+import { onSale } from './seasons';
 
 const FLOOR = 79;
 const GROUND = 74;
@@ -52,6 +54,10 @@ class ShopScene implements Scene {
     if (button === 'B') {
       const { home, coins } = app.save;
       if (!home.owned.includes(item)) {
+        if (!onSale(seasonOf(item), app.now())) {
+          app.say(t().home.notNow);
+          return app.beep('refuse');
+        }
         if (coins < priceOf(item)) {
           app.say(t().home.broke);
           return app.beep('refuse');
@@ -77,6 +83,8 @@ class ShopScene implements Scene {
   private get note(): string {
     const words = t().home;
     const { home, coins } = this.app.save;
+    const season = seasonOf(this.item);
+    if (!home.owned.includes(this.item) && !onSale(season, this.app.now())) return words.seasons[season!];
     if (!home.owned.includes(this.item)) return words.price(priceOf(this.item), coins);
     return home.placed.includes(this.item) ? words.on : words.off;
   }
@@ -130,9 +138,14 @@ class GardenScene implements Scene {
       return this.back();
     }
     if (this.playing > 0) return;
+    if (button === 'B') {
+      app.beep('confirm');
+      return app.go(new PatchScene(app, () => app.go(this)));
+    }
     this.playing = 4200;
     this.round++;
     app.beep('good');
+    app.did('garden');
     const { home } = app.save;
     if (home.day === app.today) return;
     app.update({ home: { ...home, day: app.today }, pet: cheer(app.pet, GARDEN_HAPPY) });
@@ -151,13 +164,16 @@ class GardenScene implements Scene {
     // Takes turns between the swing and running about.
     const swinging = playing && placed.includes('swing') && this.round % 2 === 1;
     drawGarden(s, placed, GROUND, time, app.now(), swinging);
+    const { patch } = app.save;
+    if (patch) drawPlant(s, patch.seed, Math.min(1, patch.growth / PLANTS[patch.seed].days), 41, GROUND, time, app.now());
     if (swinging) {
       const seat = swingSeat(GROUND, time);
       drawPet(s, app.pet, seat.x, seat.y + 2, { mood: 'happy', scale: 1 });
     } else {
       const at = playing ? Math.sin(time / 380) * 26 : Math.sin(time / 2600) * 9;
       const hop = playing ? Math.abs(Math.sin(time / 130)) * 7 : Math.floor(time / 500) % 2;
-      drawPet(s, app.pet, 48 + at, GROUND - hop, { mood: playing ? 'happy' : undefined, look: Math.cos(time / (playing ? 380 : 2600)) > 0 ? 1 : -1, scale: 2 });
+      // Next to the plant there's only room for a small one.
+      drawPet(s, app.pet, patch ? 61 + at / 2 : 48 + at, GROUND - hop, { mood: playing ? 'happy' : undefined, look: Math.cos(time / (playing ? 380 : 2600)) > 0 ? 1 : -1, scale: patch ? 1 : 2 });
     }
     if (playing) for (let i = 0; i < 2; i++) s.sprite(HEART, 30 + i * 32, 40 - ((time / 40 + i * 13) % 22));
     s.centered(t().home.garden, 3);

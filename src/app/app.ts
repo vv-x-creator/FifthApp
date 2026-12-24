@@ -1,11 +1,15 @@
-import { setLanguage, t } from '../i18n';
+import { setLanguage, t, type GameId } from '../i18n';
 import type { FamilyClient } from '../family/client';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
 import { DuelScene, VerdictScene } from '../family/duel';
 import { TriumphScene } from '../family/challenge';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
+import { FriendScene } from '../family/friends';
 import { MailScene } from '../family/scenes';
+import { BuiltScene, WeekendScene } from '../family/weekend';
+import type { WeekendKind } from '../family/protocol';
+import { addPhoto, posing, type Photo, type PhotoKind } from '../photo';
 import { sway } from '../display/dizzy';
 import type { Screen } from '../display/screen';
 import type { Button } from '../games/types';
@@ -15,7 +19,8 @@ import { awayReport } from './away';
 import { HolidayScene } from './holiday';
 import { Interlude } from './interlude';
 import { NewOutfitScene, nextOutfit } from './wardrobe';
-import { nextGeneration, remember, type Save } from './save';
+import { nextTasks, DAILY_BONUS, DAILY_COINS } from './daily';
+import { nextGeneration, remember, type Save, type TaskId } from './save';
 import { AwayScene, FarewellScene, GrowScene, HomeScene, type Scene } from './scenes';
 import type { SoundName } from './sound';
 import { nextSurprise } from './surprises';
@@ -38,8 +43,8 @@ export interface AppDeps {
   openName?: () => void;
   /** Opens the window that asks the player's age. */
   openAge?: () => void;
-  /** Opens the window for sharing a picture of the pet. */
-  openShare?: () => void;
+  /** Opens the window for sharing a picture of the pet, or one from the album. */
+  openShare?: (photo?: Photo) => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
@@ -51,6 +56,8 @@ export class App {
   /** Set where there is a server to send notifications. */
   notifier: Notifier | null = null;
   private notice: { text: string; ms: number } | null = null;
+  /** News that needs no answer, along the bottom of the screen. */
+  private banner: { text: string; ms: number } | null = null;
   private wasCalling = false;
   private time = 0;
   /** The pet as it was before growing up during a game, until that has been shown. */
@@ -115,6 +122,8 @@ export class App {
     this.time += ms;
     this.catchUp();
     if (this.notice && (this.notice.ms -= ms) <= 0) this.notice = null;
+    if (this.banner && (this.banner.ms -= ms) <= 0) this.banner = null;
+    this.planDay();
     this.scene.tick(ms);
     this.showNews();
     if (this.grewFrom && this.scene instanceof HomeScene) this.showGrowth(this.grewFrom, () => this.home());
@@ -126,6 +135,11 @@ export class App {
     // Menus stay still, so that they can be read.
     const lively = this.scene instanceof HomeScene || this.scene instanceof Interlude || this.scene.busy;
     if (lively && this.bigMoments) sway(screen, this.time, this.dizziness);
+    if (this.banner) {
+      screen.rect(0, 84, 96, 12, false);
+      screen.centered(this.banner.text, 88);
+      screen.invert(0, 85, 96, 11);
+    }
     if (this.notice) {
       screen.frame(4, 38, 88, 17);
       screen.centered(this.notice.text, 44);
@@ -134,7 +148,7 @@ export class App {
 
   /** A sentence describing the screen, for screen readers. */
   describe(): string {
-    return this.notice?.text ?? this.scene.describe();
+    return this.notice?.text ?? this.scene.describe() + (this.banner ? ` ${this.banner.text}` : '');
   }
 
   go(scene: Scene): void {
@@ -198,8 +212,42 @@ export class App {
     this.deps.persist(this.save);
   }
 
-  openShare(): void {
-    this.deps.openShare?.();
+  /** Names the pet, also in the photos taken before it had one. */
+  rename(name: string): void {
+    const { pet, generation, photos } = this.save;
+    this.update({ pet: { ...pet, name }, photos: photos.map((p) => (p.generation === generation ? { ...p, pet: { ...p.pet, name } } : p)) });
+  }
+
+  /** Puts a big moment in the album. */
+  photograph(kind: PhotoKind, guests: Pet[] = [], thing?: WeekendKind): void {
+    const { photos, generation, pet } = this.save;
+    // A visitor may have been replaced by an egg since it came by.
+    const there = ({ stage }: Pet) => stage !== 'egg' && stage !== 'dead';
+    if (!there(pet)) return;
+    this.update({ photos: addPhoto(photos, { kind, day: this.today, generation, pet: posing(pet), guests: guests.filter(there).map(posing), ...(thing && { thing }) }) });
+  }
+
+  /** Gives a hatched pet its tasks for the day. Yesterday's are forgotten, done or not. */
+  private planDay(): void {
+    const { pet, daily } = this.save;
+    if (daily.day === this.today || pet.stage === 'egg' || !isAlive(pet) || this.onHoliday) return;
+    this.update({ daily: { day: this.today, tasks: nextTasks(this), done: [] } });
+  }
+
+  /** Ticks off a task, if this was one of today's. */
+  did(deed: TaskId): void {
+    const { daily, coins } = this.save;
+    if (daily.day !== this.today || !daily.tasks.includes(deed) || daily.done.includes(deed)) return;
+    const done = [...daily.done, deed];
+    const all = done.length === daily.tasks.length;
+    const paid = DAILY_COINS + (all ? DAILY_BONUS : 0);
+    this.update({ daily: { ...daily, done }, coins: coins + paid });
+    this.banner = { text: (all ? t().daily.allDone : t().daily.oneDone)(paid), ms: 3000 };
+    this.beep('good');
+  }
+
+  openShare(photo?: Photo): void {
+    this.deps.openShare?.(photo);
   }
 
   openAge(): void {
@@ -255,6 +303,7 @@ export class App {
     }
     this.setPet(pet);
     this.beep('confirm');
+    if (action === 'meal' || action === 'clean' || action === 'sauna') this.did(action);
     return true;
   }
 
@@ -264,6 +313,10 @@ export class App {
   }
 
   recordScore(gameId: string, score: number, won = false): boolean {
+    // An endless version counts as its game.
+    const game = gameId.replace('-streak', '') as GameId;
+    this.did(`play:${game}`);
+    if (won) this.did(`win:${game}`);
     this.family?.played(BOARDS.includes(gameId as BoardId) ? gameId as BoardId : null, score, won);
     const best = this.save.highScores[gameId] ?? 0;
     if (score <= best) return false;
@@ -297,6 +350,15 @@ export class App {
     if (duel) return this.go(new DuelScene(this, this.family!, duel.duel, duel.from));
     const week = relaxing ? null : this.family?.nextTriumph() ?? null;
     if (week !== null) return this.go(new TriumphScene(this, this.family!, week));
+    const friend = relaxing || !awake ? null : this.family?.nextFriend();
+    if (friend) return this.go(new FriendScene(this, this.family!, friend.member, friend.bond));
+    const built = relaxing ? null : this.family?.nextBuilt() ?? null;
+    if (built !== null) return this.go(new BuiltScene(this, this.family!, built));
+    const work = relaxing ? null : this.family?.weekend;
+    if (work && !work.done && this.save.weekends.told !== work.week) {
+      this.update({ weekends: { ...this.save.weekends, told: work.week } });
+      return this.go(new WeekendScene(this, this.family!, () => this.home()));
+    }
     const item = nextOutfit(this.save, this.now());
     if (item) return this.go(new NewOutfitScene(this, item));
     const trouble = relaxing ? null : nextTrouble(this);
@@ -307,6 +369,7 @@ export class App {
 
   private showGrowth(before: Pet, done: () => void): void {
     this.grewFrom = null;
+    this.photograph(before.stage === 'egg' ? 'hatch' : 'grow');
     this.go(new GrowScene(this, before, this.pet, done));
   }
 

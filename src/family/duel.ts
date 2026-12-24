@@ -146,6 +146,7 @@ export class VerdictScene implements Scene {
     this.rival = guestPet(member);
     if (mine > theirs) app.update({ coins: app.save.coins + DUEL_COINS });
     app.setPet(cheer(app.pet, VISIT_HAPPY));
+    if (mine > theirs) app.photograph('duel', [this.rival]);
     app.beep(mine >= theirs ? 'fanfare' : 'bad');
   }
 

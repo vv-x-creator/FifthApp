@@ -16,7 +16,7 @@ export function setUpName(app: App) {
       message.textContent = t().ui.nameBad;
       return;
     }
-    app.setPet({ ...app.pet, name });
+    app.rename(name);
     app.beep('good');
     dialog.close();
   });

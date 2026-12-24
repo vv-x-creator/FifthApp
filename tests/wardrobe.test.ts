@@ -71,7 +71,7 @@ it('rewards what has been done, also before outfits existed', () => {
 
 it('hands over sunglasses at the beach', () => {
   const game = play();
-  game.press('AAAAAAAAB' + 'AAAAA' + 'BB');
+  game.press('AAAAAAAAB' + 'AAAAAA' + 'BB');
   game.wait(2100);
   expect(game.app.describe()).toContain('on holiday');
   game.wait(1000);
@@ -84,7 +84,7 @@ it('hands over sunglasses at the beach', () => {
 
 it('puts things on and off in the wardrobe, one per place', () => {
   const game = play({ outfits: ['santa', 'crown', 'scarf'] });
-  game.press('AAAAAAAAB' + 'AAAA' + 'B');
+  game.press('AAAAAAAAB' + 'AAAAA' + 'B');
   expect(game.app.describe()).toBe('OUTFITS 1/16: SANTA HAT, IN THE CLOSET');
   game.press('B');
   expect(game.app.describe()).toBe('OUTFITS 1/16: SANTA HAT, WEARING IT');

@@ -20,6 +20,8 @@ In a browser, a page asks the player to add the game to the home screen, with st
 visit, but can be passed. This matters most on iPhones, where the installed app can't see a pet raised in Safari: the page
 gives a code for bringing it along. The egg's clock starts only once the game itself opens.
 
+After the question about age comes a short introduction (`src/app/intro.ts`), the same for everyone. It can be read again in the settings.
+
 ## Controls
 
 | Button | Keys | Does |
@@ -36,7 +38,7 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 - It sleeps from 22:00 to 08:00, and its needs pause.
 - It can die of neglect, but only after about three days alone. One good visit a day keeps it well; playing matters as much as food.
 - You name the pet when it hatches, or later from the MORE menu (up to 10 characters).
-- The MORE menu also has an album of forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
+- The MORE menu also has three small tasks for the day, an album of photos, forms and past pets, a picture of your pet to share, and settings: sound, shell colors, language, and a backup code for moving the pet.
 - Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch and Tower (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
 
 All balance numbers are in `src/sim/config.ts`.
@@ -68,7 +70,8 @@ a few silly messages from a drunk pet (`forecastTexts`). The rules are in `src/s
 A grown-up pet in adult mode also has a bar (PLAY > BAR), a taste for coffee, and an adult's troubles: Mondays, taxes on the first
 visit of a month (a refund in December) and a midlife crisis at six days old. Coins are the same ones everybody has (see Home). Ventti gives the bank a small edge, less when it has been drinking, and darts always pay for a win, so nobody is stuck
 without. Neither game is on the family's score lists or the shared picture, because that would tell children about them. Nothing
-interrupts on the first day after the age question, for the same reason. See `src/app/bar.ts` and `src/app/adult-life.ts`.
+interrupts on the first day after the age question, for the same reason. The weekly pub quiz is played against made-up regulars
+and not relatives, whose results would tell who is an adult. Its questions are in `src/app/quiz-questions.ts`. See `src/app/bar.ts` and `src/app/adult-life.ts`.
 
 ## Feasts
 
@@ -87,11 +90,22 @@ an ordinary visit instead.
 Every player earns coins: 3 for a won game, 1 for a lost one, and more from contests and surprises. They're play money, kept in the save, and can't be bought.
 MORE > HOME spends them on wallpaper, furniture and a garden, where the pet can play. The home passes on to the next pet, and
 relatives see it when they visit. The amount of coins is never sent to anyone.
+Some decorations are sold only in their season, but can be used all year. In the garden, B grows a plant: it needs water on a few
+different days, and missed days do no harm (`src/app/patch.ts`).
+
+## Daily tasks
+
+Three small things to do each day, for a few coins (`src/app/daily.ts`). They're picked from what the pet can do. Leaving them undone costs nothing.
+
+## Photos
+
+Big moments are kept in the album and can be shared. A photo is saved as a description and drawn again when looked at
+(`src/photo.ts`, `src/app/photos.ts`), so it fits in the backup code. There's room for 40; parties and won contests go first when it's full.
 
 ## Family tree
 
 A new egg may inherit up to two traits from the pet before it, if that lived a full life (`inheritance` in `src/sim/pet.ts`). Each trait shows as a small
-mark on the pet and helps it a little; none does harm. ALBUM > B shows the generations.
+mark on the pet and helps it a little; none does harm. ALBUM > FAMILY TREE shows the generations.
 
 ## Contests
 
@@ -135,6 +149,16 @@ The server sets it when the week starts (Monday, Finnish winter time) and keeps 
 have won that week in total, never single wins, so repeating a report does no harm. When the goal is reached, everyone in the
 family gets a celebration, and winning 1, 2, 4 and 8 weeks earns outfits.
 
+## Friends
+
+Pets that visit each other often enough become friends (4 visits) and then best friends (12), and play differently together. Each phone counts the
+visits it made and received (`Bond` in `src/family/client.ts`), and the friendship passes on to the next pet.
+
+## Weekend work
+
+Every other weekend, and always at Easter, the family builds something together (`weekendOf` in `src/family/protocol.ts`).
+Every game played helps, won or lost, and everyone gets the same reward when it's finished.
+
 ## Family server
 
 The game works fully without it, and hides the family menu unless `VITE_FAMILY_URL` is set when building. To try it here:
@@ -144,7 +168,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won, visits, contests, each pet's name, looks and home, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, each pet's name, looks and home, and the needs of pets in care, until the player leaves the family. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

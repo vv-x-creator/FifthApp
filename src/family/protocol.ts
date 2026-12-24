@@ -105,11 +105,23 @@ export interface FamilyView {
   stays?: Stay[];
   /** Contests waiting for the member, and the member's own until they know the result. Missing from older servers. */
   duels?: Duel[];
+  /** This week's weekend work. Missing from older servers. */
+  weekend?: Weekend;
 }
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string; version?: number }
 export interface JoinReply { token: string; view: FamilyView }
-export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
+export interface SyncRequest { card: PetCard; scores: ScoreReport[]; visits: VisitReport[]; taken: string[]; wins?: WinReport[]; /** Games played on a weekend of working together, counted like wins. */ parts?: WinReport[]; stays?: StayReport[]; duels?: DuelReport[]; /** Older games reject what they don't know, so they're told of a party as an ordinary visit. */ parties?: boolean; version?: number }
+/** Something the whole family builds together over a weekend. */
+export const WEEKENDS = ['snowman', 'eggs', 'meadow', 'bonfire', 'castle', 'leaves'] as const;
+export type WeekendKind = (typeof WEEKENDS)[number];
+export interface Weekend {
+  /** Null until the weekend has begun. */
+  goal: number | null;
+  parts: { member: string; count: number }[];
+  /** Weeks whose weekend work was finished, lately. */
+  won: number[];
+}
 export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
@@ -120,6 +132,31 @@ export const weekOf = (ms: number) => Math.floor((ms + 2 * 3_600_000 + 3 * DAY) 
 
 /** When a week ends and the next one begins. */
 export const weekEnd = (week: number) => (week + 1) * 7 * DAY - 2 * 3_600_000 - 3 * DAY;
+
+/** Days since 1970 of a calendar day; months count from 0. */
+export const dayOf = (year: number, month: number, date: number) => Date.UTC(year, month, date) / DAY;
+
+/** Easter Sunday, by the anonymous Gregorian algorithm. */
+export function easter(year: number): number {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return dayOf(year, Math.floor(n / 31) - 1, (n % 31) + 1);
+}
+
+/** What the family builds on the weekend that ends a week, if anything: every other week, and always at Easter. */
+export function weekendOf(week: number): WeekendKind | null {
+  const sunday = Math.floor(weekEnd(week) / DAY);
+  const date = new Date(sunday * DAY);
+  if (easter(date.getUTCFullYear()) === sunday) return 'eggs';
+  if (week % 2 !== 1) return null;
+  return (['snowman', 'snowman', 'snowman', 'meadow', 'meadow', 'bonfire', 'castle', 'castle', 'leaves', 'leaves', 'leaves', 'snowman'] as const)[date.getUTCMonth()]!;
+}
+/** From Saturday's first minute to Sunday's last, by the same clock as weeks. */
+export const isWeekend = (ms: number) => ms >= weekEnd(weekOf(ms)) - 2 * DAY;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{8,40}$/.test(value);
@@ -188,10 +225,16 @@ const isChallenge = (value: unknown): value is Challenge =>
   && Array.isArray(value.wins) && value.wins.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
   && Array.isArray(value.won) && value.won.every(Number.isInteger);
 
+const isWeekendWork = (value: unknown): value is Weekend =>
+  isObject(value) && (value.goal === null || (Number.isInteger(value.goal) && (value.goal as number) > 0))
+  && Array.isArray(value.parts) && value.parts.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
+  && Array.isArray(value.won) && value.won.every(Number.isInteger);
+
 export function isView(value: unknown): value is FamilyView {
   if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
   const { members, scores, inbox } = value;
   if (value.duels !== undefined && !(Array.isArray(value.duels) && value.duels.every(isDuel))) return false;
+  if (value.weekend !== undefined && !isWeekendWork(value.weekend)) return false;
   if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
   if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
   return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))

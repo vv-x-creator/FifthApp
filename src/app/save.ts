@@ -1,8 +1,9 @@
 import { hasGlyph } from '../display/font';
-import { isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, weekOf, type CareLog, type DuelReport, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
+import { isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isVisit, isWins, WEEKENDS, weekOf, type CareLog, type DuelReport, type ScoreReport, type StayReport, type VisitReport, type WinReport } from '../family/protocol';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
-import { MESSAGES, type Language } from '../i18n';
+import { MESSAGES, type GameId, type Language } from '../i18n';
+import { tidyPhotos, type Photo } from '../photo';
 import { ageInDays, FORMS, newEgg, stageAtAge, inheritance, TEEN_FORMS, tidyTraits, type AdultForm, type Needs, type Pet, type TeenForm, type Trait } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
@@ -54,6 +55,10 @@ export interface Membership {
   guests: Record<string, Guest>;
   /** News of contests, still to be delivered. */
   duels: DuelReport[];
+  /** Games played towards the family's weekend work, per week. */
+  parts: WinReport[];
+  /** How often the pets have met each relative's, and how close a friendship has been celebrated. */
+  friends: Record<string, { met: number; told: number }>;
 }
 export interface Guest { needs: Needs; log: CareLog }
 
@@ -93,7 +98,29 @@ export interface Save {
   home: { owned: HomeItem[]; placed: HomeItem[]; day: number };
   /** The day of the last rare event, and the generation whose birthday was celebrated last. */
   surprise: { day: number; feted: number };
+  /** Oldest first. */
+  photos: Photo[];
+  /** The day's three little tasks, and which of them are done. */
+  daily: { day: number; tasks: TaskId[]; done: TaskId[] };
+  /** What grows in the garden, how many times it has been watered, and the day of the last time. */
+  patch: { seed: Seed; growth: number; day: number } | null;
+  /** The last week whose weekend work was announced, and the weeks it was finished in. */
+  weekends: { told: number; won: number[] };
+  /** The last week the player took part in the quiz. */
+  quiz: number;
+  /** Whether the player has been told what the game is about. */
+  introduced: boolean;
 }
+export const SEEDS = ['strawberry', 'sunflower', 'pumpkin'] as const;
+export type Seed = (typeof SEEDS)[number];
+/** Things to do in a day. Some are about one game. */
+const DEEDS = ['meal', 'clean', 'garden', 'sauna', 'water', 'visit', 'gift'] as const;
+export type TaskId = (typeof DEEDS)[number] | `${'win' | 'play'}:${GameId}`;
+const isTask = (value: unknown): value is TaskId => {
+  if (DEEDS.includes(value as (typeof DEEDS)[number])) return true;
+  const [, game] = /^(?:win|play):(.+)$/.exec(String(value)) ?? [];
+  return game !== undefined && Object.hasOwn(MESSAGES.fi.games, game);
+};
 const FIRST_COINS = 20;
 
 /** The parts of localStorage we use, so tests can pass a fake. */
@@ -102,7 +129,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 } };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, introduced: false };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -165,7 +192,8 @@ function parseFamily(value: unknown): Membership | null {
     scores: list(family.scores, isScore), visits: list(family.visits, isVisit), taken: list(family.taken, isTaken),
     visited: Object.fromEntries(Object.entries(family.visited ?? {}).filter(([, day]) => Number.isFinite(day))),
     wins: list(family.wins, isWins), since: Number.isInteger(family.since) ? family.since! : 0,
-    stays: list(family.stays, isStayReport), duels: list(family.duels, isDuelReport),
+    stays: list(family.stays, isStayReport), duels: list(family.duels, isDuelReport), parts: list(family.parts, isWins),
+    friends: Object.fromEntries(Object.entries(family.friends ?? {}).filter(([, f]) => Number.isInteger(f?.met) && Number.isInteger(f?.told)).map(([id, { met, told }]) => [id, { met, told }])),
     guests: Object.fromEntries(Object.entries(family.guests ?? {}).filter(([, g]) => isNeeds(g?.needs) && isLog(g?.log))),
   };
 }
@@ -174,6 +202,27 @@ function parseHome(value: unknown): Save['home'] {
   const { owned, placed, day } = (value ?? {}) as Partial<Save['home']>;
   const own = Array.isArray(owned) ? [...new Set(owned.filter(isHomeItem))] : [];
   return { owned: own, placed: tidyHome(placed).filter((item) => own.includes(item)), day: Number.isInteger(day) ? day! : 0 };
+}
+
+const isPose = (value: unknown): boolean => {
+  const pet = value as Partial<Pet> | null;
+  return typeof pet === 'object' && pet !== null && typeof pet.name === 'string' && [...pet.name].every((c) => c === ' ' || hasGlyph(c)) && pet.name.length <= MAX_NAME
+    && ['baby', 'child', 'teen', 'adult'].includes(pet.stage as string)
+    && (pet.form === null || isForm(pet.form)) && (pet.teenForm === null || isTeenForm(pet.teenForm));
+};
+
+const integers = (value: unknown): number[] => (Array.isArray(value) ? [...new Set(value.filter(Number.isInteger))] : []);
+
+function parseDaily(value: unknown): Save['daily'] {
+  const { day, tasks, done } = (value ?? {}) as Partial<Save['daily']>;
+  if (!Number.isInteger(day) || !Array.isArray(tasks)) return { day: 0, tasks: [], done: [] };
+  const known = tasks.filter(isTask);
+  return { day: day!, tasks: known, done: Array.isArray(done) ? [...new Set(done.filter((task) => known.includes(task)))] : [] };
+}
+
+function parsePatch(value: unknown): Save['patch'] {
+  const { seed, growth, day } = (value ?? {}) as Partial<NonNullable<Save['patch']>>;
+  return SEEDS.includes(seed!) && Number.isInteger(growth) && growth! >= 0 && Number.isInteger(day) ? { seed: seed!, growth: growth!, day: day! } : null;
 }
 
 const MAX_WAITING = 40;
@@ -237,7 +286,14 @@ export function parseSave(text: string | null): Save | null {
       surprise: Number.isInteger(data.surprise?.day) && Number.isInteger(data.surprise?.feted) ? { day: data.surprise!.day, feted: data.surprise!.feted } : { day: 0, feted: 0 },
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
-      wonWeeks: Array.isArray(data.wonWeeks) ? [...new Set(data.wonWeeks.filter(Number.isInteger))] : [],
+      wonWeeks: integers(data.wonWeeks),
+      photos: tidyPhotos(data.photos, isPose, WEEKENDS),
+      daily: parseDaily(data.daily),
+      patch: parsePatch(data.patch),
+      weekends: { told: Number.isInteger(data.weekends?.told) ? data.weekends!.told : 0, won: integers(data.weekends?.won) },
+      quiz: Number.isInteger(data.quiz) ? data.quiz! : 0,
+      // Whoever has told their age before this existed knows the game already.
+      introduced: typeof data.introduced === 'boolean' ? data.introduced : typeof data.adult === 'boolean',
     };
   } catch {
     return null;

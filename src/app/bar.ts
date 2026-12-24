@@ -8,6 +8,7 @@ import { drunkenness } from '../sim/pet';
 import { makeRng, type Rng } from '../sim/rng';
 import type { App } from './app';
 import { openDrink } from './party';
+import { QuizScene } from './quiz';
 import { HelpScene, ListScene, type Scene } from './scenes';
 import { BEER_MUG } from './seasons';
 
@@ -44,6 +45,17 @@ export function openBar(app: App, back: () => void, index = 0): void {
           return app.beep('refuse');
         }
         if (openDrink(app, BEER_MUG, again(2))) app.update({ coins: app.save.coins - BEER_PRICE });
+      },
+    },
+    {
+      label: t().quiz.menu,
+      run: () => {
+        if (app.pet.sleep !== 'awake') {
+          app.say(t().refusals.ASLEEP);
+          return app.beep('refuse');
+        }
+        app.beep('confirm');
+        app.go(new QuizScene(app, again(3)));
       },
     },
   ], index));

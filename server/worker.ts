@@ -1,5 +1,5 @@
 import {
-  DUEL_DAYS, FIRST_BOARDS, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  DUEL_DAYS, FIRST_BOARDS, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
   type BoardEntry, type Duel, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport,
 } from '../src/family/protocol.ts';
 import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
@@ -33,6 +33,10 @@ const MAX_INBOX = 20;
 const WINS_EACH = 12;
 const MIN_GOAL = 20;
 const MAX_GOAL = 200;
+/** Games per relative for the weekend's work, and its limits. */
+const PARTS_EACH = 6;
+const MIN_PARTS = 10;
+const MAX_PARTS = 90;
 /** Wins from before this many weeks no longer count, so phones have time to deliver what was played offline. */
 const LATE_WEEKS = 2;
 const KEEP_WEEKS = 10;
@@ -210,6 +214,20 @@ function judgeChallenge(db: Database, family: string, now: number): Statement[] 
   ];
 }
 
+/** The same for the weekend's work: a goal is set when it begins, or when the first late games of it arrive. */
+function judgeWeekends(db: Database, family: string, weeks: number[], now: number): Statement[] {
+  return [
+    ...weeks.map((week) => db.prepare(
+      `INSERT OR IGNORE INTO weekends (family, week, goal)
+       SELECT ?1, ?2, MIN(${MAX_PARTS}, MAX(${MIN_PARTS}, ${PARTS_EACH} * COUNT(*))) FROM members WHERE family = ?1 AND seen > ?3`,
+    ).bind(family, week, now - 14 * DAY)),
+    db.prepare(
+      `UPDATE weekends SET done = ?1 WHERE family = ?2 AND done IS NULL AND week >= ?3 AND goal <= (
+         SELECT COALESCE(SUM(count), 0) FROM parts WHERE week = weekends.week AND member IN (SELECT id FROM members WHERE family = ?2))`,
+    ).bind(now, family, weekOf(now) - LATE_WEEKS),
+  ];
+}
+
 const NO_CARE = JSON.stringify({ meal: 0, play: 0, clean: 0, medicine: 0 });
 /** Rebuilt field by field, like cards. */
 const needsText = ({ hunger, happy, energy, hygiene, health, poops, poopIn, sick, sleep, awakeUntil, lastTick, seed }: NonNullable<StayReport['needs']>) =>
@@ -263,15 +281,23 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
   const week = weekOf(now);
   const stays = list(body.stays, isStayReport);
   const duels = list(body.duels, isDuelReport);
+  const recent = (w: { week: number }) => w.week <= week && w.week >= week - LATE_WEEKS;
+  const parts = list(body.parts, isWins).filter((w) => recent(w) && weekendOf(w.week));
+  const working = [...new Set([...parts.map((w) => w.week), ...(weekendOf(week) && isWeekend(now) ? [week] : [])])];
   if (!isCard(body.card)) throw new Refusal('bad-request');
   await db.batch([
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
     ...saveScores(db, me.id, list(body.scores, isScore), now),
-    ...list(body.wins, isWins).filter((w) => w.week <= week && w.week >= week - LATE_WEEKS).map(({ week, count }) => db.prepare(
+    ...list(body.wins, isWins).filter(recent).map(({ week, count }) => db.prepare(
       'INSERT INTO wins (member, week, count) VALUES (?, ?, ?) ON CONFLICT (member, week) DO UPDATE SET count = MAX(count, excluded.count)',
     ).bind(me.id, week, count)),
     db.prepare('DELETE FROM wins WHERE member = ? AND week < ?').bind(me.id, week - KEEP_WEEKS),
     ...judgeChallenge(db, me.family, now),
+    ...parts.map(({ week, count }) => db.prepare(
+      'INSERT INTO parts (member, week, count) VALUES (?, ?, ?) ON CONFLICT (member, week) DO UPDATE SET count = MAX(count, excluded.count)',
+    ).bind(me.id, week, count)),
+    db.prepare('DELETE FROM parts WHERE member = ? AND week < ?').bind(me.id, week - KEEP_WEEKS),
+    ...judgeWeekends(db, me.family, working, now),
     // Only within the family, not to oneself, and not without end. Sending the same visit twice changes nothing.
     ...list(body.visits, isVisit).map(({ id, to, kind }) => db.prepare(
       `INSERT OR IGNORE INTO visits (id, sender, receiver, kind, at)
@@ -287,7 +313,8 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
     db.prepare('DELETE FROM visits WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
     dropNews(db, me.id),
   ]);
-  await tellAboutChallenge(db, me, now);
+  await tellAboutChallenge(db, me, now, 'challenge');
+  await tellAboutChallenge(db, me, now, 'weekend');
   if (stays.length) await tellAboutStays(db, me.id, stays, now);
   if (duels.length) await tellAboutDuels(db, me.id, duels, now);
   if (Array.isArray(body.visits) && body.visits.length) await tellAboutVisits(db, me.id, now);
@@ -314,6 +341,11 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
     .all<{ member: string; count: number }>();
   const won = await db.prepare('SELECT week FROM challenges WHERE family = ? AND done IS NOT NULL AND week > ? ORDER BY week').bind(me.family, week - KEEP_WEEKS)
     .all<{ week: number }>();
+  const work = await db.prepare('SELECT goal FROM weekends WHERE family = ? AND week = ?').bind(me.family, week).first<{ goal: number }>();
+  const parts = await db.prepare('SELECT member, count FROM parts WHERE week = ? AND member IN (SELECT id FROM members WHERE family = ?)').bind(week, me.family)
+    .all<{ member: string; count: number }>();
+  const built = await db.prepare('SELECT week FROM weekends WHERE family = ? AND done IS NOT NULL AND week > ? ORDER BY week').bind(me.family, week - KEEP_WEEKS)
+    .all<{ week: number }>();
   // One's own latest, and those in one's care until the thanks have been seen.
   const stays = await db.prepare(
     `SELECT id, owner, carer, status, at, needs, log FROM stays
@@ -332,6 +364,7 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
     inbox: inbox.results.map((m) => ({ ...m, kind: m.kind === 'party' && !parties ? 'play' : m.kind })),
     stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
     duels: duels.results.map((d) => ({ ...d })),
+    weekend: { goal: work?.goal ?? null, parts: parts.results.map((w) => ({ ...w })), won: built.results.map((w) => w.week) },
     ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
   };
 }
@@ -345,12 +378,14 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM notes WHERE key = ?').bind(`visit:${me.id}`),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM wins WHERE member = ?').bind(me.id),
+    db.prepare('DELETE FROM parts WHERE member = ?').bind(me.id),
     // Whoever they were looking after can go home.
     db.prepare("UPDATE stays SET status = 'returned' WHERE carer = ? AND status IN ('asked', 'caring')").bind(me.id),
     db.prepare('DELETE FROM stays WHERE owner = ?').bind(me.id),
     db.prepare('DELETE FROM duels WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
+    db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM families WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
   ]);

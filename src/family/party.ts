@@ -66,6 +66,7 @@ export class PartyScene extends Interlude {
     let pet = cheer(app.pet, VISIT_HAPPY);
     if (this.strong) pet = act(act(pet, 'drink').pet, 'drink').pet;
     app.setPet(pet);
+    app.photograph('party', [this.guest]);
   }
 
   override tick(ms: number): void {
