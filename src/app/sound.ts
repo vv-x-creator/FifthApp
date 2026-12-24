@@ -1,3 +1,5 @@
+import { scoreOf, TUNES, type TuneName } from './music';
+
 type Note = [frequency: number, ms: number];
 
 const SOUNDS = {
@@ -27,7 +29,16 @@ export type Beep = (name: SoundName) => void;
 const STUCK_MS = 400;
 const VOLUME = 0.25; // square waves are loud for their level, but phone speakers are small
 
+/** Music stays in the background, and is softer than the beeps. */
+const MUSIC_VOLUME = 0.09;
+const MUSIC_WAVE = 'triangle';
+/** How far ahead notes are handed over, in seconds, so that a slow moment doesn't break the melody. */
+const AHEAD = 0.5;
+
 export class Beeper {
+  /** The melody going on: which note comes next, and when. */
+  private song: { name: TuneName; notes: ReturnType<typeof scoreOf>; next: number; at: number; gain: GainNode; audio: AudioContext } | null = null;
+
   private audio: AudioContext | null = null;
   /** The latest sound asked for before audio was running. */
   private waiting: SoundName | null = null;
@@ -69,6 +80,7 @@ export class Beeper {
     const { audio } = this;
     this.audio = null;
     this.waiting = null;
+    this.song = null;
     void audio?.close().catch(() => {});
   }
 
@@ -85,6 +97,44 @@ export class Beeper {
     this.waiting = null;
     if (name) this.play(name);
   };
+
+  /** Keeps a melody going, or silence. Call it all the time: it does something only when a note is due. */
+  hum(name: TuneName | null): void {
+    const { audio } = this;
+    if (this.song && (this.song.name !== name || this.song.audio !== audio)) {
+      // Notes already handed over must not be heard either.
+      this.song.gain.gain.value = 0;
+      this.song = null;
+    }
+    if (!name || audio?.state !== 'running') return;
+    if (!this.song) {
+      const gain = audio.createGain();
+      gain.gain.value = MUSIC_VOLUME;
+      gain.connect(audio.destination);
+      this.song = { name, notes: scoreOf(name), next: 0, at: audio.currentTime + 0.3, gain, audio };
+    }
+    const { song } = this;
+    // After a pause it goes on from here, without catching up.
+    song.at = Math.max(song.at, audio.currentTime);
+    while (song.at < audio.currentTime + AHEAD) {
+      const [frequency, ms] = song.notes[song.next]!;
+      if (frequency > 0) {
+        const tone = audio.createOscillator();
+        tone.type = MUSIC_WAVE;
+        tone.frequency.value = frequency;
+        tone.connect(song.gain);
+        tone.start(song.at);
+        // A little apart, so that repeated notes are heard as such.
+        tone.stop(song.at + (ms / 1000) * 0.85);
+      }
+      song.at += ms / 1000;
+      song.next++;
+      if (song.next === song.notes.length) {
+        song.next = 0;
+        song.at += TUNES[song.name].rest;
+      }
+    }
+  }
 
   play: Beep = (name) => {
     const { audio } = this;

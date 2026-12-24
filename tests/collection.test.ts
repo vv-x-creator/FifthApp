@@ -25,7 +25,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => { setLanguage('fi'); vi.restoreAllMocks(); });
 
 function phone(name: string, changes: Partial<Save> = {}, pet: Partial<Pet> = {}) {
-  const save: Save = { ...newSave(clock, 'en'), surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher'], coins: 100, ...changes };
+  const save: Save = { ...newSave(clock, 'en'), cups: { told: 1e6, seen: 1e6 }, surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher'], coins: 100, ...changes };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...pet };
   // No tasks for today, so that they can't interrupt.
   save.daily = { day: Math.floor(NOON / DAY), tasks: [], done: [] };
@@ -54,8 +54,8 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
 // --- The collection ---
 
 it('has a picture that fits for everything there is to collect', () => {
-  expect(new Set(BOOK_ITEMS).size).toBe(24);
-  expect(new Set(BOOK_ITEMS.map((item) => BOOK_SPRITES[item].join('\n'))).size).toBe(24);
+  expect(new Set(BOOK_ITEMS).size).toBe(36);
+  expect(new Set(BOOK_ITEMS.map((item) => BOOK_SPRITES[item].join('\n'))).size).toBe(36);
   for (const item of BOOK_ITEMS) {
     expect(BOOK_SPRITES[item].length, item).toBeLessThanOrEqual(14);
     for (const row of BOOK_SPRITES[item]) { expect(row.length, item).toBeLessThanOrEqual(20); expect(row).toMatch(/^[#o.]+$/); }
@@ -279,11 +279,12 @@ it('greets a relative there, with a joy once a day', async () => {
   const go = (p: Phone, who: string) => { p.app.home(); choose(p.app, 'more', 'FAMILY', 'SHARED YARD'); while (!p.app.describe().includes(who)) p.press('A'); };
   go(a, 'VILLE');
   const before = a.app.pet.happy;
-  a.press('B');
+  const greet = () => { a.press('B'); pick(a.app, 'SAY HELLO'); };
+  greet();
   expect(a.app.pet.happy).toBeGreaterThan(before);
   a.wait(3500);
   const after = a.app.pet.happy;
-  a.press('B');
+  greet();
   a.wait(500);
   expect(a.app.pet.happy).toBeLessThanOrEqual(after);
   // Nobody to greet while the relative is on holiday.
@@ -316,8 +317,7 @@ it('draws the yard at every time of year, whatever stands there', async () => {
     choose(a.app, 'more', 'FAMILY', 'SHARED YARD');
     for (let i = 0; i < 3; i++) { a.wait(1000); const s = new Screen(); a.app.draw(s); seen.add(s.pixels.join('')); a.press('A'); }
   }
-  // The common tree looks the same in spring and in summer.
-  expect(seen.size).toBe(14);
+  expect(seen.size).toBe(15);
   for (const item of YARD_ITEMS) for (const time of [0, 777, 1555]) {
     const s = new Screen();
     drawYardItem(s, item, 48, 74, time, clock);

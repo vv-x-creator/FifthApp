@@ -28,7 +28,7 @@ export function openDuels(app: App, family: FamilyClient, back: () => void): voi
   back();
   if (app.onHoliday) return refuse(t().holiday.away);
   if (!family.knowsDuels) return refuse(t().family.offline);
-  if (!family.relatives.length) return refuse(t().family.alone);
+  if (!family.company.length) return refuse(t().family.alone);
   if (!isAlive(app.pet)) return refuse(t().refusals['STILL AN EGG']);
   const again = () => openDuels(app, family, back);
   app.beep('confirm');
@@ -51,9 +51,9 @@ function chooseRival(app: App, family: FamilyClient, back: () => void): void {
     app.say(text);
     app.beep('refuse');
   };
-  if (!family.relatives.length) return back(); // the last one left during the game
+  if (!family.company.length) return back(); // the last one left during the game
   app.beep('confirm');
-  app.go(new ListScene(app, t().duel.who, back, family.relatives.map((member) => ({
+  app.go(new ListScene(app, t().duel.who, back, family.company.map((member) => ({
     label: member.nick,
     note: () => (family.isDuelling(member) ? t().duel.waiting : member.card.away ? t().holiday.away : ''),
     run: () => {

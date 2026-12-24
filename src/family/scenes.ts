@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { GIFT_HAPPY, VISIT_HAPPY } from '../sim/config';
 import { cheer, isAlive, type Pet } from '../sim/pet';
 import { ChallengeScene } from './challenge';
+import { CupScene } from './cup';
 import type { Bond, FamilyClient } from './client';
 import { openBalls } from './ball';
 import { openCards } from './cards';
@@ -90,23 +91,35 @@ function openTogether(app: App, family: FamilyClient, back: () => void, index = 
       note: () => (family.weekend ? `${family.weekend.total}/${family.weekend.goal}` : ''),
       run: () => { app.beep('confirm'); app.go(new WeekendScene(app, family, again(2))); },
     },
+    {
+      label: t().cup.title,
+      note: () => (family.cup?.running ? t().cup.on : ''),
+      run: () => {
+        if (!family.cup) {
+          app.say(words.offline);
+          return app.beep('refuse');
+        }
+        app.beep('confirm');
+        app.go(new CupScene(app, family, again(3)));
+      },
+    },
   ], index));
 }
 
 function openRelatives(app: App, family: FamilyClient, back: () => void): void {
-  const { relatives } = family;
+  const { company } = family;
   const words = t().family;
   const refuse = (text: string) => {
     app.say(text);
     app.beep('refuse');
   };
   if (app.onHoliday) return refuse(t().holiday.away);
-  if (!relatives.length) {
+  if (!company.length) {
     back(); // the last one may have left during a visit
     return refuse(family.offline ? words.offline : words.alone);
   }
   app.beep('confirm');
-  app.go(new ListScene(app, words.visit, back, relatives.map((member) => ({
+  app.go(new ListScene(app, words.visit, back, company.map((member) => ({
     label: member.nick,
     note: () => (member.card.away ? t().holiday.away : t().friends.notes[family.bondWith(member)]),
     run: () => {
@@ -257,7 +270,19 @@ class VisitScene implements Scene {
           app.go(new PartyScene(app, guestPet(member), strong, () => app.go(this)));
         });
       },
-    }]));
+    }, ...(family.canShareEgg(member) ? [{
+      label: t().egg.title,
+      run: () => {
+        if (app.save.egg.asked.includes(member.id)) {
+          app.say(t().egg.waiting);
+          return app.beep('refuse');
+        }
+        family.askForEgg(member);
+        app.go(this);
+        app.say(t().egg.sent);
+        app.beep('good');
+      },
+    }] : [])]));
   }
 
   tick(ms: number): void {

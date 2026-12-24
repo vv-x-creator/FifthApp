@@ -1,11 +1,15 @@
 import type { App } from '../app/app';
-import type { Scene } from '../app/scenes';
-import { onSale } from '../app/seasons';
+import type { TuneName } from '../app/music';
+import { drawPlant, PLANTS } from '../app/patch';
+import { SEEDS } from '../app/save';
+import { ListScene, type Scene } from '../app/scenes';
+import { onSale, seasonAt } from '../app/seasons';
+import { isChristmas } from '../app/wardrobe';
 import { drawBuild } from '../display/builds';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { HEART } from '../display/sprites';
-import { drawFamilyTree, drawYard, drawYardItem } from '../display/yard-view';
+import { HEART, TROPHY } from '../display/sprites';
+import { drawFamilyTree, drawYard, drawYardFeast, drawYardItem } from '../display/yard-view';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { GARDEN_HAPPY } from '../sim/config';
@@ -14,6 +18,7 @@ import { tidyYard, toggleYard, YARD_ITEMS, yardPrice, yardSeason, type YardItem 
 import type { FamilyClient } from './client';
 import { guestPet } from './guest';
 import { weekendOf, type Member } from './protocol';
+import { HideScene, isSnowy } from './yard-game';
 
 const FLOOR = 74;
 /** Everyone has this much of the yard. */
@@ -21,6 +26,9 @@ const PLOT = 72;
 /** Where the three things stand, in the order they were brought. */
 const PLACES = [15, 57, 36];
 const GREET_MS = 3200;
+const WATER_MS = 1800;
+/** No glass over the plants here, even in winter: it would hide too much. */
+const SUMMER = Date.UTC(2026, 6, 1);
 /** How long the latest thing built together stays by the tree. */
 const BUILT_WEEKS = 3;
 
@@ -31,11 +39,13 @@ function drawThings(s: Screen, items: readonly YardItem[], left: number, time: n
 
 /** A long yard with a tree in common, and then a corner for everyone in the family. */
 export class YardScene implements Scene {
+  readonly tune: TuneName = 'yard';
   private time = 0;
   /** How far along the view has got, on its way to the chosen plot. */
   private from = -(WIDTH - PLOT) / 2;
   private greeting = 0;
   private shaking = 0;
+  private watering = 0;
 
   /** `at` counts from the common tree, which is 0. */
   constructor(private readonly app: App, private readonly family: FamilyClient, private readonly back: () => void, private at = 0) {
@@ -87,21 +97,48 @@ export class YardScene implements Scene {
       const { at } = this;
       return app.go(new YardShopScene(app, () => app.go(new YardScene(app, this.family, this.back, at))));
     }
-    if (this.greeting <= 0) this.greet(member);
+    if (this.greeting <= 0) this.choose(member);
   }
 
-  private greet(member: Member): void {
-    const { app } = this;
-    const { pet } = app;
-    const { refusals } = t();
-    const why = app.onHoliday || member.card.away ? t().holiday.away
-      : pet.stage === 'egg' || member.card.stage === 'egg' ? refusals['STILL AN EGG']
-        : !isAlive(pet) || member.card.stage === 'dead' ? refusals.GONE
-          : pet.sleep !== 'awake' ? refusals.ASLEEP : null;
+  /** What to do in a neighbour's corner. */
+  private choose(member: Member): void {
+    const { app, family } = this;
+    const why = this.whyNot(member);
     if (why) {
       app.say(why);
       return app.beep('refuse');
     }
+    app.beep('confirm');
+    const again = () => app.go(new YardScene(app, family, this.back, this.at));
+    app.go(new ListScene(app, member.nick, again, [
+      { label: t().yard.greet, run: () => { app.go(this); this.greet(); } },
+      { label: isSnowy(app.now()) ? t().hide.snow : t().hide.title, run: () => { app.beep('confirm'); app.go(new HideScene(app, family, member, again)); } },
+      ...(family.thirsty(member) ? [{
+        label: t().favours.water,
+        run: () => {
+          family.water(member);
+          app.go(this);
+          this.watering = WATER_MS;
+          app.beep('good');
+        },
+      }] : []),
+    ]));
+  }
+
+  /** What keeps the two pets from meeting just now. */
+  private whyNot(member: Member): string | null {
+    const { app } = this;
+    const { pet } = app;
+    const { refusals } = t();
+    return app.onHoliday || member.card.away ? t().holiday.away
+      : pet.stage === 'egg' || member.card.stage === 'egg' ? refusals['STILL AN EGG']
+        : !isAlive(pet) || member.card.stage === 'dead' ? refusals.GONE
+          : pet.sleep !== 'awake' ? refusals.ASLEEP : null;
+  }
+
+  private greet(): void {
+    const { app } = this;
+    const { pet } = app;
     this.greeting = GREET_MS;
     app.beep('good');
     const { yard } = app.save;
@@ -113,6 +150,7 @@ export class YardScene implements Scene {
     this.time += ms;
     this.greeting = Math.max(0, this.greeting - ms);
     this.shaking = Math.max(0, this.shaking - ms);
+    this.watering = Math.max(0, this.watering - ms);
     // Someone may have left the family meanwhile.
     if (this.at > this.members.length) this.at = 0;
     this.from += (this.target - this.from) * Math.min(1, ms / 170);
@@ -133,10 +171,24 @@ export class YardScene implements Scene {
     if (built) drawBuild(s, built, 1, time, left + 56, FLOOR, 0.45);
   }
 
+  /** Whatever grows in the member's garden can be seen, and watered, here. */
+  private drawPlant(s: Screen, member: Member, x: number): void {
+    const { patch } = this.app.save;
+    const plant = this.isMine(member) ? patch && { ...patch } : member.card.plant;
+    const seed = SEEDS.find((known) => known === plant?.seed);
+    if (!seed) return;
+    drawPlant(s, seed, Math.min(1, plant!.growth / PLANTS[seed].days), x, FLOOR, this.time, SUMMER);
+    if (this.watering > 0 && member === this.member) for (let i = 0; i < 8; i++) s.rect(x - 7 + (i % 4) * 4, FLOOR - 38 + ((this.time / 16 + i * 9) % 34), 1, 3);
+  }
+
   private drawPlot(s: Screen, member: Member, left: number, i: number): void {
     const { time, app } = this;
     const mine = this.isMine(member);
     drawThings(s, mine ? app.save.yard.placed : tidyYard(member.card.yard), left, time, app.now());
+    this.drawPlant(s, member, left + 25);
+    // The latest tournament's trophy stays with its winner until the next one.
+    const { cup } = this.family;
+    if (cup && !cup.running && cup.winners.includes(member.id)) s.sprite(TROPHY, left + 60, FLOOR - 10 - TROPHY.length);
     if (this.isAway(member)) {
       // A sign to say where it is.
       const { away } = t().holiday;
@@ -175,6 +227,8 @@ export class YardScene implements Scene {
   draw(s: Screen): void {
     const { app, time, from, members } = this;
     drawYard(s, from, FLOOR, time, app.now(), members.length + 1, PLOT);
+    const season = seasonAt(app.now()) ?? (isChristmas(app.now()) ? 'christmas' : null);
+    if (season) drawYardFeast(s, season, from, FLOOR, time);
     const left = (i: number) => Math.round(i * PLOT - from);
     if (left(0) > -PLOT) this.drawCommon(s, left(0));
     members.forEach((member, i) => { const x = left(i + 1); if (x > -PLOT && x < WIDTH) this.drawPlot(s, member, x, i); });

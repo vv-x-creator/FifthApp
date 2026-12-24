@@ -121,7 +121,7 @@
         <input id="family-nick" maxlength="10" autocomplete="off" autocapitalize="words" spellcheck="false" />
         <button type="button" id="family-create" data-t="familyCreate"></button>
         <label for="family-code" data-t="familyCode"></label>
-        <input id="family-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <input id="family-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" />
         <button type="button" id="family-join" data-t="familyJoin"></button>
         <p class="small" data-t="familyPrivacy"></p>
       </div>
@@ -130,6 +130,19 @@
         <p id="family-invite"></p>
         <button type="button" id="family-share" data-t="familyShare"></button>
         <p><span data-t="familyMembers"></span> <strong id="family-members"></strong></p>
+        <h2 data-t="friendsTitle"></h2>
+        <p data-t="friendsWhy"></p>
+        <ul id="friend-list"></ul>
+        <p id="friend-none" class="small" data-t="friendNone"></p>
+        <button type="button" id="friend-make" data-t="friendMake"></button>
+        <div id="friend-own" hidden>
+          <p id="friend-own-code"></p>
+          <p class="small" data-t="friendOnce"></p>
+          <button type="button" id="friend-share" data-t="friendShare"></button>
+        </div>
+        <label for="friend-code" data-t="friendCode"></label>
+        <input id="friend-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <button type="button" id="friend-add" data-t="friendAdd"></button>
         <button type="button" id="family-leave" class="plain" data-t="familyLeave"></button>
       </div>
       <p id="family-message" role="alert"></p>

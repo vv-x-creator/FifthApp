@@ -2,16 +2,25 @@
 export const FISH_KINDS = ['perch', 'roach', 'vendace', 'bream', 'pike', 'zander', 'whitefish', 'trout', 'salmon', 'burbot', 'goldfish', 'boot'] as const;
 export const PLANT_KINDS = ['strawberry', 'sunflower', 'pumpkin'] as const;
 export const FIND_KINDS = ['feather', 'acorn', 'cone', 'shell', 'clover', 'ladybird', 'snail', 'leaf', 'stone'] as const;
-export const BOOK = { fish: FISH_KINDS, nature: [...PLANT_KINDS, ...FIND_KINDS] } as const;
+/** What there is to bring home from each place. */
+export const SOUVENIRS = {
+  lapland: ['bell', 'antler', 'cup', 'mitten'],
+  islands: ['lighthouse', 'anchor', 'gull', 'bottle'],
+  city: ['tram', 'ticket', 'snowglobe', 'pretzel'],
+} as const;
+export type Place = keyof typeof SOUVENIRS;
+export const PLACES = Object.keys(SOUVENIRS) as Place[];
+export type Souvenir = (typeof SOUVENIRS)[Place][number];
+export const BOOK = { fish: FISH_KINDS, nature: [...PLANT_KINDS, ...FIND_KINDS], trips: [...SOUVENIRS.lapland, ...SOUVENIRS.islands, ...SOUVENIRS.city] } as const;
 export type BookPage = keyof typeof BOOK;
 export type FishKind = (typeof FISH_KINDS)[number];
 export type FindKind = (typeof FIND_KINDS)[number];
-export type BookItem = FishKind | FindKind | (typeof PLANT_KINDS)[number];
+export type BookItem = Souvenir | FishKind | FindKind | (typeof PLANT_KINDS)[number];
 /** How many of each there are. */
 export type Book = Partial<Record<BookItem, number>>;
 
-export const BOOK_ITEMS: readonly BookItem[] = [...BOOK.fish, ...BOOK.nature];
-export const pageOf = (item: BookItem): BookPage => ((FISH_KINDS as readonly string[]).includes(item) ? 'fish' : 'nature');
+export const BOOK_ITEMS: readonly BookItem[] = [...BOOK.fish, ...BOOK.nature, ...BOOK.trips];
+export const pageOf = (item: BookItem): BookPage => (Object.keys(BOOK) as BookPage[]).find((page) => (BOOK[page] as readonly string[]).includes(item))!;
 export const isBookItem = (value: unknown): value is BookItem => BOOK_ITEMS.includes(value as BookItem);
 export const collected = (book: Book, page: BookPage): number => BOOK[page].filter((item) => book[item]).length;
 export const isFull = (book: Book, page: BookPage): boolean => collected(book, page) === BOOK[page].length;
@@ -41,6 +50,13 @@ export function nextFish(rng: () => number, now: number): FishKind {
 export function nextFind(rng: () => number, book: Book): FindKind {
   const missing = FIND_KINDS.filter((item) => !book[item]);
   const among = missing.length && rng() < 0.6 ? missing : FIND_KINDS;
+  return among[Math.floor(rng() * among.length)]!;
+}
+
+/** What the pet brings home. Something new, as long as the place has anything new left. */
+export function nextSouvenir(rng: () => number, place: Place, book: Book): Souvenir {
+  const missing = SOUVENIRS[place].filter((item) => !book[item]);
+  const among: readonly Souvenir[] = missing.length ? missing : SOUVENIRS[place];
   return among[Math.floor(rng() * among.length)]!;
 }
 

@@ -1,8 +1,9 @@
+import type { SeasonId } from '../app/seasons';
 import type { YardItem } from '../yard';
 import { noise } from './moments';
 import { isDark } from './room';
-import { WIDTH, type Screen } from './screen';
-import { BLUE_CROSS, LANTERN_PUMPKIN, MOON, STAR, SUN, TREE } from './sprites';
+import { WIDTH, type Screen, type Sprite } from './screen';
+import { BALLOON, BAT, BLUE_CROSS, CANDLE, EASTER_EGG, GIFT_SPRITES, HEART, LANTERN_PUMPKIN, MOON, SLEDGE, STAR, SUN, TREE } from './sprites';
 
 /** One thing in a corner of the yard, standing on `floor` with its middle at `x`. At most 24 wide. */
 export function drawYardItem(s: Screen, item: YardItem, x: number, floor: number, time: number, now: number): void {
@@ -126,6 +127,52 @@ export function drawYard(s: Screen, from: number, floor: number, time: number, n
     for (const [dx, up] of [[-3, 7], [1, 9], [2, 4], [-1, 3]] as const) s.set(x + dx, floor - up);
   }
   if (winter) for (let i = 0; i < 16; i++) s.set((((noise(i + 40) * WIDTH - from * 0.6) % WIDTH) + WIDTH) % WIDTH, 12 + ((time / (50 + (i % 4) * 12) + noise(i) * 60) % (floor - 13)));
+}
+
+/** What each feast puts along the fence: a picture, how far apart, and how high up. */
+const GARLANDS: Partial<Record<SeasonId, { sprite: Sprite; every: number; up: number }>> = {
+  valentine: { sprite: HEART, every: 18, up: 12 },
+  shrove: { sprite: SLEDGE, every: 72, up: 13 },
+  easter: { sprite: EASTER_EGG, every: 24, up: 13 },
+  vappu: { sprite: BALLOON, every: 24, up: 9 },
+  mothers: { sprite: GIFT_SPRITES.flower, every: 18, up: 12 },
+  midsummer: { sprite: GIFT_SPRITES.flower, every: 24, up: 12 },
+  halloween: { sprite: LANTERN_PUMPKIN, every: 36, up: 12 },
+  fathers: { sprite: BLUE_CROSS, every: 36, up: 12 },
+  independence: { sprite: CANDLE, every: 18, up: 8 },
+};
+
+/** The yard is decorated for the family's feasts. Drawn after the fence, and before what stands in front of it. */
+export function drawYardFeast(s: Screen, season: SeasonId | 'christmas', from: number, floor: number, time: number): void {
+  const along = (every: number, draw: (x: number, i: number) => void) => {
+    for (let i = Math.floor(from / every) - 1; i * every - from < WIDTH + every; i++) draw(Math.round(i * every - from), i);
+  };
+  const odd = (i: number) => ((i % 2) + 2) % 2;
+  const garland = season === 'christmas' ? undefined : GARLANDS[season];
+  if (garland) along(garland.every, (x, i) => {
+    const float = garland.sprite === BALLOON ? Math.round(Math.sin(time / 600 + i)) : 0;
+    s.sprite(garland.sprite, x + 6, floor - garland.up - garland.sprite.length + float);
+  });
+  if (season === 'christmas' || season === 'crayfish' || season === 'midsummer') {
+    // A string between poles, with lights or lanterns on it.
+    along(36, (x) => {
+      s.rect(x, floor - 26, 1, 26);
+      for (let i = 0; i < 36; i++) s.set(x + i, floor - 26 + Math.sin((i / 36) * Math.PI) * 5);
+    });
+    along(9, (x, i) => {
+      const at = (((i % 4) + 4) % 4) / 4;
+      const y = floor - 25 + Math.sin(at * Math.PI) * 5;
+      if (season === 'christmas') { if ((Math.floor(time / 500) + i) % 2) s.rect(x - 1, y, 3, 3); else s.frame(x - 1, y, 3, 3); }
+      else if (odd(i)) { s.rect(x - 2, y, 5, 1); s.frame(x - 3, y + 1, 7, 5); s.rect(x - 2, y + 6, 5, 1); }
+    });
+  }
+  if (season === 'halloween') for (let i = 0; i < 2; i++) s.sprite(BAT[Math.floor(time / 160 + i) % 2]!, ((time / (24 + i * 9) + i * 60) % (WIDTH + 30)) - 15, 20 + i * 11 + Math.sin(time / 300 + i) * 4);
+  if (season === 'newyear') for (let i = 0; i < 3; i++) {
+    const age = ((time + i * 700) % 2100) / 2100;
+    const round = Math.floor((time + i * 700) / 2100);
+    const [x, y] = [14 + noise(i * 7 + round) * 68, 18 + noise(i * 5 + round + 3) * 14];
+    for (let k = 0; k < 10; k++) { const r = age * 13; if (age < 0.7 || k % 2) s.set(x + Math.cos(k * 0.63) * r, y + Math.sin(k * 0.63) * r + age * age * 5); }
+  }
 }
 
 /** The family's own tree. It grows with every goal reached together, and has a heart for each member. */

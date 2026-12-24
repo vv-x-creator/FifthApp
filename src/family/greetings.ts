@@ -4,10 +4,12 @@ import { isChristmas } from '../app/wardrobe';
 /** What a postcard can say. Ready-made, so that nobody has to read anything else. The words are in i18n.ts. */
 const ALWAYS = ['morning', 'night', 'miss', 'hug', 'congrats', 'thanks', 'luck', 'visit'] as const;
 const SEASONAL = ['christmas', 'newyear', 'valentine', 'shrove', 'easter', 'vappu', 'mothers', 'midsummer', 'halloween', 'fathers', 'independence'] as const;
-export const GREETINGS = [...ALWAYS, ...SEASONAL];
+/** Sent by the game itself, to someone who has just become a friend. */
+export const HELLO = 'friends';
+export const GREETINGS = [...ALWAYS, ...SEASONAL, HELLO] as const;
 export type Greeting = (typeof GREETINGS)[number];
 
-export const isGreeting = (text: string): text is Greeting => (GREETINGS as string[]).includes(text);
+export const isGreeting = (text: string): text is Greeting => (GREETINGS as readonly string[]).includes(text);
 
 /** What there is to say just now, with the season's greetings first. */
 export function greetingsAt(now: number): Greeting[] {

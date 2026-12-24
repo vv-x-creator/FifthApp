@@ -149,3 +149,17 @@ CREATE TABLE IF NOT EXISTS backups (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS backups_by_at ON backups (at);
+-- Friends from different families. One row per pair, whose ids are in order.
+CREATE TABLE IF NOT EXISTS friendships (
+  one TEXT NOT NULL,
+  two TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (one, two)
+);
+CREATE INDEX IF NOT EXISTS friendships_by_two ON friendships (two);
+-- Codes that make friends. Each member has one at most, and it works once.
+CREATE TABLE IF NOT EXISTS friend_codes (
+  member TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  at INTEGER NOT NULL
+);

@@ -140,6 +140,7 @@ function frame(time: number): void {
     // Long gaps (a hidden tab) must not fast-forward a minigame; the pet catches up by clock.
     app.tick(passed);
     paint();
+    beeper.hum(app.tune);
   } catch (error) {
     console.error(error);
     app.home();

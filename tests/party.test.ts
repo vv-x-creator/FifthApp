@@ -154,7 +154,7 @@ it('passes out on the floor, and wakes with a headache', () => {
 it('is settled from the settings, and leaves no trace when turned off', () => {
   const game = play({}, { drunk: 60, hangover: 100, chocolate: 2 });
   choose(game.app, 'more', 'SETTINGS');
-  game.press('AAAA');
+  game.press('AAAAA');
   expect(game.app.describe()).toBe('SETTINGS menu: AGE');
   game.press('B');
   expect(game.state.asked).toBe(1);

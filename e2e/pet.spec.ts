@@ -163,18 +163,20 @@ test('shares a picture through the phone, or saves it where sharing is missing',
 
 test('makes sound from the very first tap, even in silent mode', async ({ page }) => {
   await page.addInitScript(() => {
-    const log = { tones: 0, session: { type: 'auto' } };
+    const log = { tones: 0, music: 0, session: { type: 'auto' } };
     Object.assign(window, { log });
     Object.defineProperty(navigator, 'audioSession', { value: log.session });
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
-      if (this.context.state === 'running') log.tones++;
+      if (this.context.state === 'running') log[this.type === 'triangle' ? 'music' : 'tones']++;
       start.call(this, when);
     };
   });
   await begin(page); // the only tap so far skips the introduction
   await expect.poll(() => page.evaluate(() => (window as unknown as { log: object }).log))
-    .toEqual({ tones: 1, session: { type: 'playback' } });
+    .toEqual({ tones: 1, music: expect.any(Number), session: { type: 'playback' } });
+  // There is also a melody going on.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { log: { music: number } }).log.music)).toBeGreaterThan(2);
 
   // Leave the app and come back.
   await page.evaluate(() => {
@@ -327,10 +329,10 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await openFamily(ville);
   await ville.locator('#family-nick').fill('Ville');
   await ville.locator('#family-code').fill('AAAA-AAAA');
-  await ville.getByRole('button', { name: 'Liity perheeseen' }).tap();
+  await ville.getByRole('button', { name: 'Liity koodilla' }).tap();
   await expect(ville.locator('#family-message')).toContainText('Koodilla ei löydy perhettä');
   await ville.locator('#family-code').fill(code!);
-  await ville.getByRole('button', { name: 'Liity perheeseen' }).tap();
+  await ville.getByRole('button', { name: 'Liity koodilla' }).tap();
   await expect(ville.locator('#family-members')).toHaveText('VILLE, ÄITI');
   await ville.getByRole('button', { name: 'Sulje' }).tap();
 
@@ -382,7 +384,7 @@ test('two relatives see the New Year in together, with fireworks over the page',
     await more(page, 'PERHE');
     await page.locator('#family-nick').fill(nick);
     if (code) await page.locator('#family-code').fill(code);
-    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
     await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
     const invite = await page.locator('#family-invite').textContent();
     await page.getByRole('button', { name: 'Sulje' }).tap();
@@ -613,7 +615,7 @@ test('relatives send a postcard and play ball', async ({ browser }) => {
     await more(page, 'PERHE');
     await page.locator('#family-nick').fill(nick);
     if (code) await page.locator('#family-code').fill(code);
-    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
     await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
     code = (await page.locator('#family-invite').textContent())!;
     await page.getByRole('button', { name: 'Sulje' }).tap();
@@ -647,7 +649,7 @@ test('relatives share a yard, and give things to each other\'s collections', asy
     await more(page, 'PERHE');
     await page.locator('#family-nick').fill(nick);
     if (code) await page.locator('#family-code').fill(code);
-    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
     await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
     code = (await page.locator('#family-invite').textContent())!;
     await page.getByRole('button', { name: 'Sulje' }).tap();
@@ -691,4 +693,56 @@ test('reminds of the backup code once, and shows it', async ({ browser }) => {
   await page.reload();
   await page.waitForTimeout(5000);
   await expect(status(page)).toContainText('LUNA (aikuinen)');
+});
+
+test('players from two families become friends with a code, and stop being ones', async ({ browser }) => {
+  const [äiti, noora] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'KISU')];
+  await more(äiti, 'PERHE');
+  await äiti.locator('#family-nick').fill('Äiti');
+  await äiti.getByRole('button', { name: 'Perusta uusi perhe' }).tap();
+  await expect(äiti.locator('#friend-none')).toBeVisible();
+  await äiti.getByRole('button', { name: 'Tee kaverikoodi' }).tap();
+  await expect(äiti.locator('#friend-own-code')).toHaveText(/^\w{5}-\w{5}$/);
+  const code = (await äiti.locator('#friend-own-code').textContent())!;
+  await äiti.getByRole('button', { name: 'Sulje' }).tap();
+
+  // Without a family of one's own.
+  await more(noora, 'PERHE');
+  await noora.locator('#family-nick').fill('Noora');
+  await noora.locator('#family-code').fill('AAAAA-AAAAA');
+  await noora.getByRole('button', { name: 'Liity koodilla' }).tap();
+  await expect(noora.locator('#family-message')).toContainText('Koodilla ei löydy kaveria');
+  await expect(noora.locator('#family-code')).toBeVisible();
+  await noora.locator('#family-code').fill(code.toLowerCase());
+  await noora.getByRole('button', { name: 'Liity koodilla' }).tap();
+  await expect(noora.locator('#friend-list')).toContainText('ÄITI');
+  await expect(noora.locator('#family-members')).toHaveText('NOORA');
+  await expect.poll(() => noora.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).family.cards.length)).toBe(0);
+
+  // Äiti hears of it at once.
+  await äiti.reload();
+  await expect(status(äiti)).toContainText('NOORA');
+  await expect(status(äiti)).toContainText('OLLAAN KAVEREITA!');
+
+  await noora.getByRole('button', { name: 'Poista: ÄITI' }).tap();
+  await noora.getByRole('button', { name: 'Kyllä, poista: ÄITI' }).tap();
+  await expect(noora.locator('#friend-none')).toBeVisible();
+});
+
+test('a pet goes on a trip and stays there over a reload', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA');
+  await more(page, 'KOTI', 'MATKALLE', 'LAPPI');
+  await expect(status(page)).toContainText('PALAA 3 TUNNIN PÄÄSTÄ');
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('LAPPI. KOTONA');
+  await page.reload();
+  await expect(status(page)).toContainText('LAPPI. KOTONA');
+  // Back when the time is up.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('pet-save')!);
+    localStorage.setItem('pet-save', JSON.stringify({ ...save, trip: { ...save.trip, until: Date.now() - 1000 } }));
+  });
+  await page.reload();
+  await expect(status(page)).toContainText(/KOTONA TAAS! UUSI: /);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pet-save')!).book).length)).toBe(1);
 });

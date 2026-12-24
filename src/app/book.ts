@@ -1,4 +1,4 @@
-import { BOOK, collected, isRare, pageOf, PLANT_KINDS, type BookItem, type BookPage } from '../book';
+import { BOOK, collected, isRare, pageOf, PLACES, PLANT_KINDS, SOUVENIRS, type BookItem, type BookPage } from '../book';
 import { BOOK_SPRITES } from '../display/finds';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
@@ -100,7 +100,8 @@ class ItemScene implements Scene {
   private get lines(): string[] {
     const words = t().book;
     const { item, many } = this;
-    const how = pageOf(item) === 'fish' ? words.how.fish : (PLANT_KINDS as readonly string[]).includes(item) ? words.how.plant : words.how.find;
+    const page = pageOf(item);
+    const how = page === 'fish' ? words.how.fish : (PLANT_KINDS as readonly string[]).includes(item) ? words.how.plant : page === 'trips' ? words.how[PLACES.find((place) => (SOUVENIRS[place] as readonly string[]).includes(item))!] : words.how.find;
     if (!many) return [words.unknown, isRare(item) ? words.rare : '', how];
     return [words.names[item], isRare(item) ? words.rare : '', words.count(many)];
   }
@@ -133,11 +134,11 @@ function chooseReceiver(app: App, item: BookItem, back: () => void): void {
     app.say(text);
     app.beep('refuse');
   };
-  if (!family?.relatives.length) return refuse(family?.offline && app.save.family ? t().family.offline : t().family.alone);
+  if (!family?.company.length) return refuse(family?.offline && app.save.family ? t().family.offline : t().family.alone);
   if (!family.knowsCards) return refuse(t().family.offline);
   if ((app.save.book[item] ?? 0) < 2) return refuse(words.only);
   app.beep('confirm');
-  app.go(new ListScene(app, t().cards.who, back, family.relatives.map((member) => ({
+  app.go(new ListScene(app, t().cards.who, back, family.company.map((member) => ({
     label: member.nick,
     run: () => {
       // The last spare one may have gone to somebody else.

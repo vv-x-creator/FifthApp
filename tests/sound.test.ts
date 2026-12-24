@@ -71,3 +71,31 @@ it('recovers within two taps if audio dies without warning', () => {
   expect(fresh!.tones).toBe(2);
   expect(FakeAudio.all).toHaveLength(2);
 });
+
+it('plays a melody a little ahead, and drops it when it ends or changes', () => {
+  const beeper = new Beeper();
+  beeper.hum('home');
+  expect(FakeAudio.all).toHaveLength(0); // never before a tap
+  tap(beeper);
+  const audio = FakeAudio.all[0]!;
+  const before = audio.tones;
+  beeper.hum('game');
+  const first = audio.tones - before;
+  expect(first).toBeGreaterThan(0);
+  expect(first).toBeLessThan(6);
+  beeper.hum('game');
+  expect(audio.tones - before).toBe(first);
+  vi.advanceTimersByTime(1000);
+  beeper.hum('game');
+  expect(audio.tones - before).toBeGreaterThan(first);
+  // After a long pause it doesn't play everything that was missed.
+  const paused = audio.tones;
+  vi.advanceTimersByTime(600_000);
+  beeper.hum('game');
+  expect(audio.tones - paused).toBeLessThan(8);
+  const stopped = audio.tones;
+  beeper.hum(null);
+  vi.advanceTimersByTime(5000);
+  beeper.hum(null);
+  expect(audio.tones).toBe(stopped);
+});

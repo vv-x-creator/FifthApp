@@ -19,7 +19,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => setLanguage('fi'));
 
 function phone(name: string, changes: Partial<Pet> = {}) {
-  const save = newSave(NOON, 'en');
+  const save = { ...newSave(NOON, 'en'), cups: { told: 1e6, seen: 1e6 } };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...changes };
   const files = new Map<string, string>();
   const app = new App({ save, now: () => clock, persist: () => {}, beep: () => {}, hourOf: () => 12 });

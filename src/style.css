@@ -119,6 +119,10 @@ dialog {
 }
 dialog::backdrop { background: #00000080; }
 dialog h1 { margin: 0 0 0.75rem; font-size: 1.25rem; }
+dialog h2 { margin: 1.5rem 0 0.5rem; font-size: 1.05rem; }
+#friend-list { margin: 0 0 0.75rem; padding: 0; list-style: none; }
+#friend-list li { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; font-weight: 700; }
+#friend-list button { width: auto; }
 dialog label, .page label { display: block; margin-bottom: 0.4rem; }
 dialog textarea, dialog input, .page textarea {
   width: 100%;
@@ -150,7 +154,7 @@ dialog input:focus-visible, .page button:focus-visible, .page textarea:focus-vis
 #family input { margin-bottom: 0.2rem; text-transform: uppercase; }
 #family p, #notify p { margin: 0 0 0.9rem; }
 #family .small, #backup .small, #notify .small, #age .small { font-size: 0.9rem; }
-#family #family-invite { font: 700 1.75rem/1.2 ui-monospace, monospace; letter-spacing: 0.05em; text-align: center; user-select: text; -webkit-user-select: text; }
+#family #family-invite, #family #friend-own-code { font: 700 1.75rem/1.2 ui-monospace, monospace; letter-spacing: 0.05em; text-align: center; user-select: text; -webkit-user-select: text; }
 #family #family-message, #notify #notify-message { min-height: 1.4em; }
 dialog button:disabled { opacity: 0.5; }
 #name-input, #age-input { font: 600 1.25rem/1.3 system-ui, sans-serif; text-transform: uppercase; }

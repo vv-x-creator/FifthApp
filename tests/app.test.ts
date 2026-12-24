@@ -86,7 +86,9 @@ it('changes sound and shell from the menu', () => {
   choose(app, 'more', 'SETTINGS', 'SOUND');
   expect(app.describe()).toBe('SETTINGS menu: SOUND OFF');
   press('AB');
-  expect(stored()).toMatchObject({ muted: true, shell: 'blue' });
+  expect(app.describe()).toBe('SETTINGS menu: MUSIC OFF');
+  press('AB');
+  expect(stored()).toMatchObject({ muted: true, music: false, shell: 'blue' });
 });
 
 it('round-trips a backup code and rejects broken ones', () => {
@@ -224,7 +226,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -271,7 +273,7 @@ it('speaks Finnish unless told otherwise, and switches from the settings', () =>
   const { app, press, stored } = setup({}, 'fi');
   expect(app.describe()).toBe('Lemmikkisi (teini): kaikki hyvin.');
   choose(app, 'more', 'ASETUKSET');
-  press('AA');
+  press('AAA');
   expect(app.describe()).toBe('Valikko ASETUKSET: KIELI SUOMI');
   press('B');
   expect(app.describe()).toBe('SETTINGS menu: LANGUAGE ENGLISH');
@@ -350,7 +352,20 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(bookKeys), ...Object.values(ways), ...Object.values(book), full(50), count(1), count(99)]) fits(text, 23);
   for (const name of Object.values(things)) { fits(found(name), 23); fits(fresh(name), 23); fits(`${name} 99`, 23); }
   for (const page of Object.values(pages)) fits(`${page} 12/12`, 19);
-  fits(`${book.title} 24/24`, 19);
+  fits(`${book.title} 36/36`, 19);
+  const { help: tripHelp, places, left: home2, keys: tripKeys, ...trip } = m.trip;
+  for (const text of [...tripHelp, ...Object.values(places).map((p) => `${p} 4/4`), home2(2, 59), home2(0, 1), ...Object.values(tripKeys), ...Object.values(trip)]) fits(text, 23);
+  fits(trip.tomorrow, 21);
+  for (const text of [...Object.values(m.favours), ...m.egg.question, ...m.egg.yes, ...m.egg.no, m.egg.next]) fits(text, 23);
+  fits(m.favours.water, 21);
+  for (const text of [m.egg.title, m.egg.sent, m.egg.waiting]) fits(text, 21);
+  fits(m.egg.next, 17);
+  const { found: hits, ...hide } = m.hide;
+  for (const text of [hide.close, `${hide.title} 10/10`, `${hide.snow} 10/10`]) fits(text, 23);
+  fits(hits(10, 10), 19);
+  const { keys: cupKeys, rules: cupRules, left: cupLeft, next: cupNext, won: cupWon, ...cup } = m.cup;
+  for (const text of [cupKeys.running, ...cupRules, cupLeft(1), cupLeft(7), cupNext('28.12.'), cupWon('ÄÄÄÄÄÄÄÄÄÄ'), ...Object.values(cup)]) fits(text, 23);
+  fits(`${cup.title} ${cup.on}`, 21);
   fits(book.only, 21);
   const { names: yardNames, keys: yardKeys, tree: yardTree, ...yard } = m.yard;
   for (const text of [...Object.values(yardKeys), ...Object.values(yard), yardTree(0), yardTree(99), ...Object.values(yardNames).map((n) => `${n} 13/13`)]) fits(text, 23);

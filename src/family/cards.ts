@@ -24,12 +24,12 @@ export function openCards(app: App, family: FamilyClient, back: () => void): voi
     app.beep('refuse');
   };
   if (!family.knowsCards) return refuse(words.offline);
-  if (!family.relatives.length) return refuse(words.alone);
+  if (!family.company.length) return refuse(words.alone);
   // The picture needs somebody in it.
   if (app.pet.stage === 'egg') return refuse(t().refusals['STILL AN EGG']);
   if (app.pet.stage === 'dead') return refuse(t().refusals.GONE);
   app.beep('confirm');
-  app.go(new ListScene(app, t().cards.who, back, family.relatives.map((member) => ({
+  app.go(new ListScene(app, t().cards.who, back, family.company.map((member) => ({
     label: member.nick,
     run: () => chooseGreeting(app, family, member, () => openCards(app, family, back), back),
   }))));
@@ -75,6 +75,7 @@ function drawCard(s: Screen, pet: Pet, text: Greeting, time: number): void {
       s.sprite(HEART, 58, 22, 5);
       break;
     case 'hug':
+    case 'friends':
       hearts(6);
       break;
     case 'congrats':
@@ -214,7 +215,7 @@ export class ReadScene implements Scene {
       app.beep('click');
       return app.home();
     }
-    if (!family.relatives.some((m) => m.id === from.id)) return app.home();
+    if (!family.company.some((m) => m.id === from.id)) return app.home();
     chooseGreeting(app, family, from, () => app.home(), () => app.home());
   }
 

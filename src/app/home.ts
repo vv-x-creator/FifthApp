@@ -12,6 +12,7 @@ import { cheer, isAlive } from '../sim/pet';
 import type { App } from './app';
 import { drawPlant, PatchScene, PLANTS } from './patch';
 import { SaunaScene } from './sauna';
+import { openTrips } from './trip';
 import { ListScene, type Scene } from './scenes';
 import { onSale } from './seasons';
 
@@ -39,6 +40,7 @@ export function openHome(app: App, back: () => void, index = 0): void {
     { label: t().sauna.title, run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); } },
     { label: words.room, run: shop(2, HOME_ITEMS.filter(isIndoors)) },
     { label: words.garden, run: shop(3, HOME_ITEMS.filter((item) => !isIndoors(item))) },
+    { label: t().trip.title, run: () => openTrips(app, again(4)) },
   ], index));
 }
 
