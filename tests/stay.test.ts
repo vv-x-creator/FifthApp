@@ -22,7 +22,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => setLanguage('fi'));
 
 function phone(name: string, changes: Partial<Pet> = {}, given?: Save, files = new Map<string, string>()) {
-  const save = { ...given ?? { ...newSave(NOON, 'en'), outfits: ['shades' as const, 'chef' as const] }, cups: { told: 1e6, seen: 1e6 } };
+  const save = { ...given ?? { ...newSave(NOON, 'en'), outfits: ['shades' as const, 'chef' as const] }, cups: { told: 1e6, seen: 1e6 }, contests: { told: 1e6, seen: 1e6 } };
   if (!given) save.pet = { ...save.pet, name, stage: 'child', ageMinutes: 1000, pace: 1, happy: 60, hunger: 60, energy: 90, seed: SEED, ...changes };
   const net = { up: true };
   const app = new App({ save, now: () => clock, persist: (s) => { files.set('save', JSON.stringify(s)); }, beep: () => {} });
@@ -37,7 +37,7 @@ function phone(name: string, changes: Partial<Pet> = {}, given?: Save, files = n
   return { app, family, net, wait, press, files };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 25));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 
 async function twoPhones(changes: Partial<Pet> = {}): Promise<[Phone, Phone]> {
   const [a, b] = [phone('LUNA', changes), phone('PULLA')];

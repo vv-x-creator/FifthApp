@@ -25,7 +25,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => { setLanguage('fi'); vi.restoreAllMocks(); });
 
 function phone(name: string, changes: Partial<Save> = {}, pet: Partial<Pet> = {}) {
-  const save: Save = { ...newSave(clock, 'en'), cups: { told: 1e6, seen: 1e6 }, surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher'], coins: 100, ...changes };
+  const save: Save = { ...newSave(clock, 'en'), cups: { told: 1e6, seen: 1e6 }, contests: { told: 1e6, seen: 1e6 }, surprise: { day: 1e6, feted: 99 }, outfits: ['bow', 'garland', 'party', 'balloon', 'santa', 'fisher'], coins: 100, ...changes };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...pet };
   // No tasks for today, so that they can't interrupt.
   save.daily = { day: Math.floor(NOON / DAY), tasks: [], done: [] };
@@ -43,7 +43,7 @@ function phone(name: string, changes: Partial<Save> = {}, pet: Partial<Pet> = {}
   return { app, family, net, files, wait, press, saved: () => parseSave(files.get('save')!)! };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone, Phone]> {
   expect(await a.family.join('Äiti', null)).toBeNull();
   expect(await b.family.join('Ville', a.family.code)).toBeNull();

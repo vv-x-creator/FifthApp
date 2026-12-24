@@ -6,7 +6,9 @@ const ALWAYS = ['morning', 'night', 'miss', 'hug', 'congrats', 'thanks', 'luck',
 const SEASONAL = ['christmas', 'newyear', 'valentine', 'shrove', 'easter', 'vappu', 'mothers', 'midsummer', 'halloween', 'fathers', 'independence'] as const;
 /** Sent by the game itself, to someone who has just become a friend. */
 export const HELLO = 'friends';
-export const GREETINGS = [...ALWAYS, ...SEASONAL, HELLO] as const;
+/** Only for whoever has a birthday. */
+export const BIRTHDAY_WISH = 'birthday';
+export const GREETINGS = [...ALWAYS, ...SEASONAL, HELLO, BIRTHDAY_WISH] as const;
 export type Greeting = (typeof GREETINGS)[number];
 
 export const isGreeting = (text: string): text is Greeting => (GREETINGS as readonly string[]).includes(text);

@@ -79,6 +79,7 @@ function drawCard(s: Screen, pet: Pet, text: Greeting, time: number): void {
       hearts(6);
       break;
     case 'congrats':
+    case 'birthday':
       s.sprite(GIFT_SPRITES.cake, 58, FLOOR - GIFT_SPRITES.cake.length * 2, 2);
       s.sprite(BALLOON, 52, 16 + beat);
       s.sprite(BALLOON, 82, 18 - beat);
@@ -145,7 +146,7 @@ function drawCard(s: Screen, pet: Pet, text: Greeting, time: number): void {
       drawBuild(s, 'bonfire', 1, time, 68, FLOOR, 0.8);
       break;
   }
-  drawPet(s, pet, 27, FLOOR - (text === 'hug' || text === 'congrats' ? beat * 2 : 0), pose);
+  drawPet(s, pet, 27, FLOOR - (text === 'hug' || text === 'congrats' || text === 'birthday' ? beat * 2 : 0), pose);
 }
 
 /** Nothing sticks out of the picture, and the words go below it. */

@@ -16,6 +16,8 @@ import {
   type Stay, type StayReport, type SyncRequest, type VisitKind, type WeekendKind, type WinReport,
 } from './protocol';
 
+/** The best drawing of last week's contest. */
+export interface Frame { week: number; art: string; member: Member }
 export type Trouble = FamilyError | 'offline';
 
 /** A relative's pet that is, or may come to be, in this player's care. */
@@ -175,7 +177,7 @@ export class FamilyClient {
     const sent = this.app.save.family;
     if (!sent) return;
     const { scores, visits, taken, wins, stays, duels, parts, cards, throws } = sent;
-    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, duels, parts, cards, throws, parties: true, version: GAME_VERSION };
+    const request: SyncRequest = { card: cardOf(this.app.save), scores, visits, taken, wins, stays, duels, parts, cards, throws, parties: true, birthday: this.app.save.birthday, version: GAME_VERSION };
     const reply = await this.post<{ view: FamilyView }>('/sync', request, sent.token);
 
     const { family } = this.app.save;
@@ -602,7 +604,8 @@ export class FamilyClient {
     this.reading = false;
   }
 
-  toWall = (kind: WallReport['kind'], body: string): Promise<Trouble | null> => this.askWall({ post: { id: newId(), kind, body } });
+  /** With a week, a drawing also takes part in its contest. */
+  toWall = (kind: WallReport['kind'], body: string, contest?: number): Promise<Trouble | null> => this.askWall({ post: { id: newId(), kind, body }, ...(contest && { contest }) });
   heart = ({ id }: WallPost, on: boolean): Promise<Trouble | null> => this.askWall({ heart: { id, on } });
   offWall = ({ id }: WallPost): Promise<Trouble | null> => this.askWall({ remove: id });
 
@@ -772,6 +775,19 @@ export class FamilyClient {
   nextTriumph(): number | null {
     const { family, wonWeeks } = this.app.save;
     return this.current?.challenge?.won.find((week) => week >= family!.since && !wonWeeks.includes(week)) ?? null;
+  }
+
+  /** What hangs in the family's yard this week. */
+  get frame(): Frame | null {
+    const frame = this.current?.frame;
+    const member = frame && this.members.find((m) => m.id === frame.member);
+    return member && frame.week === weekOf(this.app.now()) - 1 ? { week: frame.week, art: frame.art, member } : null;
+  }
+
+  /** A winner who hasn't been celebrated here. */
+  nextFrame(): Frame | null {
+    const { frame } = this;
+    return frame && frame.week >= this.app.save.family!.since && frame.week > this.app.save.contests.seen ? frame : null;
   }
 
   // --- Contests ------------------------------------------------------------
@@ -969,6 +985,7 @@ export class FamilyClient {
         friends: met(family.friends, to.id),
       },
     });
+    if (kind === 'play' || kind === 'party') this.app.update({ year: { ...this.app.save.year, visits: this.app.save.year.visits + 1 } });
     this.app.did(kind === 'play' || kind === 'party' ? 'visit' : 'gift');
     void this.sync();
   }

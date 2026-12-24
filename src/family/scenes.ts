@@ -20,6 +20,8 @@ import { ChallengeScene } from './challenge';
 import { CupScene } from './cup';
 import type { Bond, FamilyClient } from './client';
 import { openBalls } from './ball';
+import { ContestScene } from './contest';
+import { openBirthdays } from './feast';
 import { openCards } from './cards';
 import { openDuels } from './duel';
 import { guestPet, homeOf } from './guest';
@@ -120,6 +122,8 @@ function openTogether(app: App, family: FamilyClient, back: () => void, index = 
         app.go(new CupScene(app, family, again(3)));
       },
     },
+    { label: t().contest.title, run: () => { app.beep('confirm'); app.go(new ContestScene(app, family, again(4))); } },
+    { label: t().feast.title, run: () => openBirthdays(app, family, again(5)) },
   ], index));
 }
 

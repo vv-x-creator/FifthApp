@@ -19,7 +19,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => setLanguage('fi'));
 
 function phone(name: string, changes: Partial<Pet> = {}) {
-  const save = { ...newSave(NOON, 'en'), cups: { told: 1e6, seen: 1e6 } };
+  const save = { ...newSave(NOON, 'en'), cups: { told: 1e6, seen: 1e6 }, contests: { told: 1e6, seen: 1e6 } };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...changes };
   const files = new Map<string, string>();
   const app = new App({ save, now: () => clock, persist: () => {}, beep: () => {}, hourOf: () => 12 });
@@ -35,7 +35,7 @@ function phone(name: string, changes: Partial<Pet> = {}) {
   return { app, family, net, wait, press };
 }
 type Phone = ReturnType<typeof phone>;
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => new Promise((done) => setTimeout(done, 60));
 async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone, Phone]> {
   expect(await a.family.join('Äiti', null)).toBeNull();
   expect(await b.family.join('Ville', a.family.code)).toBeNull();

@@ -1,4 +1,4 @@
-import { isWallPost } from '../src/family/protocol';
+import { isWallPost, THEMES } from '../src/family/protocol';
 import { afterEach, expect, it } from 'vitest';
 import { App } from '../src/app/app';
 import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
@@ -227,7 +227,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, year: { of: 0, whole: true, first: 1, games: 0, visits: 0, told: 0, last: null }, contests: { told: 0, seen: 0 }, birthday: null, feasts: {}, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -410,6 +410,23 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
     expect(lines).toHaveLength(3);
     for (const text of [heading, ...lines, where]) fits(text, 23);
   }
+  const { keys: contestKeys, themes, many: manyArts, left: daysLeft, sheet: _sheet, entered, fresh: newTheme, title: contestTitle, winner: framed, ...contest } = m.contest;
+  for (const text of [...Object.values(contestKeys), ...Object.values(contest), manyArts(1), manyArts(99), daysLeft(1), daysLeft(7)]) fits(text, 23);
+  expect(themes).toHaveLength(THEMES);
+  expect(new Set(themes).size).toBe(THEMES);
+  for (const text of themes) fits(text, 12); // twice the size
+  for (const text of [entered, newTheme]) fits(text, 21);
+  fits(contestTitle, 19);
+  fits(framed, 20);
+  const { days: inDays, saved: kept, forgotten, today: feastDay, ...feast } = m.feast;
+  for (const text of Object.values(feast)) fits(text, 23);
+  for (const text of [kept, forgotten, inDays(1), inDays(366)]) fits(text, 21);
+  fits(`${feast.mine} 31.12.`, 21);
+  fits(`ÄÄÄÄÄÄÄÄÄÄ ${feastDay}`, 21);
+  const { title: ofYear, titles: yearTitles, figures, keys: yearKeys, cover, thanks, raised, played: gamesPlayed, goals: reached, gifts: received, visits: made, finds } = m.year;
+  for (const text of [ofYear(2026), ...Object.values(yearTitles), ...Object.values(yearKeys), ...cover, ...thanks, ...[raised, gamesPlayed, reached, received, made].flatMap((f) => [f(1), f(999)]), finds(33, 33)]) fits(text, 23);
+  fits(ofYear(2026), 17);
+  for (const text of Object.values(figures)) fits(text, 14);
   for (const text of Object.values(m.intro.keys)) fits(text, 23);
   for (const { title: heading, lines } of m.intro.pages) {
     expect(lines.length).toBeLessThanOrEqual(4);

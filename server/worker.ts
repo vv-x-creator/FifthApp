@@ -4,6 +4,7 @@ import {
 } from '../src/family/protocol.ts';
 import { familyNews, newsOfJoining, newsOfPet, newsOfScores } from './news.ts';
 import { changeWall, dropDrawings, leaveWall, readWall } from './wall.ts';
+import { dropBirthdayNotes, forgetBirthdays, frameOf, judgeContest, leaveContests, planBirthdays, saveBirthday } from './contest.ts';
 import { weatherIn } from './weather.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
 import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, tellAboutWall, dropWallNotes, unlinkPhones } from './notify.ts';
@@ -425,11 +426,13 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
   const parts = list(body.parts, isWins).filter((w) => recent(w) && weekendOf(w.week));
   const working = [...new Set([...parts.map((w) => w.week), ...(weekendOf(week) && isWeekend(now) ? [week] : [])])];
   if (!isCard(body.card)) throw new Refusal('bad-request');
-  const before = await db.prepare('SELECT card FROM members WHERE id = ?').bind(me.id).first<{ card: string }>();
+  const before = await db.prepare('SELECT card, birthdays.day AS birthday FROM members LEFT JOIN birthdays ON member = id WHERE id = ?').bind(me.id).first<{ card: string; birthday: string | null }>();
   const scores = list(body.scores, isScore);
   await db.batch([
     ...(before ? newsOfPet(db, me, JSON.parse(before.card) as PetCard, body.card, now) : []),
     ...newsOfScores(db, me, scores, now),
+    ...saveBirthday(db, me.id, before?.birthday ?? null, body.birthday),
+    judgeContest(db, me.family, now),
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
     ...saveScores(db, me.id, scores, now),
     ...list(body.wins, isWins).filter(recent).map(({ week, count }) => db.prepare(
@@ -468,6 +471,7 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
   ]);
   await tellAboutChallenge(db, me, now, 'challenge');
   await tellAboutChallenge(db, me, now, 'weekend');
+  await planBirthdays(db, me, now);
   if (stays.length) await tellAboutStays(db, me.id, stays, now);
   if (duels.length) await tellAboutDuels(db, me.id, duels, now);
   if (cards.length) await tellAboutCards(db, me.id, now);
@@ -481,8 +485,8 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
   const version = typeof asked.version === 'number' ? asked.version : 0;
   const parties = asked.parties === true || version >= 2;
   const week = weekOf(now);
-  const members = await db.prepare('SELECT id, nick, card FROM members WHERE family = ? ORDER BY nick').bind(me.family)
-    .all<{ id: string; nick: string; card: string }>();
+  const members = await db.prepare('SELECT id, nick, card, birthdays.day AS birthday FROM members LEFT JOIN birthdays ON member = id WHERE family = ? ORDER BY nick').bind(me.family)
+    .all<{ id: string; nick: string; card: string; birthday: string | null }>();
   const scores = await db.prepare(
     `SELECT member, board, MAX(score) AS best, MAX(CASE WHEN week = ? THEN score END) AS week
      FROM scores WHERE member IN (SELECT id FROM members WHERE family = ?) GROUP BY member, board`,
@@ -522,6 +526,7 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
   const friends = await db.prepare(
     `SELECT id, nick, card FROM members WHERE family <> ?2 AND id IN (SELECT two FROM friendships WHERE one = ?1 UNION SELECT one FROM friendships WHERE two = ?1) ORDER BY nick`,
   ).bind(me.id, me.family).all<{ id: string; nick: string; card: string }>();
+  const frame = await frameOf(db, me.family, now);
   const cupWeek = latestCup(week);
   const games = cupGames(cupWeek);
   const cup = await db.prepare(
@@ -531,7 +536,8 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
     friends: friends.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
     cup: { week: cupWeek, scores: cup.results.map((s) => ({ ...s })) },
     code: me.code, me: me.id, week,
-    members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
+    members: members.results.map(({ birthday, ...m }) => ({ ...m, card: JSON.parse(m.card) as PetCard, ...(birthday && { birthday }) })),
+    ...(frame && { frame: { ...frame } }),
     scores: scores.results.filter(({ board }) => boardsOf(version).includes(board)).map((s) => ({ ...s })),
     inbox: inbox.results.map((m) => ({ ...m, kind: m.kind === 'party' && !parties ? 'play' : m.kind })),
     stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
@@ -548,6 +554,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
   const me = await whoIs(request, db);
   await db.batch([
     dropNews(db, me.id),
+    forgetBirthdays(db, me.id),
     unlinkPhones(db, me.id),
     ...['visit', 'card', 'ball', 'wall'].map((about) => db.prepare('DELETE FROM notes WHERE key = ?').bind(`${about}:${me.id}`)),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
@@ -560,6 +567,8 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM cards WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     dropDrawings(db),
     ...leaveWall(db, me.id),
+    ...leaveContests(db, me.id),
+    dropBirthdayNotes(db, me.id),
     db.prepare('DELETE FROM balls WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friendships WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friend_codes WHERE member = ?').bind(me.id),

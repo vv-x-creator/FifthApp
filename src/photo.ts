@@ -3,7 +3,7 @@ import { tidyOutfits } from './outfits';
 import { tidyTraits, type Pet } from './sim/pet';
 
 /** Big moments that end up in the photo album. */
-export const PHOTO_KINDS = ['hatch', 'grow', 'birthday', 'party', 'duel', 'friend', 'bestie', 'triumph', 'weekend'] as const;
+export const PHOTO_KINDS = ['hatch', 'grow', 'birthday', 'party', 'duel', 'friend', 'bestie', 'triumph', 'weekend', 'feast'] as const;
 export type PhotoKind = (typeof PHOTO_KINDS)[number];
 /** What a pet looked like. */
 export type PhotoPet = Pick<Pet, 'name' | 'stage' | 'teenForm' | 'form' | 'worn' | 'traits'>;

@@ -216,3 +216,24 @@ CREATE TABLE IF NOT EXISTS drawings (
   id TEXT PRIMARY KEY,
   art TEXT NOT NULL
 );
+-- The drawing each member has in a week's contest, and the best one, framed for the week after.
+CREATE TABLE IF NOT EXISTS contest (
+  family TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  member TEXT NOT NULL,
+  post TEXT NOT NULL,
+  PRIMARY KEY (family, week, member)
+);
+CREATE TABLE IF NOT EXISTS frames (
+  family TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  post TEXT NOT NULL,
+  member TEXT NOT NULL,
+  art TEXT NOT NULL,
+  PRIMARY KEY (family, week)
+);
+-- Month and day only, from those who want to tell.
+CREATE TABLE IF NOT EXISTS birthdays (
+  member TEXT PRIMARY KEY,
+  day TEXT NOT NULL
+);

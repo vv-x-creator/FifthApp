@@ -206,6 +206,19 @@ class TreasureScene implements Scene {
   }
 }
 
+export function drawBunting(s: Screen): void {
+  for (let i = 0; i < 12; i++) { const y = 21 + Math.sin(((i + 0.5) / 12) * Math.PI) * 5; s.rect(i * 8, y, 8, 1); for (let j = 0; j < 4; j++) s.rect(i * 8 + 1 + j / 2, y + 1 + j, 6 - j * 1.5, 1, i % 2 === 0 || j === 3); }
+}
+
+/** A cake with one candle. `blown` is the time since it was blown out, or less than 0. */
+export function drawCandleCake(s: Screen, x: number, floor: number, time: number, blown: number): void {
+  const cake = GIFT_SPRITES.cake.slice(2);
+  s.sprite(cake, x, floor - cake.length * 2, 2);
+  s.rect(x + 8, floor - 20, 2, 6);
+  if (blown < 0) s.rect(x + 8, floor - 25 + (Math.floor(time / 120) % 2), 2, 4);
+  else if (blown < 900) for (let i = 0; i < 3; i++) s.set(x + 9 + Math.sin(time / 90 + i) * 2, floor - 23 - blown / 60 - i * 3);
+}
+
 /** A week is a great age for a pixel pet. Relatives' pets come to the party. */
 class BirthdayScene implements Scene {
   private time = 0;
@@ -238,18 +251,13 @@ class BirthdayScene implements Scene {
     const words = t().surprise;
     s.centered(words.birthday, 4);
     s.centered(blown < 0 ? app.pet.name : t().life.coins(BIRTHDAY_COINS), 13);
-    // Bunting.
-    for (let i = 0; i < 12; i++) { const y = 21 + Math.sin(((i + 0.5) / 12) * Math.PI) * 5; s.rect(i * 8, y, 8, 1); for (let j = 0; j < 4; j++) s.rect(i * 8 + 1 + j / 2, y + 1 + j, 6 - j * 1.5, 1, i % 2 === 0 || j === 3); }
+    drawBunting(s);
     s.rect(0, FLOOR, WIDTH, 1);
     const hop = (i: number) => (blown >= 0 ? Math.abs(Math.sin(time / 170 + i)) * 6 : 0);
     if (guests[0]) drawPet(s, guests[0], 11, FLOOR - hop(1), { mood: 'happy', look: 1 });
     if (guests[1]) drawPet(s, guests[1], 85, FLOOR - hop(2), { mood: 'happy', look: -1 });
     drawPet(s, app.pet, 37, FLOOR - hop(0), { mood: blown >= 0 ? 'happy' : 'eating', look: 1, scale: 2 });
-    const cake = GIFT_SPRITES.cake.slice(2);
-    s.sprite(cake, 57, FLOOR - cake.length * 2, 2);
-    s.rect(65, FLOOR - 20, 2, 6);
-    if (blown < 0) s.rect(65, FLOOR - 25 + (Math.floor(time / 120) % 2), 2, 4);
-    else if (blown < 900) for (let i = 0; i < 3; i++) s.set(66 + Math.sin(time / 90 + i) * 2, FLOOR - 23 - blown / 60 - i * 3);
+    drawCandleCake(s, 57, FLOOR, time, blown);
     if (blown >= 0) for (let i = 0; i < 12; i++) s.rect(noise(i + 5) * WIDTH, 28 + ((time / 25 + noise(i) * 50) % 50), 1 + (i % 2), 2);
     if (blown > 1500) s.centered(t().keys.any, 87);
     else if (blown < 0 && time >= 1200) s.centered(words.blow, 87);

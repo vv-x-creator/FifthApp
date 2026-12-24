@@ -203,6 +203,27 @@ Drawings are 32×32 black and white pixels, packed into 171 letters (`src/art.ts
 (`src/family/wall-window.ts`). They go on the wall, or as a gift to someone, one a day to each. Gifts travel as postcards with the text `d:`, and the
 picture is deleted from the server once it has been received. They're kept in ALBUM > GIFTS and can be hung at home.
 
+## Drawing contest
+
+FAMILY > GOALS > DRAWING CONTEST gives everyone the same thing to draw each week (`src/family/contest.ts`, `server/contest.ts`). The 53 subjects
+follow the seasons and are in `i18n.ts`, by the week of the year. A drawing goes on the wall like any other, so phones with an older game see it too,
+and the server notes that it takes part. A new one replaces the player's earlier one. When the week has changed, the one with the most hearts is
+framed, the earliest first if there's a tie: it hangs in the shared yard for a week, is shown once on every phone and earns its maker 20 coins.
+Without any hearts nothing is framed. If its maker takes it off the wall or leaves, it's gone from the frame as well.
+
+## Birthdays
+
+SETTINGS > MY BIRTHDAY takes a day and a month, if the player wants to tell them. **The year is never asked, and no age is shown.** On the day the pets
+throw a party with 30 coins, once a year (`src/family/feast.ts`). Relatives see the party on their own phones, can send a card or a drawing, and get
+a notification at nine in the morning. FAMILY > GOALS > BIRTHDAYS lists everyone's, the next one first. Friends outside the family don't see them.
+The server keeps the date until it's forgotten in the same window or the player leaves the family.
+
+## Looking back at the year
+
+From 30 December until the end of January the game shows the year once, page by page (`src/app/year.ts`): pets raised, records, goals, gifts and
+visits, the collection and the best photo, and a card to share. From 26 December it's in MY PET > ALBUM, where it stays until the next one. Games and
+visits have been counted only since this was added, so they're left out of the first year. Records and the collection are from the whole time.
+
 ## Family news
 
 FAMILY > NEWS lists the last two weeks: visits, gifts, records, new and grown pets, new members and goals reached (`server/news.ts`,
@@ -272,7 +293,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, which drawings have been in the contest and the latest winners, birthdays without the year, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

@@ -6,6 +6,7 @@
 export const WHATS_NEW = [
   { id: 1, features: ['visits', 'quick', 'weather'] },
   { id: 2, features: ['wall', 'drawing'] },
+  { id: 3, features: ['year', 'contest', 'birthday'] },
 ] as const;
 
 export type Feature = (typeof WHATS_NEW)[number]['features'][number];

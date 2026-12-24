@@ -1,6 +1,7 @@
 import { LATEST_NEWS } from './releases';
+import { newYearLog, type YearLog, type YearReview } from './year-log';
 import { hasGlyph } from '../display/font';
-import { TOWNS, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type Town, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
+import { TOWNS, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, isBirthday, WEEKENDS, weekOf, type CardReport, type CareLog, type Town, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
 import { PLACES, PLANT_KINDS, tidyBook, type Book, type Place } from '../book';
 import { isKeptGift, MAX_GIFTS, type KeptGift } from '../gifts';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
@@ -149,6 +150,14 @@ export interface Save {
   introduced: boolean;
   /** The latest release whose new features the player has been told of. New players needn't be. */
   caughtUp: number;
+  /** What this year has brought, and the review of the last one. */
+  year: YearLog;
+  /** The last week whose subject for drawings was announced, and the last whose winner has been shown. */
+  contests: { told: number; seen: number };
+  /** The player's month and day of birth, as in 03-12, if they want to tell. The year isn't asked. */
+  birthday: string | null;
+  /** The year in which each birthday was last celebrated: `me` for the player's own, and relatives by id. */
+  feasts: Record<string, number>;
 }
 export const SEEDS = PLANT_KINDS;
 export type Seed = (typeof SEEDS)[number];
@@ -170,7 +179,7 @@ const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 export function newSave(now: number, language: Language = 'fi'): Save {
   return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
-    yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: LATEST_NEWS,
+    yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: LATEST_NEWS, year: newYearLog(new Date(now).getFullYear()), contests: { told: 0, seen: 0 }, birthday: null, feasts: {},
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
 }
 
@@ -294,6 +303,22 @@ function parseTrip(value: unknown): Save['trip'] {
   return PLACES.includes(to!) && Number.isFinite(until) ? { to: to!, until: until!, card: card === true } : null;
 }
 
+function parseReview(value: unknown): YearReview | null {
+  const { of, raised, pets, gifts, goals, games, visits, finds, photo } = (value ?? {}) as Partial<YearReview>;
+  if (![of, raised, gifts, goals, finds].every(Number.isInteger) || !Array.isArray(pets)) return null;
+  const count = (n: unknown) => (Number.isInteger(n) ? n as number : null);
+  return {
+    of: of!, raised: raised!, gifts: gifts!, goals: goals!, finds: finds!, games: count(games), visits: count(visits),
+    pets: pets.filter(isPose).map((pet) => ({ ...pet, worn: tidyOutfits(pet.worn), traits: tidyTraits(pet.traits) })), photo: tidyPhotos([photo], isPose, WEEKENDS)[0] ?? null,
+  };
+}
+function parseYear(value: unknown): YearLog {
+  const { of, whole, first, games, visits, told, last } = (value ?? {}) as Partial<YearLog>;
+  // Year 0 stands for not having counted yet.
+  if (![of, first, games, visits, told].every(Number.isInteger)) return newYearLog(0);
+  return { of: of!, whole: whole === true, first: first!, games: games!, visits: visits!, told: told!, last: parseReview(last) };
+}
+
 const tidyGift = ({ kind, nick, day, note, art }: KeptGift): KeptGift => ({ kind, nick: cleanName(nick), day, ...(note && { note }), ...(kind === 'drawing' && { art }) });
 
 const MAX_WAITING = 40;
@@ -384,6 +409,10 @@ export function parseSave(text: string | null): Save | null {
       music: data.music !== false,
       // Whoever has told their age before this existed knows the game already.
       caughtUp: Number.isInteger(data.caughtUp) ? data.caughtUp! : 0,
+      year: parseYear(data.year),
+      contests: { told: Number.isInteger(data.contests?.told) ? data.contests!.told : 0, seen: Number.isInteger(data.contests?.seen) ? data.contests!.seen : 0 },
+      birthday: isBirthday(data.birthday) ? data.birthday : null,
+      feasts: Object.fromEntries(Object.entries(data.feasts ?? {}).filter(([, year]) => Number.isInteger(year))),
       introduced: typeof data.introduced === 'boolean' ? data.introduced : typeof data.adult === 'boolean',
     };
   } catch {

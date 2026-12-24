@@ -22,7 +22,7 @@ beforeEach(() => { env = { DB: memoryDatabase() }; clock = NOON; });
 afterEach(() => setLanguage('fi'));
 
 function phone(name: string, changes: Partial<Pet> = {}) {
-  const save = { ...newSave(clock, 'en'), cups: { told: 1e6, seen: 1e6 } };
+  const save = { ...newSave(clock, 'en'), cups: { told: 1e6, seen: 1e6 }, contests: { told: 1e6, seen: 1e6 } };
   save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...changes };
   const files = new Map<string, string>();
   const app = new App({ save, now: () => clock, persist: (s) => { files.set('save', JSON.stringify(s)); }, beep: () => {}, hourOf: () => 12 });
@@ -113,7 +113,7 @@ it('has a picture and words for every greeting, in its season', () => {
   expect(on(5, 19)[0]).toBe('midsummer');
   expect([on(1, 14)[0], on(1, 15)[0], on(4, 10)[0], on(9, 31)[0], on(10, 8)[0]]).toEqual(['valentine', 'shrove', 'mothers', 'halloween', 'fathers']);
   expect(on(11, 6).slice(0, 2)).toEqual(['christmas', 'independence']);
-  expect(new Set(GREETINGS).size).toBe(20);
+  expect(new Set(GREETINGS).size).toBe(21);
 });
 
 it('shows every postcard', async () => {
