@@ -280,6 +280,18 @@ describe('from phone to phone', () => {
     expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI brought me a cake!', tag: 'visit-ÄITI' }]);
   });
 
+  it('tells the family of the wall once, but not what is on it, nor whoever has already looked', async () => {
+    const { luna, pulla } = await relatives();
+    await luna.family.toWall('text', 'SECRET PARTY');
+    await luna.family.toWall('sign', 'cake');
+    await pass(5 * 60_000);
+    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: "ÄITI put something on the family's wall!", tag: 'wall-ÄITI' }]);
+    await luna.family.toWall('text', 'AGAIN');
+    await pulla.family.readWall();
+    await pass(5 * 60_000);
+    expect(shown).toHaveLength(1);
+  });
+
   it('says nothing about visitors already met, or after leaving the family', async () => {
     const { visit, pulla } = await relatives();
     await visit('play');

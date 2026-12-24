@@ -103,6 +103,31 @@
         <button type="button" id="name-later" class="plain" data-t="later"></button>
       </form>
     </dialog>
+    <dialog id="write" aria-labelledby="write-title">
+      <form id="write-form">
+        <h1 id="write-title" data-t="writeTitle"></h1>
+        <textarea id="write-text" rows="3" maxlength="120" aria-labelledby="write-title" autocomplete="off" enterkeyhint="send"></textarea>
+        <p id="write-left" class="small"></p>
+        <p id="write-message" role="alert"></p>
+        <button type="submit" id="write-send" data-t="writeSend"></button>
+        <button type="button" id="write-close" class="plain" data-t="close"></button>
+        <p class="small" data-t="wallPrivacy"></p>
+      </form>
+    </dialog>
+    <dialog id="draw" aria-labelledby="draw-title">
+      <h1 id="draw-title" data-t="drawTitle"></h1>
+      <canvas id="draw-sheet" width="320" height="320" role="img" aria-labelledby="draw-title"></canvas>
+      <div id="draw-tools">
+        <button type="button" id="draw-pen" class="plain" aria-pressed="true" data-t="drawPen"></button>
+        <button type="button" id="draw-rubber" class="plain" aria-pressed="false" data-t="drawRubber"></button>
+        <button type="button" id="draw-undo" class="plain" data-t="drawUndo"></button>
+        <button type="button" id="draw-clear" class="plain" data-t="drawClear"></button>
+      </div>
+      <p id="draw-message" role="alert"></p>
+      <button type="button" id="draw-send"></button>
+      <button type="button" id="draw-close" class="plain" data-t="close"></button>
+      <p id="draw-why" class="small"></p>
+    </dialog>
     <dialog id="age" aria-labelledby="age-title">
       <form id="age-form" novalidate>
         <h1 id="age-title" data-t="ageTitle"></h1>

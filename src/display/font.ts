@@ -13,4 +13,9 @@ export const GLYPHS: Record<string, string> = {
 /** Letters with a mark two rows above them: the letter underneath, and the mark's three pixels. */
 export const ACCENTED: Record<string, readonly [base: string, mark: number]> = { Ä: ['A', 5], Ö: ['O', 5], Å: ['A', 2] };
 
+/** Only for messages: names on older phones and servers don't know them. */
+const MARKS: Record<string, string> = { '(': '12221', ')': '42224', '=': '07070', '%': '51245', '"': '55000' };
+export const glyphOf = (char: string): string | undefined => GLYPHS[char] ?? MARKS[char];
+export const canDraw = (char: string) => hasGlyph(char) || char in MARKS;
+
 export const hasGlyph = (char: string) => char in GLYPHS || char in ACCENTED;

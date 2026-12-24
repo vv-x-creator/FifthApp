@@ -5,6 +5,8 @@ import type { WeatherClient } from '../weather';
 import type { Weather } from '../family/protocol';
 import { ActScene } from '../family/acts';
 import { PresentScene } from '../family/present';
+import { DrawingScene } from '../family/drawing';
+import type { Sender } from '../family/wall-window';
 import { CodeScene } from './remind';
 import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
@@ -61,6 +63,10 @@ export interface AppDeps {
   openAge?: () => void;
   /** Opens the window for sharing a picture of the pet, or one from the album. */
   openShare?: (photo?: Photo) => void;
+  /** Opens the window for writing a message. */
+  openWrite?: (send: Sender) => void;
+  /** Opens the window for drawing. */
+  openDraw?: (purpose: 'wall' | 'gift', send: Sender) => void;
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
@@ -307,6 +313,14 @@ export class App {
     this.deps.openShare?.(photo);
   }
 
+  openWrite(send: Sender): void {
+    this.deps.openWrite?.(send);
+  }
+
+  openDraw(purpose: 'wall' | 'gift', send: Sender): void {
+    this.deps.openDraw?.(purpose, send);
+  }
+
   openAge(): void {
     this.deps.openAge?.();
   }
@@ -404,6 +418,8 @@ export class App {
     if (card) return this.go(new ReadScene(this, this.family!, card.id, card.from, card.text));
     const present = relaxing ? null : this.family?.nextPresent();
     if (present) return this.go(new PresentScene(this, this.family!, present.id, present.from, present.present, present.note));
+    const drawing = relaxing ? null : this.family?.nextDrawing();
+    if (drawing) return this.go(new DrawingScene(this, this.family!, drawing.id, drawing.from, drawing.art));
     const treasure = relaxing ? null : this.family?.nextTreasure();
     if (treasure) return this.go(new TreasureScene(this, this.family!, treasure.id, treasure.from, treasure.item));
     const post = relaxing ? null : this.family?.nextFavour();
@@ -411,6 +427,10 @@ export class App {
       const scene = favourScene(this, this.family!, post.id, post.favour, post.from);
       if (scene) this.go(scene);
       return;
+    }
+    if (this.family?.nextWallNews()) {
+      this.say(t().wall.fresh);
+      return this.beep('good');
     }
     const asking = relaxing ? undefined : this.family?.asking[0];
     if (asking) return this.go(new AskScene(this, this.family!, asking));

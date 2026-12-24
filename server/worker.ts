@@ -3,9 +3,10 @@ import {
   type Act, type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
 import { familyNews, newsOfJoining, newsOfPet, newsOfScores } from './news.ts';
+import { changeWall, dropDrawings, leaveWall, readWall } from './wall.ts';
 import { weatherIn } from './weather.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
-import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
+import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, tellAboutWall, dropWallNotes, unlinkPhones } from './notify.ts';
 
 /** The parts of Cloudflare's D1 database used here, so tests can run on plain SQLite. */
 export interface Statement {
@@ -114,6 +115,14 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       case '/join': return json(await join(request, env.DB, body, now, false));
       case '/sync': return json(await sync(request, env.DB, body, now));
       case '/news': return json(await familyNews(env.DB, await whoIs(request, env.DB), now));
+      case '/wall': {
+        const me = await whoIs(request, env.DB);
+        const change = await answer(changeWall(env.DB, me, body, now));
+        if (change === 'too-many') throw new Refusal('slow-down', 429);
+        await env.DB.batch([dropWallNotes(env.DB, me.id)]);
+        if (change.posted) await tellAboutWall(env.DB, me, now);
+        return json(await readWall(env.DB, me, now));
+      }
       case '/weather': return json(await answer(weatherIn(env, body.town, now)));
       case '/here': return json(await here(request, env.DB, body, now));
       case '/friend/code': return json(await friendCode(request, env.DB, now));
@@ -341,14 +350,15 @@ async function here(request: Request, db: Database, { host, acts }: Record<strin
        WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?6')} AND (SELECT COUNT(*) FROM acts WHERE sender = ?2) < ${MAX_ACTS}`,
     ).bind(id, me.id, to, kind, now, me.family)),
   ]);
-  const [guests, mail, seen] = await Promise.all([
+  const [guests, mail, seen, wall] = await Promise.all([
     db.prepare('SELECT member AS id FROM presence WHERE host = ? AND at > ?').bind(me.id, now - STAY_AROUND_MS).all<{ id: string }>(),
     db.prepare(
       'SELECT id FROM (SELECT id FROM visits WHERE receiver = ?1 AND taken = 0 UNION ALL SELECT id FROM cards WHERE receiver = ?1 AND taken = 0) LIMIT 50',
     ).bind(me.id).all<{ id: string }>(),
     db.prepare('SELECT id, sender AS "from", kind FROM acts WHERE receiver = ? AND at > ? ORDER BY at').bind(me.id, now - ACTS_LAST_MS).all<Act>(),
+    db.prepare('SELECT MAX(at) AS at FROM wall WHERE family = ? AND member <> ?').bind(me.family, me.id).first<{ at: number | null }>(),
   ]);
-  return { acts: seen.results.map((act) => ({ ...act })), guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
+  return { wall: wall?.at ?? 0, acts: seen.results.map((act) => ({ ...act })), guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
 }
 
 /** A fresh code to give to a friend. The one before stops working. */
@@ -446,6 +456,7 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
        WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?6')}
          AND (SELECT COUNT(*) FROM cards WHERE sender = ?2 AND receiver = ?3 AND at > ?7) < ?8`,
     ).bind(id, me.id, to, text, now, me.family, now - DAY, CARDS_PER_DAY)),
+    ...cards.filter(({ art }) => art).map(({ id, art }) => db.prepare('INSERT OR IGNORE INTO drawings (id, art) SELECT id, ?1 FROM cards WHERE id = ?2 AND sender = ?3 AND taken = 0').bind(art!, id, me.id)),
     db.prepare('DELETE FROM cards WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
     ...throws.map((thrown) => throwBall(db, me, thrown, now)),
     ...stays.flatMap((stay) => moveStay(db, me, stay, now)),
@@ -502,9 +513,9 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
        AND ((?1 IN (sender, receiver) AND answer IS NULL AND at > ?2) OR (sender = ?1 AND answer IS NOT NULL AND seen = 0)) ORDER BY at, id`,
   ).bind(me.id, now - DUEL_DAYS * DAY).all<Duel>();
   const cards = await db.prepare(
-    `SELECT id, sender AS "from", text FROM cards WHERE receiver = ? AND taken = 0
+    `SELECT id, sender AS "from", text, (SELECT art FROM drawings WHERE drawings.id = cards.id) AS art FROM cards WHERE receiver = ? AND taken = 0
      AND sender IN (SELECT id FROM members) ORDER BY at LIMIT ?`,
-  ).bind(me.id, MAX_INBOX).all<Card>();
+  ).bind(me.id, MAX_INBOX).all<Omit<Card, 'art'> & { art: string | null }>();
   const balls = await db.prepare(
     `SELECT CASE one WHEN ?1 THEN two ELSE one END AS "with", turn, count, best, moves FROM balls WHERE ?1 IN (one, two) ORDER BY at`,
   ).bind(me.id).all<Omit<Ball, 'mine'> & { turn: string }>();
@@ -525,7 +536,7 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
     inbox: inbox.results.map((m) => ({ ...m, kind: m.kind === 'party' && !parties ? 'play' : m.kind })),
     stays: stays.results.map((s) => ({ ...s, needs: JSON.parse(s.needs) as Stay['needs'], log: JSON.parse(s.log) as Stay['log'] })),
     duels: duels.results.map((d) => ({ ...d })),
-    cards: cards.results.map((c) => ({ ...c })),
+    cards: cards.results.map(({ art, ...card }) => ({ ...card, ...(art && { art }) })),
     balls: balls.results.map(({ turn, ...ball }) => ({ ...ball, mine: turn === me.id })),
     weekend: { goal: work?.goal ?? null, parts: parts.results.map((w) => ({ ...w })), won: built.results.map((w) => w.week) },
     ...(goal && { challenge: { goal: goal.goal, wins: wins.results.map((w) => ({ ...w })), won: won.results.map((w) => w.week) } }),
@@ -538,7 +549,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
   await db.batch([
     dropNews(db, me.id),
     unlinkPhones(db, me.id),
-    ...['visit', 'card', 'ball'].map((about) => db.prepare('DELETE FROM notes WHERE key = ?').bind(`${about}:${me.id}`)),
+    ...['visit', 'card', 'ball', 'wall'].map((about) => db.prepare('DELETE FROM notes WHERE key = ?').bind(`${about}:${me.id}`)),
     db.prepare('DELETE FROM scores WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM wins WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM parts WHERE member = ?').bind(me.id),
@@ -547,6 +558,8 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM stays WHERE owner = ?').bind(me.id),
     db.prepare('DELETE FROM duels WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM cards WHERE sender = ?1 OR receiver = ?1').bind(me.id),
+    dropDrawings(db),
+    ...leaveWall(db, me.id),
     db.prepare('DELETE FROM balls WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friendships WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friend_codes WHERE member = ?').bind(me.id),

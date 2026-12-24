@@ -29,6 +29,8 @@ import { YardScene } from './yard';
 import { ACT_MS, actLine, drawAct, greetTogether } from './acts';
 import { NewsScene } from './family-news';
 import { openPresents } from './present';
+import { drawFor } from './drawing';
+import { WallScene } from './wall';
 import { BOARDS, GIFTS, type ActKind, type Gift, type Mail, type Member } from './protocol';
 
 const FLOOR = 79;
@@ -55,17 +57,18 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   const waiting = () => String(family.throwers.length + family.duels.length || '');
   app.go(new ListScene(app, words.title, back, [
     { label: words.visit, run: () => openRelatives(app, family, again(0)) },
-    { label: t().news.title, note: () => (family.unread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new NewsScene(app, family, again(1))); } },
-    { label: words.send, note: waiting, run: () => { app.beep('confirm'); openSending(app, family, again(2)); } },
+    { label: t().wall.title, note: () => (family.wallUnread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new WallScene(app, family, again(1))); } },
+    { label: t().news.title, note: () => (family.unread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new NewsScene(app, family, again(2))); } },
+    { label: words.send, note: waiting, run: () => { app.beep('confirm'); openSending(app, family, again(3)); } },
     {
       label: t().yard.menu,
       run: () => {
         app.beep('confirm');
         app.did('yard');
-        app.go(new YardScene(app, family, again(3)));
+        app.go(new YardScene(app, family, again(4)));
       },
     },
-    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(4)); } },
+    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(5)); } },
     { label: words.invite, run: () => app.openFamily() },
   ], index));
 }
@@ -291,6 +294,7 @@ class VisitScene implements Scene {
         },
       },
       { label: t().presents.buy, run: () => openPresents(app, family, member, () => open(3), here) },
+      { label: t().drawings.make, run: () => drawFor(app, family, member, here) },
       {
         label: t().party.title,
         run: () => {

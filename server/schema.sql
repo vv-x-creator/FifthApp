@@ -196,3 +196,23 @@ CREATE TABLE IF NOT EXISTS weather (
   at INTEGER NOT NULL,
   tried INTEGER NOT NULL
 );
+-- What the members of a family have written and drawn to each other, for a month.
+CREATE TABLE IF NOT EXISTS wall (
+  id TEXT PRIMARY KEY,
+  family TEXT NOT NULL,
+  member TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  body TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS wall_by_family ON wall (family, at);
+CREATE TABLE IF NOT EXISTS hearts (
+  post TEXT NOT NULL,
+  member TEXT NOT NULL,
+  PRIMARY KEY (post, member)
+);
+-- Pictures that go with postcards, until they've been received.
+CREATE TABLE IF NOT EXISTS drawings (
+  id TEXT PRIMARY KEY,
+  art TEXT NOT NULL
+);

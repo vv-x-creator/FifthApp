@@ -1,6 +1,6 @@
 import type { App } from '../app/app';
 import { asPresent, presentIn, PRESENTS, type Present } from '../gifts';
-import { ACTS, isNewsItem, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
+import { ACTS, DRAWING, isArt, isNewsItem, wallIn, type WallPost, type WallReport, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
 import { addScore, cleanName, SEEDS, type Guest, type Membership, type Save, type Seed, type Store } from '../app/save';
 import { advanceInCare, needsOf, resume, tidyTraits, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
@@ -279,6 +279,7 @@ export class FamilyClient {
     if (this.app.save.family?.id !== family.id || !isHere(reply)) return;
     const now = this.app.now();
     this.doing = this.doing.filter((act) => !sending.includes(act));
+    if (typeof reply.wall === 'number') this.wallAt = reply.wall;
     for (const act of reply.acts ?? []) {
       if (this.met.has(act.id) || !ACTS.includes(act.kind)) continue;
       this.met.add(act.id);
@@ -538,6 +539,84 @@ export class FamilyClient {
     if (!family) return;
     const reply = await this.post<{ news: unknown }>('/news', {}, family.token);
     if ('news' in reply && Array.isArray(reply.news)) this.latest = { family: family.id, items: reply.news.filter(isNewsItem) };
+  }
+
+  /** One drawing a day to each. */
+  canDraw = (to: Member): boolean => this.app.save.family?.visited[drawKey(to)] !== today(this.app.now());
+
+  sendDrawing(to: Member, art: string): boolean {
+    const { family } = this.app.save;
+    if (!family || !this.canDraw(to)) return false;
+    this.app.update({ family: { ...family, cards: [...family.cards, { id: newId(), to: to.id, text: DRAWING, art }], visited: { ...this.todaysVisits(), [drawKey(to)]: today(this.app.now()) } } });
+    void this.sync();
+    return true;
+  }
+
+  nextDrawing(): { id: string; art: string; from: Member } | null {
+    for (const { id, from: sender, text, art } of this.current?.cards ?? []) {
+      const from = this.everyone.find((m) => m.id === sender);
+      if (from && text === DRAWING && isArt(art) && !this.app.save.family!.taken.includes(id)) return { id, art, from };
+    }
+    return null;
+  }
+
+  // --- The family's wall ----------------------------------------------------
+
+  private posts: { family: string; posts: WallPost[] } | null = null;
+  /** When someone else last wrote, as far as is known, and the time up to which the player has been told. */
+  private wallAt = 0;
+  private wallTold = 0;
+  private reading = false;
+
+  /** The newest first. Empty until it has been asked for. */
+  get wall(): WallPost[] {
+    return this.posts && this.posts.family === this.app.save.family?.id ? this.posts.posts : [];
+  }
+
+  get wallUnread(): boolean {
+    return this.wallAt > this.app.save.wallSeen;
+  }
+
+  /** Whether there's something new to tell of, once. */
+  nextWallNews(): boolean {
+    if (!this.wallUnread || this.wallAt <= this.wallTold) return false;
+    this.wallTold = this.wallAt;
+    return true;
+  }
+
+  /** What's on the wall is on the screen now. */
+  wallSeen(): void {
+    const latest = this.wall.find((post) => !this.isMe(post.from))?.at ?? 0;
+    if (latest > this.app.save.wallSeen) this.app.update({ wallSeen: latest });
+    this.wallTold = Math.max(this.wallTold, latest);
+  }
+
+  isMe = (id: string): boolean => id === this.app.save.family?.id;
+  hasHeart = (post: WallPost): boolean => post.hearts.some(this.isMe);
+  memberOf = (id: string): Member | undefined => this.everyone.find((m) => m.id === id);
+
+  async readWall(): Promise<void> {
+    if (this.reading) return;
+    this.reading = true;
+    await this.askWall({});
+    this.reading = false;
+  }
+
+  toWall = (kind: WallReport['kind'], body: string): Promise<Trouble | null> => this.askWall({ post: { id: newId(), kind, body } });
+  heart = ({ id }: WallPost, on: boolean): Promise<Trouble | null> => this.askWall({ heart: { id, on } });
+  offWall = ({ id }: WallPost): Promise<Trouble | null> => this.askWall({ remove: id });
+
+  private wallAsks = 0;
+  private async askWall(change: object): Promise<Trouble | null> {
+    const { family } = this.app.save;
+    if (!family) return 'gone';
+    const ask = ++this.wallAsks;
+    const reply = await this.post<unknown>('/wall', change, family.token);
+    const posts = wallIn(reply);
+    if (!posts) return (reply as { error?: Trouble }).error ?? 'offline';
+    // An answer that was overtaken by a newer one is out of date.
+    if (ask === this.wallAsks && this.app.save.family?.id === family.id) this.posts = { family: family.id, posts };
+    return null;
   }
 
   /** False with a server from before greetings and balls. */
@@ -920,6 +999,7 @@ export interface CupState {
   winners: string[];
 }
 const giftKey = (to: Member) => `${to.id}:gift`;
+const drawKey = (to: Member) => `${to.id}:draw`;
 const presentKey = (to: Member) => `${to.id}:present`;
 const cardKey = (to: Member) => `${to.id}:card`;
 const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' || kind === 'party' ? kind : 'gift'}`;

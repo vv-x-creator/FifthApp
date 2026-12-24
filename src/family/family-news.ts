@@ -1,7 +1,7 @@
 import type { App } from '../app/app';
 import type { Scene } from '../app/scenes';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
-import { COTTAGE, CROWN, GIFT_SPRITES, HEART, STAR } from '../display/sprites';
+import { COTTAGE, CROWN, GIFT_SPRITES, HEART, SHELF_SPRITES, STAR } from '../display/sprites';
 import { boardTitle } from '../games';
 import type { Button } from '../games/types';
 import { presentIn } from '../gifts';
@@ -11,7 +11,7 @@ import { giftName } from './present';
 import { BOARDS, GIFTS, type BoardId, type Gift, type NewsItem } from './protocol';
 
 const PER_PAGE = 4;
-const SIGNS: Partial<Record<NewsItem['kind'], Sprite>> = { record: CROWN, visit: COTTAGE, gift: GIFT_SPRITES.flower, present: GIFT_SPRITES.flower, born: HEART, joined: HEART };
+const SIGNS: Partial<Record<NewsItem['kind'], Sprite>> = { record: CROWN, visit: COTTAGE, gift: GIFT_SPRITES.flower, present: GIFT_SPRITES.flower, drawing: SHELF_SPRITES.drawing, born: HEART, joined: HEART };
 
 /** One piece of news in words, or null if this version doesn't know it. */
 export function newsLine(item: NewsItem, nameOf: (id: string) => string): string | null {
@@ -31,6 +31,7 @@ export function newsLine(item: NewsItem, nameOf: (id: string) => string): string
       const found = presentIn(item.what);
       return found && words.gave(giftName(found.present), to);
     }
+    case 'drawing': return words.gave(giftName('drawing'), to);
     case 'challenge': return words.challenge;
     case 'weekend': return words.weekend;
     default: return null;

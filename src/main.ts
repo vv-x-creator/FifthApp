@@ -3,6 +3,7 @@ import { setUpAge } from './app/age';
 import { App } from './app/app';
 import { setUpBackup } from './app/backup';
 import { IntroScene } from './app/intro';
+import { setUpDraw, setUpWrite } from './family/wall-window';
 import { setUpName } from './app/name';
 import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
@@ -71,6 +72,8 @@ const app = new App({
   openName: () => name.open(),
   openAge: () => age.open(),
   openShare: (photo) => share.open(photo),
+  openWrite: (send) => write.open(send),
+  openDraw: (purpose, send) => draw.open(purpose, send),
 });
 app.vault = vault;
 const backup = setUpBackup(app, vault);
@@ -113,6 +116,8 @@ else if (app.save.adult === null) age.open(introduce);
 else introduce();
 const name = setUpName(app);
 const share = setUpShare(app);
+const write = setUpWrite(app);
+const draw = setUpDraw(app);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#screen')!;
 const status = document.querySelector<HTMLElement>('#status')!;

@@ -344,8 +344,13 @@ export const SHELF_SPRITES = {
   socks: ['.#####...', '.#ooo#...', '.#####...', '.#ooo#...', '.#ooo#...', '.#ooo###.', '.#ooooo##', '.#oooooo#', '..######.'],
   book: ['.########', '#o#ooooo#', '#o#o###o#', '#o#ooooo#', '#o#o###o#', '#o#ooooo#', '#o#######', '#oooooo#.', '.######..'],
   teddy: ['.##...##.', '#oo###oo#', '#ooooooo#', '.#o#o#o#.', '.#oo#oo#.', '.#ooooo#.', '#oo###oo#', '#oo#.#oo#', '.##...##.'],
+  drawing: ['#########', '#ooooooo#', '#ooo#ooo#', '#oo#o#oo#', '#o#ooo#o#', '#o#o#o#o#', '#o#####o#', '#ooooooo#', '#########'],
   necklace: ['.#.....#.', '#.......#', '#.......#', '#.......#', '.#.....#.', '..#...#..', '...###...', '..#ooo#..', '...###...'],
 } satisfies Record<string, Sprite>;
+export const LAUGHING: Sprite = ['...#####...', '.##ooooo##.', '.#ooooooo#.', '#oo##o##oo#', '#ooooooooo#', '#o#######o#', '#o#######o#', '#oo#####oo#', '.#oo###oo#.', '.##ooooo##.', '...#####...'];
+export const SAD: Sprite = ['...#####...', '.##ooooo##.', '.#ooooooo#.', '#oo#ooo#oo#', '#oo#ooo#oo#', '#ooooooooo#', '#oooo#oooo#', '#oo##o##oo#', '.#o#ooo#o#.', '.##ooooo##.', '...#####...'];
+export const BIG_STAR: Sprite = ['.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '...#####...', '..#######..', '..###.###..', '.##.....##.', '.#.......#.'];
+export const THUMB: Sprite = ['....##...', '...#o#...', '...#o#...', '..#oo####', '###ooooo#', '#o#oo####', '#o#ooooo#', '#o#oo####', '###ooooo#', '..######.'];
 export const CLOUD: Sprite = ['.......#####........', '....###ooooo##......', '..##oooooooooo###...', '.#ooooooooooooooo##.', '#oooooooooooooooooo#', '#oooooooooooooooooo#', '.##################.'];
 export const COTTAGE: Sprite = ['....#....', '..##o##..', '##ooooo##', '#########', '.#ooooo#.', '.#o##oo#.', '.#o##oo#.', '.#######.'];
 export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];

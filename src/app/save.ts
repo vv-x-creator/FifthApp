@@ -98,6 +98,8 @@ export interface Save {
   shown: KeptGift | null;
   /** When the family's news was last read. */
   newsSeen: number;
+  /** The time of the last message read on the family's wall. */
+  wallSeen: number;
   /** Whose real weather it is in the game, if any. */
   town: Town | null;
   /** Weeks in which the player's family won its challenge. */
@@ -163,7 +165,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
     yard: { owned: [], placed: [], day: 0 }, introduced: false,
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
@@ -289,7 +291,7 @@ function parseTrip(value: unknown): Save['trip'] {
   return PLACES.includes(to!) && Number.isFinite(until) ? { to: to!, until: until!, card: card === true } : null;
 }
 
-const tidyGift = ({ kind, nick, day, note }: KeptGift): KeptGift => ({ kind, nick: cleanName(nick), day, ...(note && { note }) });
+const tidyGift = ({ kind, nick, day, note, art }: KeptGift): KeptGift => ({ kind, nick: cleanName(nick), day, ...(note && { note }), ...(kind === 'drawing' && { art }) });
 
 const MAX_WAITING = 40;
 /** Adds a score to those waiting, keeping only the best per game and week. */
@@ -361,6 +363,7 @@ export function parseSave(text: string | null): Save | null {
       gifts: Array.isArray(data.gifts) ? data.gifts.filter(isKeptGift).slice(0, MAX_GIFTS).map(tidyGift) : [],
       shown: isKeptGift(data.shown) ? tidyGift(data.shown) : null,
       newsSeen: Number.isFinite(data.newsSeen) ? data.newsSeen! : 0,
+      wallSeen: Number.isFinite(data.wallSeen) ? data.wallSeen! : 0,
       town: TOWNS.find((town) => town === data.town) ?? null,
       wonWeeks: integers(data.wonWeeks),
       photos: tidyPhotos(data.photos, isPose, WEEKENDS),

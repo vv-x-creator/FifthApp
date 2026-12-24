@@ -1,6 +1,7 @@
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { SHELF_SPRITES } from '../display/sprites';
+import { ArtScene } from '../family/drawing';
 import { giftName } from '../family/present';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
@@ -26,7 +27,12 @@ export class GiftsScene implements Scene {
     this.app.beep('click');
     if (button === 'C' || !this.gifts.length) return this.back();
     if (button === 'A') this.at = (this.at + 1) % this.gifts.length;
-    else this.app.update({ shown: this.isShown ? null : this.gifts[this.at]! });
+    else if (this.gifts[this.at]!.kind === 'drawing') this.app.go(new ArtScene(this.app, this.gifts[this.at]!, () => this.isShown, () => this.toggle(), () => this.app.go(this)));
+    else this.toggle();
+  }
+
+  private toggle(): void {
+    this.app.update({ shown: this.isShown ? null : this.gifts[this.at]! });
   }
 
   /** Whether the chosen one is on display at home. */
@@ -37,6 +43,7 @@ export class GiftsScene implements Scene {
   }
 
   private get keys(): string {
+    if (this.gifts[this.at]?.kind === 'drawing') return t().drawings.keys.look;
     return this.isShown ? t().shelf.keys.away : t().shelf.keys.show;
   }
 

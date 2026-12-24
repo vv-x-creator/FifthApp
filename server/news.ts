@@ -34,10 +34,11 @@ export async function familyNews(db: Database, me: Me, now: number): Promise<{ n
   const since = now - NEWS_DAYS * DAY;
   await db.batch([db.prepare('DELETE FROM news WHERE family = ? AND at < ?').bind(me.family, since)]);
   const ours = '(SELECT id FROM members WHERE family = ?1)';
+  // D1 takes at most five of these SELECTs in one.
   const { results } = await db.prepare(
     `SELECT kind, member AS who, NULL AS "to", detail AS what, at FROM news WHERE family = ?1 AND member IN ${ours}
      UNION ALL SELECT CASE kind WHEN 'play' THEN 'visit' WHEN 'party' THEN 'visit' ELSE 'gift' END, sender, receiver, kind, at FROM visits WHERE receiver IN ${ours} AND sender IN ${ours} AND at > ?2
-     UNION ALL SELECT 'present', sender, receiver, SUBSTR(text, 1, 3), at FROM cards WHERE receiver IN ${ours} AND sender IN ${ours} AND at > ?2 AND text LIKE 'p:%'
+     UNION ALL SELECT CASE text WHEN 'd:' THEN 'drawing' ELSE 'present' END, sender, receiver, CASE text WHEN 'd:' THEN '' ELSE SUBSTR(text, 1, 3) END, at FROM cards WHERE receiver IN ${ours} AND sender IN ${ours} AND at > ?2 AND (text = 'd:' OR text LIKE 'p:%')
      UNION ALL SELECT 'challenge', NULL, NULL, '', done FROM challenges WHERE family = ?1 AND done > ?2
      UNION ALL SELECT 'weekend', NULL, NULL, '', done FROM weekends WHERE family = ?1 AND done > ?2
      ORDER BY at DESC LIMIT ${MOST}`,
