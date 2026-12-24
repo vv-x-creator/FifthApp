@@ -20,7 +20,7 @@ afterEach(() => setLanguage('fi'));
 
 /** One player's phone, talking to the real server code. */
 function phone(name: string, changes: Partial<Pet> = {}, given?: Save) {
-  const save = given ?? newSave(NOON, 'en');
+  const save = { ...given ?? newSave(NOON, 'en'), cups: { told: 1e6, seen: 1e6 } };
   if (!given) save.pet = { ...save.pet, name, stage: 'adult', form: 'good', ageMinutes: 5 * 1440, pace: 1, happy: 50, hunger: 90, energy: 90, ...changes };
   const net = { up: true, requests: 0 };
   const files = new Map<string, string>();

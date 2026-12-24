@@ -124,6 +124,7 @@ export class PatchScene implements Scene {
     app.update({ patch: { ...patch, growth: patch.growth + 1, day: app.today } });
     app.beep('good');
     app.did('water');
+    app.tellFamily();
   }
 
   tick(ms: number): void {

@@ -9,7 +9,7 @@ import { boardTitle, GAMES, isUnlocked } from '../games';
 import type { Button, GameSession, MiniGame } from '../games/types';
 import { drawRoom } from '../display/room';
 import { LOSS_COINS, WIN_COINS } from '../sim/config';
-import { ageInDays, drunkenness, inheritance, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
+import { ageInDays, drunkenness, inheritanceOfTwo, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
 import { BOOK_ITEMS } from '../book';
 import { openBook } from './book';
@@ -27,6 +27,7 @@ import { BigMoment } from './interlude';
 import { seasonalFood, seasonAt } from './seasons';
 import { treats } from './party';
 import { TreeScene } from './tree';
+import { tuneOfDay, type TuneName } from './music';
 import { isChristmas, WardrobeScene } from './wardrobe';
 import type { App } from './app';
 import type { AwayReport } from './away';
@@ -35,6 +36,8 @@ import { ALBUM, SHELLS } from './save';
 import type { SoundName } from './sound';
 
 export interface Scene {
+  /** The melody that goes with it, null for silence. Without this, whatever is playing goes on. */
+  readonly tune?: TuneName | null;
   /** True while interrupting would spoil something, such as a game. */
   readonly busy?: boolean;
   /** Set while the page around the toy should join in. */
@@ -65,6 +68,12 @@ export class HomeScene implements Scene {
 
   constructor(private readonly app: App, selected = -1) {
     this.selected = selected;
+  }
+
+  get tune(): TuneName | null {
+    const { pet } = this.app;
+    if (pet.sleep !== 'awake' || pet.sick || pet.stage === 'dead') return null;
+    return tuneOfDay(seasonAt(this.app.now()), isChristmas(this.app.now()));
   }
 
   /** How long the pet has been left to itself here, in milliseconds. */
@@ -169,7 +178,7 @@ export class HomeScene implements Scene {
       s.centered(pet.name, 52);
       s.centered(words[pet.causeOfDeath ?? 'age'], 61);
       s.centered(words.line(ageInDays(pet), this.app.save.generation), 69);
-      const [trait] = inheritance(pet);
+      const [trait] = inheritanceOfTwo(pet, this.app.save.egg.nest);
       if (trait) s.centered(t().tree.passes(t().tree.traits[trait]), 78);
       if (beat % 2 === 0) s.centered(words.newEgg, 88);
       return;
@@ -293,6 +302,11 @@ function openSettings(app: App, back: () => void, index = 0): void {
       run: () => { app.update({ muted: !app.save.muted }); app.beep('confirm'); },
     },
     {
+      label: words.music,
+      note: () => (app.save.music ? words.on : words.off),
+      run: () => { app.update({ music: !app.save.music }); app.beep('confirm'); },
+    },
+    {
       label: words.shell,
       note: () => t().shells[app.save.shell],
       run: () => {
@@ -307,7 +321,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
       run: () => {
         app.update({ language: app.save.language === 'fi' ? 'en' : 'fi' });
         app.beep('confirm');
-        openSettings(app, back, 2); // again, in the new language
+        openSettings(app, back, 3); // again, in the new language
       },
     },
     { label: words.backup, run: () => app.openBackup() },
@@ -318,7 +332,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     }] : []),
     // Looks the same whatever the answer was, so that nobody learns there's something to gain.
     { label: words.age, run: () => app.openAge() },
-    { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, app.notifier ? 6 : 5))); } },
+    { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, app.notifier ? 7 : 6))); } },
   ], index));
 }
 
@@ -708,6 +722,11 @@ interface Mode { id: GameId | BoardId; start: MiniGame['start']; pays?: number }
 
 class GameScene implements Scene {
   readonly busy = true;
+  /** Some games are about listening. */
+  get tune(): TuneName | null {
+    return this.mode.id === 'memory' || this.mode.id === 'rhythm' ? null : 'game';
+  }
+
   private readonly session: GameSession;
   private overFor = 0;
 

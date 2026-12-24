@@ -124,6 +124,11 @@ export const WIN_COINS = 3;
 export const LOSS_COINS = 1;
 export const GARDEN_HAPPY = 10;
 
+/** Coming home from a trip. */
+export const TRIP_HAPPY = 15;
+/** For winning the family's tournament, and for taking part. */
+export const CUP_COINS = 30;
+export const CUP_PART_COINS = 10;
 /** For the winner of a contest between two relatives. */
 export const DUEL_COINS = 5;
 

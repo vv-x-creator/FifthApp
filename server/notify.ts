@@ -17,7 +17,7 @@ const CONTACT = 'https://vv-x-creator.github.io/Tamagotcha/';
 
 interface Phone { id: string; endpoint: string; p256dh: string; auth: string; language: 'fi' | 'en'; name: string }
 /** News that names someone: a visitor, a relative who asks or answers, a rival, or a pet in care. */
-type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'throw';
+type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' | 'duel' | 'duelled' | 'card' | 'treasure' | 'water' | 'egg' | 'throw';
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
@@ -125,11 +125,11 @@ export async function tellAboutDuels(db: Database, me: string, reports: DuelRepo
 /** One note per sender, however many greetings. */
 export async function tellAboutCards(db: Database, sender: string, now: number): Promise<void> {
   const { results } = await db.prepare(
-    `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who, MIN(cards.text LIKE 'gift:%') AS gift
+    `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who, MIN(cards.text) AS text, COUNT(*) AS many
      FROM cards JOIN phones ON phones.member = cards.receiver JOIN members ON members.id = cards.sender WHERE cards.sender = ? AND cards.at = ?
      GROUP BY phones.id`,
-  ).bind(sender, now).all<{ phone: string; offset: number; who: string; gift: number }>();
-  if (results.length) await db.batch(results.map(({ phone, offset, who, gift }) => addNote(db, { phone, key: `card:${sender}`, kind: gift ? 'treasure' : 'card', who, due: afterNight(now, offset), tries: 0 })));
+  ).bind(sender, now).all<{ phone: string; offset: number; who: string; text: string; many: number }>();
+  if (results.length) await db.batch(results.map(({ phone, offset, who, text, many }) => addNote(db, { phone, key: `card:${sender}`, kind: (many === 1 && ({ gift: 'treasure', water: 'water', egg: 'egg' } as const)[text.split(':')[0]!]) || 'card', who, due: afterNight(now, offset), tries: 0 })));
 }
 
 /** Tells whoever the ball is on its way to. Not at once: they may both be playing just now. */

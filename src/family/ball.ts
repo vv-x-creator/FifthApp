@@ -35,12 +35,12 @@ export function openBalls(app: App, family: FamilyClient, back: () => void): voi
   back(); // whatever is refused, never stay on a page that can't be left
   if (app.onHoliday) return refuse(t().holiday.away);
   if (!family.knowsBalls) return refuse(t().family.offline);
-  if (!family.relatives.length) return refuse(t().family.alone);
+  if (!family.company.length) return refuse(t().family.alone);
   if (app.pet.stage === 'egg') return refuse(t().refusals['STILL AN EGG']);
   if (app.pet.stage === 'dead') return refuse(t().refusals.GONE);
   void family.sync();
   app.beep('confirm');
-  app.go(new ListScene(app, words.who, back, family.relatives.map((member) => ({
+  app.go(new ListScene(app, words.who, back, family.company.map((member) => ({
     label: member.nick,
     note: () => { const { mine, count, moves } = family.ballWith(member); return moves && mine ? words.yours : count ? String(count) : ''; },
     run: () => {
@@ -118,7 +118,7 @@ export class BallScene implements Scene {
   private throwBack(hit: boolean): void {
     const { app, family, member } = this;
     // The last relative may have left while the ball was in the air.
-    if (!family.relatives.some((m) => m.id === member.id)) return app.home();
+    if (!family.company.some((m) => m.id === member.id)) return app.home();
     const { best } = this.ball;
     family.throwTo(member, hit);
     const { count } = this.ball;

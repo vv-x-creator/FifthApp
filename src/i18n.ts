@@ -1,7 +1,7 @@
 import type { WeekendKind } from './family/protocol';
 import type { Greeting } from './family/greetings';
 import type { Hobby } from './hobby';
-import type { BookItem } from './book';
+import type { BookItem, Place } from './book';
 import type { HomeItem, Season } from './home';
 import type { YardItem } from './yard';
 import type { Outfit } from './outfits';
@@ -44,7 +44,7 @@ const EN = {
   list: {
     feed: 'FEED', meal: 'MEAL', snack: 'SNACK', play: 'PLAY',
     more: 'MORE', own: 'MY PET', album: 'ALBUM', name: 'NAME', share: 'SHARE', settings: 'SETTINGS', notify: 'REMINDERS',
-    sound: 'SOUND', on: 'ON', off: 'OFF', shell: 'SHELL', language: 'LANGUAGE', backup: 'BACKUP',
+    sound: 'SOUND', music: 'MUSIC', on: 'ON', off: 'OFF', shell: 'SHELL', language: 'LANGUAGE', backup: 'BACKUP',
     help: 'HOW TO PLAY', age: 'AGE', chocolate: 'CHOCOLATE', glogi: 'MULLED WINE', wine: 'WINE', water: 'WATER',
     coffee: 'COFFEE', beer: 'BEER', sparkling: 'SPARKLING WINE', snaps: 'SNAPS', juice: 'JUICE',
     hotdog: 'HOT DOG', pudding: 'EASTER PUDDING', doughnut: 'DOUGHNUT', sausage: 'GRILLED SAUSAGE', crayfish: 'CRAYFISH',
@@ -78,7 +78,7 @@ const EN = {
     texts: {
       morning: 'GOOD MORNING!', night: 'GOOD NIGHT!', miss: 'I MISS YOU!', hug: 'A BIG HUG!', congrats: 'WELL DONE!', thanks: 'THANK YOU!', luck: 'GOOD LUCK!', visit: 'COME AND VISIT!',
       christmas: 'MERRY CHRISTMAS!', newyear: 'HAPPY NEW YEAR!', easter: 'HAPPY EASTER!', vappu: 'HAPPY MAY DAY!', midsummer: 'HAPPY MIDSUMMER!',
-      valentine: 'BE MY VALENTINE!', shrove: 'HAPPY SLEDGING!', mothers: "HAPPY MOTHER'S DAY!", halloween: 'TRICK OR TREAT!', fathers: "HAPPY FATHER'S DAY!", independence: 'INDEPENDENCE DAY!',
+      valentine: 'BE MY VALENTINE!', shrove: 'HAPPY SLEDGING!', mothers: "HAPPY MOTHER'S DAY!", halloween: 'TRICK OR TREAT!', fathers: "HAPPY FATHER'S DAY!", independence: 'INDEPENDENCE DAY!', friends: 'LET US BE FRIENDS!',
     } as Record<Greeting, string>,
   },
   /** A ball thrown back and forth with a relative. */
@@ -115,6 +115,8 @@ const EN = {
     sayGuest: (name: string, nick: string, facts: string) => `Looking after ${name}, ${nick}'s pet. ${facts}`,
   },
   familyTrouble: {
+    'bad-friend-code': 'No friend was found with that code. It works once, for a week. Ask for a new one.',
+    'too-many-friends': 'Either of you already has 30 friends.',
     offline: "Couldn't reach the family server. Check your connection and try again.",
     'bad-code': "That code doesn't match any family. Check it and try again.",
     'bad-nick': 'Write a nickname first.',
@@ -186,8 +188,8 @@ const EN = {
   },
   /** Fish, plants and finds to collect, and to share with relatives. */
   book: {
-    title: 'COLLECTION', pages: { fish: 'FISH', nature: 'NATURE' }, unknown: 'NOT FOUND YET', rare: 'RARE!', count: (n: number) => (n === 1 ? 'YOU HAVE 1' : `YOU HAVE ${n}`),
-    how: { fish: 'GO FISHING', plant: 'GROW ONE IN THE GARDEN', find: 'PLAY IN THE GARDEN' },
+    title: 'COLLECTION', pages: { fish: 'FISH', nature: 'NATURE', trips: 'TRIPS' }, unknown: 'NOT FOUND YET', rare: 'RARE!', count: (n: number) => (n === 1 ? 'YOU HAVE 1' : `YOU HAVE ${n}`),
+    how: { fish: 'GO FISHING', plant: 'GROW ONE IN THE GARDEN', find: 'PLAY IN THE GARDEN', lapland: 'GO TO LAPLAND', islands: 'GO TO THE ISLANDS', city: 'GO TO THE CITY' },
     found: (name: string) => `FOUND: ${name}`, fresh: (name: string) => `NEW: ${name}`, full: (coins: number) => `PAGE FULL! +${coins}`,
     only: 'YOU HAVE ONLY ONE', gave: 'GAVE YOU THIS:',
     keys: { page: 'A NEXT  B LOOK  C BACK', item: 'B GIVE AWAY  C BACK' },
@@ -195,16 +197,37 @@ const EN = {
       perch: 'PERCH', roach: 'ROACH', vendace: 'VENDACE', bream: 'BREAM', pike: 'PIKE', zander: 'ZANDER', whitefish: 'WHITEFISH', trout: 'TROUT', salmon: 'SALMON', burbot: 'BURBOT', goldfish: 'GOLDFISH', boot: 'OLD BOOT',
       strawberry: 'STRAWBERRY', sunflower: 'SUNFLOWER', pumpkin: 'PUMPKIN',
       feather: 'FEATHER', acorn: 'ACORN', cone: 'CONE', shell: 'SHELL', clover: 'LUCKY CLOVER', ladybird: 'LADYBIRD', snail: 'SNAIL', leaf: 'MAPLE LEAF', stone: 'HEART STONE',
+      bell: 'REINDEER BELL', antler: 'ANTLERS', cup: 'WOODEN CUP', mitten: 'WARM MITTEN', lighthouse: 'TINY LIGHTHOUSE', anchor: 'ANCHOR', gull: 'TOY GULL', bottle: 'SHIP IN A BOTTLE', tram: 'TOY TRAM', ticket: 'TICKET', snowglobe: 'SNOW GLOBE', pretzel: 'PRETZEL',
     } as Record<BookItem, string>,
   },
   /** The yard the whole family shares. */
   yard: {
     menu: 'SHARED YARD', title: "THE FAMILY'S YARD", tree: (goals: number) => (goals ? `FAMILY TREE, GOALS ${goals}` : 'GOALS MAKE IT GROW'),
-    keys: { tree: 'A NEXT  B SHAKE  C BACK', mine: 'A NEXT B FURNISH C BACK', other: 'A NEXT  B GREET  C BACK' },
+    keys: { tree: 'A NEXT  B SHAKE  C BACK', mine: 'A NEXT B FURNISH C BACK', other: 'A NEXT B CHOOSE C BACK' }, greet: 'SAY HELLO',
     names: {
       gnome: 'GNOME', mailbox: 'MAILBOX', bench: 'BENCH', birdhouse: 'BIRDHOUSE', lantern: 'LANTERN', sandpit: 'SANDPIT', flamingo: 'FLAMINGO', flagpole: 'FLAGPOLE',
       hammock: 'HAMMOCK', windmill: 'WINDMILL', well: 'WELL', spruce: 'CHRISTMAS TREE', jackolantern: 'PUMPKIN LANTERN',
     } as Record<YardItem, string>,
+  },
+  /** A few hours away, for a souvenir. */
+  trip: {
+    title: 'TRIP', tomorrow: 'NEW TRIP TOMORROW', greetings: 'GREETINGS FROM HERE!', places: { lapland: 'LAPLAND', islands: 'THE ISLANDS', city: 'THE CITY' } as Record<Place, string>,
+    help: ['BACK IN 3 HOURS WITH', 'A SOUVENIR FOR YOU.'], left: (h: number, m: number) => (h ? `HOME IN ${h} H ${m} MIN` : `HOME IN ${m} MIN`),
+    keys: { help: 'B GO  C BACK', sure: 'B HOME, NO GIFT  C NO' },
+  },
+  favours: { water: 'WATER THE PLANT', watered: 'WATERED YOUR PLANT!' },
+  /** Shared by two best friends. */
+  egg: {
+    title: 'SHARED EGG', question: ['SHALL OUR PETS HAVE', 'AN EGG TOGETHER?'], sent: 'QUESTION SENT!', waiting: 'WAITING FOR AN ANSWER', next: 'NEXT EGG',
+    yes: ['YOU WILL SHARE AN EGG!', 'YOUR NEXT PET TAKES', 'AFTER BOTH OF THEM.'], no: ['NOT JUST NOW.', 'STILL BEST FRIENDS!'],
+  },
+  /** Hide and seek, or snowballs in winter. */
+  hide: { title: 'HIDE AND SEEK', snow: 'SNOWBALLS', close: 'GOOD TRY!', found: (n: number, of: number) => `GOT ${n} OF ${of}` },
+  /** The family's monthly tournament. */
+  cup: {
+    title: 'TOURNAMENT', on: 'ON NOW', started: 'TOURNAMENT TIME!', rules: ['YOUR BEST SCORES COUNT.', 'PLACES GIVE 5, 3 AND 2.'], nobody: 'NOBODY HAS PLAYED',
+    left: (days: number) => (days === 1 ? 'LAST DAY' : `${days} DAYS LEFT`), next: (date: string) => `NEXT ONE ON ${date}`, over: 'TOURNAMENT OVER',
+    youWon: 'YOU WON THE TROPHY!', won: (nick: string) => `${nick} WON!`, shared: 'A SHARED VICTORY!', keys: { running: 'A MORE  B PLAY  C BACK' },
   },
   quiz: {
     menu: 'PUB QUIZ', title: 'QUIZ OF THE WEEK', rules: ['6 QUESTIONS, 1 TRY', 'AGAINST THE REGULARS'], keys: 'B START  C BACK',
@@ -282,6 +305,7 @@ const EN = {
     danger: "I'm feeling very weak. Please come soon!",
     challenge: 'Our family reached the goal of the week! Come and celebrate.',
     weekend: 'Our family finished building! Come and see.',
+    back: 'My trip is over! Come and see what I brought you.',
     /** About someone, by name: visitors, relatives who ask or answer, and pets in care. */
     named: {
       play: (nick: string) => `${nick} came to play.`,
@@ -296,6 +320,8 @@ const EN = {
       duel: (nick: string) => `${nick} dares you to beat their score!`,
       duelled: (nick: string) => `${nick} has played your contest. Come and see who won!`,
       card: (nick: string) => `${nick} sent you a card!`,
+      water: (nick: string) => `${nick} watered my plant!`,
+      egg: (nick: string) => `${nick} has something to say about an egg!`,
       treasure: (nick: string) => `${nick} gave you something for your collection!`,
       throw: (nick: string) => `${nick} threw me the ball. Catch!`,
       guest: (name: string) => `${name} is in your care and needs something.`,
@@ -311,6 +337,7 @@ const EN = {
     title: 'KEEP YOUR CODE SAFE!', lines: ['IT BRINGS YOUR PET BACK', 'IF THE PHONE IS LOST', 'OR BREAKS.'], keys: 'B SHOW CODE  C CLOSE',
   },
   savedAt: (when: string) => `Last saved ${when}.`,
+  friendInvite: (code: string, link: string) => `Let’s be friends in Tamagotcha! Add the game to your home screen: ${link} Then choose MORE > FAMILY and type the code ${code}`,
   familyInvite: (code: string, link: string) =>
     `Join our Tamagotcha family! Put the game on your home screen: ${link} Then choose MORE > FAMILY and enter the code ${code}`,
   away: {
@@ -432,18 +459,30 @@ const EN = {
     notifyIsOff: 'Notifications are off.',
     notifyPrivacy: "The server is told your pet's name and when it will need you. Turning this off deletes them.",
     familyTitle: 'Family',
-    familyWhy: 'Compare scores with your family and visit their pets.',
+    friendsTitle: 'Friends outside the family',
+    friendsWhy: 'Friends can visit, send postcards and gifts, and play contests and ball. They don’t see your family.',
+    friendNone: 'No friends yet.',
+    friendMake: 'Make a friend code',
+    friendShare: 'Send the code',
+    friendOnce: 'Give this to one friend. It works once, for a week.',
+    friendCode: 'Type a friend’s code',
+    friendAdd: 'Add friend',
+    friendAdded: 'You are friends now!',
+    friendDrop: 'Remove',
+    friendDropSure: 'Yes, remove',
+    friendDropped: 'Removed.',
+    familyWhy: 'Compare scores with your family and visit their pets. A friend can be added with a friend code.',
     familyNick: 'Your nickname (up to 10 characters)',
     familyCreate: 'Start a new family',
-    familyCode: 'Or join with a code from a relative',
-    familyJoin: 'Join the family',
-    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. They are kept on the family server until you leave.",
+    familyCode: 'Or type a code from a relative or a friend',
+    familyJoin: 'Join with the code',
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
     familyLeave: 'Leave the family',
     familyLeaveSure: 'Yes, leave the family',
-    familyLeaveWarning: 'Your scores will disappear from the family. Your pet and your own records stay.',
+    familyLeaveWarning: 'Your scores will disappear from the family, and so will your friends. Your pet and your own records stay.',
     familyWait: 'One moment…',
     familyCreated: 'Your family is ready. Send the code to your relatives.',
     familyJoined: 'Welcome to the family!',
@@ -528,7 +567,7 @@ const FI: Messages = {
   list: {
     feed: 'RUOKI', meal: 'ATERIA', snack: 'HERKKU', play: 'LEIKI',
     more: 'LISÄÄ', own: 'OMA LEMMIKKI', album: 'ALBUMI', name: 'NIMI', share: 'JAA', settings: 'ASETUKSET', notify: 'ILMOITUKSET',
-    sound: 'ÄÄNET', on: 'PÄÄLLÄ', off: 'POIS', shell: 'KUORI', language: 'KIELI', backup: 'VARMUUSKOPIO',
+    sound: 'ÄÄNET', music: 'MUSIIKKI', on: 'PÄÄLLÄ', off: 'POIS', shell: 'KUORI', language: 'KIELI', backup: 'VARMUUSKOPIO',
     help: 'PELIN OHJEET', age: 'IKÄ', chocolate: 'SUKLAA', glogi: 'GLÖGI', wine: 'VIINI', water: 'VESI',
     coffee: 'KAHVI', beer: 'OLUT', sparkling: 'KUOHUVIINI', snaps: 'SNAPSI', juice: 'MEHU',
     hotdog: 'NAKKISÄMPYLÄ', pudding: 'MÄMMI', doughnut: 'MUNKKI', sausage: 'GRILLIMAKKARA', crayfish: 'RAVUT',
@@ -561,7 +600,7 @@ const FI: Messages = {
     texts: {
       morning: 'HYVÄÄ HUOMENTA!', night: 'HYVÄÄ YÖTÄ!', miss: 'IKÄVÄ SINUA!', hug: 'ISO HALAUS!', congrats: 'HIENOA, ONNEA!', thanks: 'KIITOS!', luck: 'TSEMPPIÄ!', visit: 'TULE KYLÄÄN!',
       christmas: 'HYVÄÄ JOULUA!', newyear: 'HYVÄÄ UUTTA VUOTTA!', easter: 'HYVÄÄ PÄÄSIÄISTÄ!', vappu: 'HAUSKAA VAPPUA!', midsummer: 'HYVÄÄ JUHANNUSTA!',
-      valentine: 'YSTÄVÄNPÄIVÄÄ!', shrove: 'LIUKKAITA LUIKUJA!', mothers: 'HYVÄÄ ÄITIENPÄIVÄÄ!', halloween: 'KARKKI VAI KEPPONEN', fathers: 'HYVÄÄ ISÄNPÄIVÄÄ!', independence: 'ITSENÄISYYSPÄIVÄÄ!',
+      valentine: 'YSTÄVÄNPÄIVÄÄ!', shrove: 'LIUKKAITA LUIKUJA!', mothers: 'HYVÄÄ ÄITIENPÄIVÄÄ!', halloween: 'KARKKI VAI KEPPONEN', fathers: 'HYVÄÄ ISÄNPÄIVÄÄ!', independence: 'ITSENÄISYYSPÄIVÄÄ!', friends: 'OLLAAN KAVEREITA!',
     },
   },
   ball: {
@@ -595,6 +634,8 @@ const FI: Messages = {
     sayGuest: (name, nick, facts) => `Hoidossasi: ${name} (${nick}). ${facts}`,
   },
   familyTrouble: {
+    'bad-friend-code': 'Koodilla ei löydy kaveria. Se toimii kerran ja viikon ajan. Pyydä uusi koodi.',
+    'too-many-friends': 'Jommallakummalla teistä on jo 30 kaveria.',
     offline: 'Perhepalvelimeen ei saatu yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.',
     'bad-code': 'Koodilla ei löydy perhettä. Tarkista koodi ja yritä uudelleen.',
     'bad-nick': 'Kirjoita ensin nimimerkki.',
@@ -659,8 +700,8 @@ const FI: Messages = {
     keys: { sow: 'A SELAA B KYLVÄ C POIS', water: 'B KASTELE  C POIS', harvest: 'B POIMI  C POIS' },
   },
   book: {
-    title: 'KERÄILYKIRJA', pages: { fish: 'KALAT', nature: 'LUONTO' }, unknown: 'EI VIELÄ LÖYTYNYT', rare: 'HARVINAINEN!', count: (n) => `SINULLA ON ${n}`,
-    how: { fish: 'LÄHDE ONGELLE', plant: 'KASVATA PUUTARHASSA', find: 'LEIKI PIHALLA' },
+    title: 'KERÄILYKIRJA', pages: { fish: 'KALAT', nature: 'LUONTO', trips: 'MATKAT' }, unknown: 'EI VIELÄ LÖYTYNYT', rare: 'HARVINAINEN!', count: (n) => `SINULLA ON ${n}`,
+    how: { fish: 'LÄHDE ONGELLE', plant: 'KASVATA PUUTARHASSA', find: 'LEIKI PIHALLA', lapland: 'MATKUSTA LAPPIIN', islands: 'MATKUSTA SAARISTOON', city: 'MATKUSTA KAUPUNKIIN' },
     found: (name) => `LÖYTYI: ${name}`, fresh: (name) => `UUSI: ${name}`, full: (coins) => `SIVU TÄYNNÄ! +${coins}`,
     only: 'SINULLA ON VAIN YKSI', gave: 'ANTOI SINULLE:',
     keys: { page: 'A SEUR. B KATSO C POIS', item: 'B ANNA SUVULLE  C POIS' },
@@ -668,15 +709,32 @@ const FI: Messages = {
       perch: 'AHVEN', roach: 'SÄRKI', vendace: 'MUIKKU', bream: 'LAHNA', pike: 'HAUKI', zander: 'KUHA', whitefish: 'SIIKA', trout: 'TAIMEN', salmon: 'LOHI', burbot: 'MADE', goldfish: 'KULTAKALA', boot: 'VANHA SAAPAS',
       strawberry: 'MANSIKKA', sunflower: 'AURINGONKUKKA', pumpkin: 'KURPITSA',
       feather: 'SULKA', acorn: 'TAMMENTERHO', cone: 'KÄPY', shell: 'SIMPUKKA', clover: 'NELIAPILA', ladybird: 'LEPPÄKERTTU', snail: 'KOTILO', leaf: 'VAAHTERANLEHTI', stone: 'SYDÄNKIVI',
+      bell: 'PORONKELLO', antler: 'PORONSARVET', cup: 'KUKSA', mitten: 'LAPANEN', lighthouse: 'PIENI MAJAKKA', anchor: 'ANKKURI', gull: 'LELULOKKI', bottle: 'PULLOLAIVA', tram: 'LELURATIKKA', ticket: 'PÄÄSYLIPPU', snowglobe: 'LUMISADEPALLO', pretzel: 'RINKELI',
     },
   },
   yard: {
     menu: 'YHTEINEN PIHA', title: 'PERHEEN PIHA', tree: (goals) => (goals ? `PERHEEN PUU, VOITOT ${goals}` : 'KASVAA TAVOITTEISTA'),
-    keys: { tree: 'A SEUR B RAVISTA C POIS', mine: 'A SEUR B SISUSTA C POIS', other: 'A SEUR B MOIKKAA C POIS' },
+    keys: { tree: 'A SEUR B RAVISTA C POIS', mine: 'A SEUR B SISUSTA C POIS', other: 'A SEUR B VALITSE C POIS' }, greet: 'MOIKKAA',
     names: {
       gnome: 'PIHATONTTU', mailbox: 'POSTILAATIKKO', bench: 'PENKKI', birdhouse: 'LINNUNPÖNTTÖ', lantern: 'LYHTY', sandpit: 'HIEKKALAATIKKO', flamingo: 'FLAMINGO', flagpole: 'LIPPUTANKO',
       hammock: 'RIIPPUMATTO', windmill: 'TUULIMYLLY', well: 'KAIVO', spruce: 'JOULUKUUSI', jackolantern: 'KURPITSALYHTY',
     },
+  },
+  trip: {
+    title: 'MATKALLE', tomorrow: 'UUSI MATKA HUOMENNA', greetings: 'TERVEISIÄ TÄÄLTÄ!', places: { lapland: 'LAPPI', islands: 'SAARISTO', city: 'KAUPUNKI' },
+    help: ['PALAA 3 TUNNIN PÄÄSTÄ', 'JA TUO TULIAISEN.'], left: (h, m) => (h ? `KOTONA ${h} H ${m} MIN` : `KOTONA ${m} MIN`),
+    keys: { help: 'B MATKAAN  C TAKAISIN', sure: 'B ILMAN TULIAISTA  C EI' },
+  },
+  favours: { water: 'KASTELE KASVI', watered: 'KASTELI KASVISI!' },
+  egg: {
+    title: 'YHTEINEN MUNA', question: ['SAISIVATKO LEMMIKKIMME', 'YHTEISEN MUNAN?'], sent: 'KYSYMYS LÄHTI!', waiting: 'ODOTTAA VASTAUSTA', next: 'SEURAAVA MUNA',
+    yes: ['SAATTE YHTEISEN MUNAN!', 'SEURAAVA LEMMIKKISI', 'PERII MOLEMPIA.'], no: ['EI JUURI NYT.', 'YSTÄVIÄ SILTI!'],
+  },
+  hide: { title: 'PIILOSILLA', snow: 'LUMISOTA', close: 'HYVÄ YRITYS!', found: (n, of) => `${n}/${of} OSUI` },
+  cup: {
+    title: 'TURNAUS', on: 'KÄYNNISSÄ', started: 'TURNAUS ALKOI!', rules: ['PARHAAT TULOKSESI', 'LASKETAAN: 5, 3 JA 2 P.'], nobody: 'KUKAAN EI PELANNUT',
+    left: (days) => (days === 1 ? 'VIIMEINEN PÄIVÄ' : `${days} PÄIVÄÄ AIKAA`), next: (date) => `SEURAAVA ALKAA ${date}`, over: 'TURNAUS PÄÄTTYI',
+    youWon: 'VOITIT POKAALIN!', won: (nick) => `${nick} VOITTI!`, shared: 'JAETTU VOITTO!', keys: { running: 'A LISÄÄ B PELAA C POIS' },
   },
   quiz: {
     menu: 'TIETOVISA', title: 'VIIKON TIETOVISA', rules: ['6 KYSYMYSTÄ, 1 YRITYS', 'VASTASSA VAKIOVIERAAT'], keys: 'B ALOITA  C POIS',
@@ -751,6 +809,7 @@ const FI: Messages = {
     danger: 'Olen todella heikkona. Tule pian!',
     challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
     weekend: 'Perheemme talkoot tulivat valmiiksi! Tule katsomaan.',
+    back: 'Matkani on ohi! Tule katsomaan, mitä toin.',
     named: {
       play: (nick) => `${nick} kävi leikkimässä.`,
       party: (nick) => `${nick} tuli juhlimaan!`,
@@ -764,6 +823,8 @@ const FI: Messages = {
       duel: (nick) => `${nick} haastaa sinut kisaan!`,
       duelled: (nick) => `${nick} pelasi kisanne. Tule katsomaan, kumpi voitti!`,
       card: (nick) => `${nick} lähetti sinulle kortin!`,
+      water: (nick) => `${nick} kasteli kasvini!`,
+      egg: (nick) => `${nick} lähetti asiaa munasta!`,
       treasure: (nick) => `${nick} antoi sinulle jotain keräilykirjaan!`,
       throw: (nick) => `${nick} heitti minulle pallon. Ota koppi!`,
       guest: (name) => `Hoidossasi oleva ${name} tarvitsee jotain.`,
@@ -779,6 +840,7 @@ const FI: Messages = {
     title: 'OTA KOODI TALTEEN!', lines: ['SAAT LEMMIKIN TAKAISIN,', 'JOS PUHELIN KATOAA', 'TAI HAJOAA.'], keys: 'B NÄYTÄ KOODI  C SULJE',
   },
   savedAt: (when) => `Tallennettu viimeksi ${when}.`,
+  friendInvite: (code, link) => `Ollaanko kavereita Tamagotchassa? Lisää peli kotinäytölle: ${link} Valitse sitten LISÄÄ > PERHE ja kirjoita koodi ${code}`,
   familyInvite: (code, link) =>
     `Liity Tamagotcha-perheeseemme! Lisää peli kotinäytölle: ${link} Valitse sitten LISÄÄ > PERHE ja kirjoita koodi ${code}`,
   away: {
@@ -898,18 +960,30 @@ const FI: Messages = {
     notifyIsOff: 'Ilmoitukset ovat pois päältä.',
     notifyPrivacy: 'Palvelimelle kerrotaan lemmikkisi nimi ja milloin se tarvitsee sinua. Ne poistetaan, kun otat ilmoitukset pois käytöstä.',
     familyTitle: 'Perhe',
-    familyWhy: 'Vertaa tuloksia perheen kanssa ja käy kylässä toisten lemmikkien luona.',
+    friendsTitle: 'Kaverit perheen ulkopuolelta',
+    friendsWhy: 'Kaverit voivat käydä kylässä, lähettää kortteja ja lahjoja sekä pelata kisoja ja palloa. He eivät näe perhettäsi.',
+    friendNone: 'Ei vielä kavereita.',
+    friendMake: 'Tee kaverikoodi',
+    friendShare: 'Lähetä koodi',
+    friendOnce: 'Anna tämä yhdelle kaverille. Se toimii kerran ja viikon ajan.',
+    friendCode: 'Kirjoita kaverin koodi',
+    friendAdd: 'Lisää kaveri',
+    friendAdded: 'Olette nyt kavereita!',
+    friendDrop: 'Poista',
+    friendDropSure: 'Kyllä, poista',
+    friendDropped: 'Poistettu.',
+    familyWhy: 'Vertaa tuloksia perheen kanssa ja käy kylässä toisten lemmikkien luona. Kaverin voi lisätä kaverikoodilla.',
     familyNick: 'Nimimerkkisi (enintään 10 merkkiä)',
     familyCreate: 'Perusta uusi perhe',
-    familyCode: 'Tai liity sukulaiselta saamallasi koodilla',
-    familyJoin: 'Liity perheeseen',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Ne säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyCode: 'Tai kirjoita sukulaiselta tai kaverilta saamasi koodi',
+    familyJoin: 'Liity koodilla',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',
     familyLeave: 'Eroa perheestä',
     familyLeaveSure: 'Kyllä, eroan perheestä',
-    familyLeaveWarning: 'Tuloksesi katoavat perheestä. Lemmikkisi ja omat ennätyksesi säilyvät.',
+    familyLeaveWarning: 'Tuloksesi katoavat perheestä, ja kaverisi poistuvat. Lemmikkisi ja omat ennätyksesi säilyvät.',
     familyWait: 'Hetkinen…',
     familyCreated: 'Perhe on valmis. Lähetä koodi sukulaisillesi.',
     familyJoined: 'Tervetuloa perheeseen!',

@@ -1,7 +1,7 @@
 import type { App } from '../app/app';
 import type { Store } from '../app/save';
 import { forecast, forecastGuest, forecastTexts } from './forecast';
-import type { PhoneRequest, PushAddress } from './protocol';
+import { afterNight, type PhoneRequest, type PushAddress } from './protocol';
 
 export type NotifyTrouble = 'unsupported' | 'blocked' | 'offline';
 /** Belongs to the phone, not the pet, so it's kept apart from the save and its backups. */
@@ -140,11 +140,11 @@ export class Notifier {
   }
 
   private async report(push: PushAddress, hello = false): Promise<boolean> {
-    const { pet, language, family } = this.app.save;
+    const { pet, language, family, trip } = this.app.save;
     const offset = new Date(this.app.now()).getTimezoneOffset();
     // Guests first: the server keeps only so many.
     const guests = this.app.family?.guests.flatMap((guest) => forecastGuest(guest.pet, guest.nick, offset)) ?? [];
-    const plan = [...guests.slice(0, 4), ...(this.app.onHoliday ? [] : [...forecast(pet, offset), ...forecastTexts(pet, offset)])];
+    const plan = [...guests.slice(0, 4), ...(trip ? [{ kind: 'back' as const, at: afterNight(trip.until, offset) }] : this.app.onHoliday ? [] : [...forecast(pet, offset), ...forecastTexts(pet, offset)])];
     const request: PhoneRequest = { push, language, name: pet.name, offset, plan };
     const summary = JSON.stringify([request, family?.id]);
     if (!hello && summary === this.sent) return true;

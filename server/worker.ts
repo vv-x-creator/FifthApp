@@ -1,6 +1,6 @@
 import {
-  MAX_BACKUP, boardsOf, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
-  type Ball, type BoardEntry, type Card, type Duel, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
+  MAX_BACKUP, boardsOf, cupGames, FRIEND_CODE_DAYS, FRIEND_CODE_LENGTH, latestCup, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
 import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
@@ -24,6 +24,7 @@ export interface Env {
 
 const DAY = 86_400_000;
 const MAX_MEMBERS = 30;
+const MAX_FRIENDS = 30;
 const MAX_BODY = 20_000;
 const MAX_ITEMS = 60;
 const TRIES_PER_DAY = 40;
@@ -66,14 +67,19 @@ const HEADERS = {
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
 
+/** Whether two members are in the same family, or friends. The family is that of one of them. */
+const knows = (a: string, b: string, family: string) =>
+  `((SELECT COUNT(*) FROM members WHERE id IN (${a}, ${b}) AND family = ${family}) = 2
+    OR EXISTS (SELECT 1 FROM friendships WHERE one = MIN(${a}, ${b}) AND two = MAX(${a}, ${b})))`;
+
 async function sha256(text: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function newCode(): string {
+function newCode(length = 8): string {
   let code = '';
-  while (code.length < 8) {
+  while (code.length < length) {
     const [byte] = crypto.getRandomValues(new Uint8Array(1));
     // Skip the uneven end of the range, so that every letter is equally likely.
     if (byte! < 256 - (256 % ALPHABET.length)) code += ALPHABET[byte! % ALPHABET.length];
@@ -101,6 +107,9 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       case '/create': return json(await join(request, env.DB, body, now, true));
       case '/join': return json(await join(request, env.DB, body, now, false));
       case '/sync': return json(await sync(request, env.DB, body, now));
+      case '/friend/code': return json(await friendCode(request, env.DB, now));
+      case '/friend/add': return json(await addFriend(request, env.DB, body, now));
+      case '/friend/drop': return json(await dropFriend(request, env.DB, body, now));
       case '/key': return json(await publicKey(env.DB));
       case '/phone': {
         const id = await sha256(String((body.push as { endpoint?: unknown } | null)?.endpoint));
@@ -143,8 +152,8 @@ const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
   Array.isArray(value) ? value.slice(0, MAX_ITEMS).filter(check) : [];
 
 /** Rebuilt field by field, so nothing else a request holds is ever stored. */
-const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby, yard }: PetCard) =>
-  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }), ...(yard?.length && { yard }) });
+const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby, yard, plant }: PetCard) =>
+  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }), ...(yard?.length && { yard }), ...(plant && { plant: { seed: plant.seed, growth: plant.growth, day: plant.day } }) });
 
 async function limitTries(request: Request, db: Database, now: number): Promise<void> {
   const address = request.headers.get('CF-Connecting-IP');
@@ -281,7 +290,7 @@ function moveDuel(db: Database, me: Me, duel: DuelReport, now: number): Statemen
   switch (duel.kind) {
     case 'ask': return db.prepare(
       `INSERT OR IGNORE INTO duels (id, sender, receiver, game, score, at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?7)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?7')}
          AND NOT EXISTS (SELECT 1 FROM duels WHERE sender = ?2 AND receiver = ?3 AND answer IS NULL AND at > ?8)`,
     ).bind(duel.id, me.id, duel.to, duel.game, duel.score, now, me.family, now - DUEL_DAYS * DAY);
     // Whoever played a last-minute round offline still gets to tell.
@@ -298,13 +307,64 @@ function throwBall(db: Database, me: Me, { to, moves, hit }: ThrowReport, now: n
   const [one, two] = pair(me.id, to);
   if (moves === 0) return db.prepare(
     `INSERT OR IGNORE INTO balls (one, two, turn, count, best, moves, at)
-     SELECT ?1, ?2, ?3, 1, 1, 1, ?4 WHERE ?1 <> ?2 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?5)`,
+     SELECT ?1, ?2, ?3, 1, 1, 1, ?4 WHERE ?1 <> ?2 AND ${knows('?1', '?2', '?5')}`,
   ).bind(one, two, to, now, me.family);
   // A missed ball is picked up and thrown again, from the start.
   return db.prepare(
     `UPDATE balls SET turn = ?1, count = CASE ?2 WHEN 1 THEN count + 1 ELSE 1 END, best = CASE ?2 WHEN 1 THEN MAX(best, count + 1) ELSE best END,
        moves = moves + 1, at = ?3 WHERE one = ?4 AND two = ?5 AND turn = ?6 AND moves = ?7`,
   ).bind(to, hit ? 1 : 0, now, one, two, me.id, moves);
+}
+
+/** A fresh code to give to a friend. The one before stops working. */
+async function friendCode(request: Request, db: Database, now: number): Promise<FriendCode> {
+  const me = await whoIs(request, db);
+  await limitTries(request, db, now);
+  const code = newCode(FRIEND_CODE_LENGTH);
+  await db.batch([
+    db.prepare('DELETE FROM friend_codes WHERE at < ?').bind(now - FRIEND_CODE_DAYS * DAY),
+    db.prepare('INSERT OR REPLACE INTO friend_codes (member, code, at) VALUES (?, ?, ?)').bind(me.id, code, now),
+  ]);
+  return { code };
+}
+
+const countFriends = async (db: Database, member: string) =>
+  (await db.prepare('SELECT COUNT(*) AS n FROM friendships WHERE one = ?1 OR two = ?1').bind(member).first<{ n: number }>())!.n;
+
+async function addFriend(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView; friend: string }> {
+  const me = await whoIs(request, db);
+  await limitTries(request, db, now);
+  const code = tidyCode(body.code);
+  const friend = await db.prepare(
+    'SELECT members.id AS id, family FROM friend_codes JOIN members ON members.id = member WHERE code = ? AND at > ?',
+  ).bind(code, now - FRIEND_CODE_DAYS * DAY).first<{ id: string; family: string }>();
+  // Relatives know each other already.
+  if (!friend || friend.family === me.family) throw new Refusal('bad-friend-code', 404);
+  if (await countFriends(db, me.id) >= MAX_FRIENDS || await countFriends(db, friend.id) >= MAX_FRIENDS) throw new Refusal('too-many-friends', 409);
+  const [one, two] = pair(me.id, friend.id);
+  await db.batch([
+    // Only if the code is still there: two people may be typing it at once.
+    db.prepare('INSERT OR IGNORE INTO friendships (one, two, at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friend_codes WHERE code = ?)').bind(one, two, now, code),
+    db.prepare('DELETE FROM friend_codes WHERE code = ?').bind(code),
+  ]);
+  if (!await db.prepare('SELECT 1 AS n FROM friendships WHERE one = ? AND two = ?').bind(one, two).first()) throw new Refusal('bad-friend-code', 404);
+  return { view: await look(db, me, now, body), friend: friend.id };
+}
+
+/** Either one can end it, and then nothing is left between them. */
+async function dropFriend(request: Request, db: Database, body: Record<string, unknown>, now: number): Promise<{ view: FamilyView }> {
+  const me = await whoIs(request, db);
+  const [one, two] = pair(me.id, String(body.id));
+  const friends = await db.prepare('SELECT 1 AS n FROM friendships WHERE one = ? AND two = ?').bind(one, two).first();
+  const family = await db.prepare('SELECT 1 AS n FROM members WHERE id = ? AND family = ?').bind(String(body.id), me.family).first();
+  if (friends) await db.batch([
+    db.prepare('DELETE FROM friendships WHERE one = ? AND two = ?').bind(one, two),
+    ...(family ? [] : [
+      ...['visits', 'cards', 'duels'].map((table) => db.prepare(`DELETE FROM ${table} WHERE (sender = ?1 AND receiver = ?2) OR (sender = ?2 AND receiver = ?1)`).bind(one, two)),
+      db.prepare('DELETE FROM balls WHERE one = ? AND two = ?').bind(one, two),
+    ]),
+  ]);
+  return { view: await look(db, me, now, body) };
 }
 
 /** Takes in what a member did since last time, and tells them how the family is doing. */
@@ -336,14 +396,14 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
     ...list(body.visits, isVisit).map(({ id, to, kind }) => db.prepare(
       `INSERT OR IGNORE INTO visits (id, sender, receiver, kind, at)
        SELECT ?1, ?2, ?3, ?4, ?5
-       WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?6)
+       WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?6')}
          AND (SELECT COUNT(*) FROM visits WHERE sender = ?2 AND receiver = ?3 AND at > ?7) < ?8`,
     ).bind(id, me.id, to, kind, now, me.family, now - DAY, VISITS_PER_DAY)),
     ...list(body.taken, isTaken).flatMap((id) => ['visits', 'cards'].map((table) => db.prepare(`UPDATE ${table} SET taken = 1 WHERE id = ? AND receiver = ?`).bind(id, me.id))),
     ...cards.map(({ id, to, text }) => db.prepare(
       `INSERT OR IGNORE INTO cards (id, sender, receiver, text, at)
        SELECT ?1, ?2, ?3, ?4, ?5
-       WHERE ?2 <> ?3 AND EXISTS (SELECT 1 FROM members WHERE id = ?3 AND family = ?6)
+       WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?6')}
          AND (SELECT COUNT(*) FROM cards WHERE sender = ?2 AND receiver = ?3 AND at > ?7) < ?8`,
     ).bind(id, me.id, to, text, now, me.family, now - DAY, CARDS_PER_DAY)),
     db.prepare('DELETE FROM cards WHERE receiver = ? AND at < ?').bind(me.id, now - 60 * DAY),
@@ -408,7 +468,17 @@ async function look(db: Database, me: Me, now: number, asked: Record<string, unk
   const balls = await db.prepare(
     `SELECT CASE one WHEN ?1 THEN two ELSE one END AS "with", turn, count, best, moves FROM balls WHERE ?1 IN (one, two) ORDER BY at`,
   ).bind(me.id).all<Omit<Ball, 'mine'> & { turn: string }>();
+  const friends = await db.prepare(
+    `SELECT id, nick, card FROM members WHERE family <> ?2 AND id IN (SELECT two FROM friendships WHERE one = ?1 UNION SELECT one FROM friendships WHERE two = ?1) ORDER BY nick`,
+  ).bind(me.id, me.family).all<{ id: string; nick: string; card: string }>();
+  const cupWeek = latestCup(week);
+  const games = cupGames(cupWeek);
+  const cup = await db.prepare(
+    `SELECT member, board, score FROM scores WHERE week = ? AND board IN (?, ?, ?) AND member IN (SELECT id FROM members WHERE family = ?)`,
+  ).bind(cupWeek, ...games, me.family).all<Cup['scores'][number]>();
   return {
+    friends: friends.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
+    cup: { week: cupWeek, scores: cup.results.map((s) => ({ ...s })) },
     code: me.code, me: me.id, week,
     members: members.results.map((m) => ({ ...m, card: JSON.parse(m.card) as PetCard })),
     scores: scores.results.filter(({ board }) => boardsOf(version).includes(board)).map((s) => ({ ...s })),
@@ -438,6 +508,8 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM duels WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM cards WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM balls WHERE one = ?1 OR two = ?1').bind(me.id),
+    db.prepare('DELETE FROM friendships WHERE one = ?1 OR two = ?1').bind(me.id),
+    db.prepare('DELETE FROM friend_codes WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

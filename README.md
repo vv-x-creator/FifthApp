@@ -96,9 +96,9 @@ different days, and missed days do no harm (`src/app/patch.ts`).
 
 ## Collection book
 
-MORE > MY PET > ALBUM > COLLECTION has a page of fish and a page of nature: 24 things in all (`src/book.ts`, pictures in `src/display/finds.ts`).
-Fish come from the fishing game, some much more rarely than others, plants from the garden's harvest, and finds from playing in the
-garden, one a day. Whoever has two of something can give one to a relative, once a day to each. It travels as a postcard with the words
+MORE > MY PET > ALBUM > COLLECTION has a page of fish, one of nature and one of souvenirs: 36 things in all (`src/book.ts`, pictures in `src/display/finds.ts`).
+Fish come from the fishing game, some much more rarely than others, plants from the garden's harvest, finds from playing in the
+garden, one a day, and souvenirs from trips. Whoever has two of something can give one to a relative, once a day to each. It travels as a postcard with the words
 `gift:` and its name, so the server needs to know nothing about it, and a phone that doesn't know the thing keeps it until it's updated.
 
 ## Daily tasks
@@ -114,6 +114,9 @@ Big moments are kept in the album and can be shared. A photo is saved as a descr
 
 A new egg may inherit up to two traits from the pet before it, if that lived a full life (`inheritance` in `src/sim/pet.ts`). Each trait shows as a small
 mark on the pet and helps it a little; none does harm. ALBUM > FAMILY TREE shows the generations.
+
+Two adult pets that are best friends can share an egg: one player suggests it on a visit, and the other says yes or no (`src/family/news.ts`).
+Then the next pet of each gets a trait from both, and the family tree shows the other parent. The present pets live on as before.
 
 ## Contests
 
@@ -136,6 +139,11 @@ to the lake, or a hole in the ice from November to March. Beer is offered only i
 
 MORE > MY PET > HOLIDAY sends the pet to the beach. Its time stands still, with no needs, no ageing and no reminders, until it's called
 home. There's no limit to how long or how often, but nobody can play with a pet that's away.
+
+## Trips
+
+MORE > HOME > TRIP sends the pet to Lapland, the islands or the city for three hours, once a day (`src/app/trip.ts`). It's a short holiday, so
+nothing happens to the pet meanwhile. It sends a postcard halfway and brings a souvenir for the collection book. Called home early, it brings nothing.
 
 ## Pet sitting
 
@@ -166,7 +174,24 @@ visits it made and received (`Bond` in `src/family/client.ts`), and the friendsh
 
 FAMILY > SHARED YARD is one long yard with a corner for every member (`src/family/yard.ts`, `src/yard.ts`). Each player decorates their own
 corner with up to three things bought with coins, and can greet the others' pets. What's in a corner travels on the pet's card, so it
-goes away with its owner. In the middle grows the family's tree, bigger with every weekly challenge and weekend work finished.
+goes away with its owner. Pets can also play hide and seek there, or throw snowballs from December to February (`src/family/yard-game.ts`), and
+water each other's plants: it makes up for a day without water. The yard is decorated for feasts. In the middle grows the family's tree, bigger with every weekly challenge and weekend work finished.
+
+## Tournament
+
+The first whole week of each month has a tournament of three games (`cupGames` in `src/family/protocol.ts`, `src/family/cup.ts`). The best scores of
+the week count: the first three places in each game give 5, 3 and 2 points, and the rest 1. The winner's trophy stands in the shared yard until the next one.
+
+## Friends outside the family
+
+The family window makes friend codes, which work once and for a week. Friends can visit, send postcards and gifts, and play contests and ball. They
+see the pet's card and the nickname, but nothing of the rest of the family, and they can't look after each other's pets. Someone without a family can
+start with a friend's code, and gets a family of one. Either one can end it.
+
+## Music
+
+`src/app/music.ts` has short melodies for the home, games, trips, the yard and feasts. SETTINGS > MUSIC turns them off and leaves the beeps. They're
+silent while the pet sleeps or is ill, and in the games where one has to listen.
 
 ## Postcards
 
@@ -210,7 +235,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, each pet's name, looks, hobby, home and yard, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, friends, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

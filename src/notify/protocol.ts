@@ -1,7 +1,7 @@
 import { NIGHT_END, NIGHT_START } from '../sim/config.ts';
 
 /** What the phone and the server agree on about notifications. */
-export const REMINDERS = ['hatched', 'grown', 'hungry', 'sad', 'dirty', 'sick', 'danger'] as const;
+export const REMINDERS = ['hatched', 'grown', 'hungry', 'sad', 'dirty', 'sick', 'danger', 'back'] as const;
 export type ReminderKind = (typeof REMINDERS)[number];
 /** Something the pet will need, unless the player comes by before that. */
 export interface Reminder { kind: ReminderKind; at: number }

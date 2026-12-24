@@ -19,6 +19,13 @@ export const tidyTraits = (value: unknown): Trait[] =>
 /** What the next egg gets from this pet: its own mark first, then the newest of its parent's. */
 export const inheritance = ({ causeOfDeath, form, traits }: Pet): Trait[] =>
   (causeOfDeath === 'age' && form ? tidyTraits([PASSED_ON[form], ...traits]) : []);
+/** The other parent of an egg that two best friends have promised each other, as it was then. */
+export interface Nest { name: string; nick: string; form: AdultForm; traits: Trait[] }
+/** With two parents it gets the mark of each, and only then older ones. The friend's comes in any case: a promise is a promise. */
+export function inheritanceOfTwo(pet: Pet, nest: Nest | null): Trait[] {
+  const own = inheritance(pet);
+  return nest ? tidyTraits([...own.slice(0, 1), PASSED_ON[nest.form], ...own.slice(1), ...nest.traits]) : own;
+}
 export type Sleep = 'awake' | 'nap' | 'night';
 
 export interface Pet {

@@ -19,11 +19,12 @@ export function nextTasks(app: App): TaskId[] {
   const games = GAMES.filter((game) => isUnlocked(game, pet.stage));
   const toWin = pick(games, 1);
   const others = games.filter((game) => game !== toWin);
-  const company = app.family?.relatives.length;
+  const company = app.family?.company.length;
+  const relatives = app.family?.relatives.length;
   return [
     `win:${toWin.id}`,
     pick<TaskId>(['meal', 'clean', ...others.slice(0, 1).map((game): TaskId => `play:${pick(others, 4)?.id ?? game.id}`)], 2),
-    pick<TaskId>(['garden', 'sauna', ...(patch ? ['water' as const] : []), ...(company ? ['visit' as const, 'gift' as const, 'yard' as const] : [])], 3),
+    pick<TaskId>(['garden', 'sauna', ...(patch ? ['water' as const] : []), ...(company ? ['visit' as const, 'gift' as const] : []), ...(relatives ? ['yard' as const] : [])], 3),
   ];
 }
 

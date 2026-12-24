@@ -42,6 +42,8 @@ export interface PetCard {
   hobby?: string;
   /** What its player has brought to the yard the family shares, likewise. */
   yard?: string[];
+  /** What grows in its garden: how many times it has been watered, and the day of the last time. */
+  plant?: { seed: string; growth: number; day: number };
 }
 
 /** `at` is when it was played, or null for a best score from before joining. */
@@ -136,7 +138,14 @@ export interface FamilyView {
   cards?: Card[];
   /** The balls in the air between the member and others. Missing from older servers. */
   balls?: Ball[];
+  /** Friends from outside the family. Missing from older servers. */
+  friends?: Member[];
+  /** The latest tournament's best scores, during it and after. Missing from older servers. */
+  cup?: Cup;
 }
+
+/** Every member's best in the games of a tournament, during its week. */
+export interface Cup { week: number; scores: { member: string; board: BoardId; score: number }[] }
 
 export interface JoinRequest { nick: string; card: PetCard; scores: ScoreReport[]; code?: string; version?: number }
 export interface JoinReply { token: string; view: FamilyView }
@@ -151,7 +160,11 @@ export interface Weekend {
   /** Weeks whose weekend work was finished, lately. */
   won: number[];
 }
-export type FamilyError = 'bad-code' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
+/** A code that makes two players friends. It works once. */
+export interface FriendCode { code: string }
+export const FRIEND_CODE_LENGTH = 10;
+export const FRIEND_CODE_DAYS = 7;
+export type FamilyError = 'bad-code' | 'bad-friend-code' | 'too-many-friends' | 'bad-nick' | 'nick-taken' | 'full' | 'slow-down' | 'gone' | 'bad-request';
 
 export const MAX_NICK = 10;
 const DAY = 86_400_000;
@@ -187,6 +200,44 @@ export function weekendOf(week: number): WeekendKind | null {
 /** From Saturday's first minute to Sunday's last, by the same clock as weeks. */
 export const isWeekend = (ms: number) => ms >= weekEnd(weekOf(ms)) - 2 * DAY;
 
+/** The day a week begins, counted from 1970. */
+const mondayOf = (week: number) => Math.floor(weekEnd(week - 1) / DAY + 0.5);
+/** A tournament takes the first whole week of each month. */
+export const isCupWeek = (week: number): boolean => new Date(mondayOf(week) * DAY).getUTCDate() <= 7;
+export function latestCup(week: number): number {
+  while (!isCupWeek(week)) week--;
+  return week;
+}
+export const cupStart = (week: number): Date => new Date(mondayOf(week) * DAY);
+/** Games that any pet can play, and that a score tells enough about. */
+const CUP_POOL = ['catch', 'tower', 'jump', 'bubbles', 'sledge', 'snake', 'stop-bar', 'fishing', 'memory', 'rhythm'] as const satisfies readonly BoardId[];
+/** The three games of a tournament, the same for everyone. */
+export function cupGames(week: number): (typeof CUP_POOL)[number][] {
+  const month = cupStart(week);
+  const n = month.getUTCFullYear() * 12 + month.getUTCMonth();
+  return [0, 1, 2].map((k) => CUP_POOL[(n * 3 + k) % CUP_POOL.length]!);
+}
+/** Points for the places in each game. Everyone who plays gets something. */
+const PLACE_POINTS = [5, 3, 2];
+export function cupPoints(scores: Cup['scores'], week: number): Map<string, number> {
+  const points = new Map<string, number>();
+  for (const game of cupGames(week)) {
+    const played = scores.filter((s) => s.board === game && s.score > 0);
+    for (const { member, score } of played) {
+      const better = played.filter((s) => s.score > score).length;
+      points.set(member, (points.get(member) ?? 0) + (PLACE_POINTS[better] ?? 1));
+    }
+  }
+  return points;
+}
+/** Nobody wins alone. A tie has several winners. */
+export function cupWinners(scores: Cup['scores'], week: number): string[] {
+  const points = cupPoints(scores, week);
+  if (points.size < 2) return [];
+  const best = Math.max(...points.values());
+  return [...points].filter(([, n]) => n === best).map(([member]) => member);
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{8,40}$/.test(value);
 /** Names are drawn with the pixel font, so letters, digits and simple marks are all there is. */
@@ -198,11 +249,14 @@ const isWord = (value: unknown): value is string => typeof value === 'string' &&
 const isWords = (value: unknown, most: number) =>
   value === undefined || (Array.isArray(value) && value.length <= most && value.every((w) => typeof w === 'string' && w.length <= 20));
 
+const isPlant = (value: unknown): boolean => isObject(value) && isWord(value.seed)
+  && Number.isInteger(value.growth) && (value.growth as number) >= 0 && (value.growth as number) < 100 && Number.isSafeInteger(value.day);
+
 export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
     && (value.away === undefined || typeof value.away === 'boolean')
-    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.yard, 5) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby));
+    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.yard, 5) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby)) && (value.plant === undefined || isPlant(value.plant));
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>
@@ -284,6 +338,10 @@ const isWeekendWork = (value: unknown): value is Weekend =>
   && Array.isArray(value.parts) && value.parts.every((w) => isObject(w) && isId(w.member) && Number.isInteger(w.count))
   && Array.isArray(value.won) && value.won.every(Number.isInteger);
 
+const isMember = (m: unknown): m is Member => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card);
+const isCup = (value: unknown): value is Cup => isObject(value) && Number.isInteger(value.week)
+  && Array.isArray(value.scores) && value.scores.every((s) => isObject(s) && isId(s.member) && typeof s.board === 'string' && isPoints(s.score));
+
 export function isView(value: unknown): value is FamilyView {
   if (!isObject(value) || typeof value.code !== 'string' || !isId(value.me) || !Number.isFinite(value.week)) return false;
   const { members, scores, inbox } = value;
@@ -293,7 +351,9 @@ export function isView(value: unknown): value is FamilyView {
   if (value.balls !== undefined && !(Array.isArray(value.balls) && value.balls.every(isBall))) return false;
   if (value.challenge !== undefined && !isChallenge(value.challenge)) return false;
   if (value.stays !== undefined && !(Array.isArray(value.stays) && value.stays.every(isStay))) return false;
-  return Array.isArray(members) && members.every((m) => isObject(m) && isId(m.id) && isNick(m.nick) && isCard(m.card))
+  if (value.friends !== undefined && !(Array.isArray(value.friends) && value.friends.every(isMember))) return false;
+  if (value.cup !== undefined && !isCup(value.cup)) return false;
+  return Array.isArray(members) && members.every(isMember)
     && Array.isArray(scores) && scores.every((s) => isObject(s) && isId(s.member) && BOARDS.includes(s.board as BoardId)
       && Number.isFinite(s.best) && (s.week === null || Number.isFinite(s.week)))
     && Array.isArray(inbox) && inbox.every((m) => isObject(m) && isId(m.id) && isId(m.from)

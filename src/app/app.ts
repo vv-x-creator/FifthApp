@@ -9,12 +9,14 @@ import { TriumphScene } from '../family/challenge';
 import { TreasureScene } from './book';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { FriendScene } from '../family/friends';
+import { CupScene, PodiumScene } from '../family/cup';
+import { favourScene } from '../family/news';
 import { BallScene } from '../family/ball';
 import { ReadScene } from '../family/cards';
 import { MailScene } from '../family/scenes';
 import { BuiltScene, WeekendScene } from '../family/weekend';
 import type { WeekendKind } from '../family/protocol';
-import { addTo, isFull, pageOf, type BookItem } from '../book';
+import { addTo, isFull, pageOf, type BookItem, type Place } from '../book';
 import { nextSkill, practise } from '../hobby';
 import { addPhoto, posing, type Photo, type PhotoKind } from '../photo';
 import { sway } from '../display/dizzy';
@@ -25,6 +27,8 @@ import { nextTrouble } from './adult-life';
 import { awayReport } from './away';
 import { SkillScene } from './hobbies';
 import { HolidayScene } from './holiday';
+import type { TuneName } from './music';
+import { TRIP_MS, TripScene } from './trip';
 import { Interlude } from './interlude';
 import { NewOutfitScene, nextOutfit } from './wardrobe';
 import { nextTasks, DAILY_BONUS, DAILY_COINS } from './daily';
@@ -72,6 +76,8 @@ export class App {
   /** News that needs no answer, along the bottom of the screen. */
   private banner: { text: string; ms: number } | null = null;
   private wasCalling = false;
+  /** The melody last asked for, which goes on through scenes that don't mind. */
+  private melody: TuneName | null = null;
   private time = 0;
   /** The pet as it was before growing up during a game, until that has been shown. */
   private grewFrom: Pet | null = null;
@@ -121,6 +127,13 @@ export class App {
   beep = (name: SoundName): void => {
     if (!this.save.muted) this.deps.beep(name);
   };
+
+  /** What should be playing just now. */
+  get tune(): TuneName | null {
+    const { tune } = this.scene;
+    if (tune !== undefined) this.melody = tune;
+    return this.save.muted || !this.save.music ? null : this.melody;
+  }
 
   press(button: Button): void {
     this.catchUp();
@@ -174,7 +187,7 @@ export class App {
   }
 
   home(): void {
-    this.go(this.save.stay ? new StayScene(this) : this.onHoliday ? new HolidayScene(this) : new HomeScene(this));
+    this.go(this.save.stay ? new StayScene(this) : this.save.trip ? new TripScene(this) : this.onHoliday ? new HolidayScene(this) : new HomeScene(this));
   }
 
   get onHoliday(): boolean {
@@ -183,6 +196,12 @@ export class App {
 
   startHoliday(): void {
     this.update({ holiday: this.now() });
+    this.tellServer();
+  }
+
+  /** Away for a few hours, like a short holiday. Once a day, and it comes home by itself. */
+  startTrip(to: Place): void {
+    this.update({ holiday: this.now(), trip: { to, until: this.now() + TRIP_MS, card: false }, tripped: this.today });
     this.tellServer();
   }
 
@@ -196,7 +215,7 @@ export class App {
       pet = { ...withoutTreats(pet), toy: pet.toy, ...stay.needs, upset: stay.needs.sick ? pet.upset : 0 };
       if (stay.status === 'ended') pet = { ...advanceInCare(pet, Math.min(now, stay.at), this.deps.hourOf), tantrum: this.pet.tantrum };
     }
-    this.update({ pet: resume(pet, now), holiday: null, stay: null });
+    this.update({ pet: resume(pet, now), holiday: null, stay: null, trip: null });
     this.home();
     this.tellServer();
   }
@@ -369,6 +388,12 @@ export class App {
     if (card) return this.go(new ReadScene(this, this.family!, card.id, card.from, card.text));
     const treasure = relaxing ? null : this.family?.nextTreasure();
     if (treasure) return this.go(new TreasureScene(this, this.family!, treasure.id, treasure.from, treasure.item));
+    const post = relaxing ? null : this.family?.nextFavour();
+    if (post) {
+      const scene = favourScene(this, this.family!, post.id, post.favour, post.from);
+      if (scene) this.go(scene);
+      return;
+    }
     const asking = relaxing ? undefined : this.family?.asking[0];
     if (asking) return this.go(new AskScene(this, this.family!, asking));
     const leaving = relaxing ? undefined : this.family?.leaving[0];
@@ -389,6 +414,13 @@ export class App {
     if (friend) return this.go(new FriendScene(this, this.family!, friend.member, friend.bond));
     const built = relaxing ? null : this.family?.nextBuilt() ?? null;
     if (built !== null) return this.go(new BuiltScene(this, this.family!, built));
+    const result = relaxing ? null : this.family?.nextCup();
+    if (result) return this.go(new PodiumScene(this, result));
+    const cup = relaxing ? null : this.family?.cup;
+    if (cup?.running && this.family!.relatives.length && this.save.cups.told < cup.week) {
+      this.update({ cups: { ...this.save.cups, told: cup.week } });
+      return this.go(new CupScene(this, this.family!, () => this.home(), true));
+    }
     const work = relaxing ? null : this.family?.weekend;
     if (work && !work.done && this.save.weekends.told !== work.week) {
       this.update({ weekends: { ...this.save.weekends, told: work.week } });
