@@ -68,7 +68,7 @@ const EN = {
     title: 'FAMILY', scores: 'SCORES', visit: 'VISIT', invite: 'INVITE', together: 'GOALS',
     week: 'THIS WEEK', ever: 'ALL TIME', empty: 'NO SCORES YET', keys: 'A GAME  B TIME  C BACK',
     offline: 'NO CONNECTION', alone: 'INVITE FAMILY FIRST', tomorrow: 'AGAIN TOMORROW',
-    visitKeys: 'A PLAY  B BRING  C BYE', gift: 'BRING WHAT?', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!',
+    visitKeys: 'A PLAY  B BRING  C BYE', gift: 'BRING WHAT?', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!', here: (nick: string) => `${nick} IS HERE`,
     mail: { play: 'CAME TO PLAY', party: "LET'S PARTY!", flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
   },
   /** Ready-made greetings. */
@@ -167,6 +167,8 @@ const EN = {
     deeds: { meal: 'SERVE A MEAL', clean: 'CLEAN UP', garden: 'PLAY IN THE GARDEN', sauna: 'GO TO THE SAUNA', water: 'WATER THE PLANT', visit: 'VISIT A RELATIVE', gift: 'GIVE A GIFT', yard: 'VISIT FAMILY YARD' },
   },
   /** Moments kept in the album. */
+  /** Where visitors' gifts are kept. */
+  shelf: { title: 'GIFTS', kept: 'KEPT IN THE ALBUM', empty: ['NO GIFTS YET.', 'WHAT VISITORS BRING', 'IS KEPT HERE.'], keys: 'A NEXT B PREV C BACK' },
   photos: {
     title: 'PHOTOS', taken: 'A PHOTO FOR THE ALBUM', empty: ['NO PHOTOS YET.', 'BIG MOMENTS ARE', 'KEPT HERE.'], keys: 'A NEXT B SHARE C BACK',
     grew: { baby: 'JUST HATCHED', child: 'BIG ENOUGH TO PLAY', teen: 'A TEENAGER NOW', adult: 'ALL GROWN UP' },
@@ -591,7 +593,7 @@ const FI: Messages = {
     title: 'PERHE', scores: 'TULOKSET', visit: 'KYLÄILE', invite: 'KUTSU', together: 'TAVOITTEET',
     week: 'TÄMÄ VIIKKO', ever: 'KAIKKI AJAT', empty: 'EI VIELÄ TULOKSIA', keys: 'A PELI  B AIKA  C POIS',
     offline: 'EI YHTEYTTÄ', alone: 'KUTSU ENSIN PERHE', tomorrow: 'HUOMENNA UUDESTAAN',
-    visitKeys: 'A LEIKI  B TUO  C HEI', gift: 'MITÄ TUOT?', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!',
+    visitKeys: 'A LEIKI  B TUO  C HEI', gift: 'MITÄ TUOT?', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!', here: (nick) => `${nick} ON KYLÄSSÄ`,
     mail: { play: 'KÄVI LEIKKIMÄSSÄ', party: 'NYT JUHLITAAN!', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
   },
   cards: {
@@ -682,6 +684,7 @@ const FI: Messages = {
     win: (game) => `VOITA: ${game}`, play: (game) => `PELAA: ${game}`,
     deeds: { meal: 'TARJOA ATERIA', clean: 'SIIVOA', garden: 'LEIKI PIHALLA', sauna: 'KÄY SAUNASSA', water: 'KASTELE KASVI', visit: 'KÄY KYLÄSSÄ', gift: 'VIE LAHJA', yard: 'KÄY PERHEEN PIHALLA' },
   },
+  shelf: { title: 'LAHJAT', kept: 'TALLESSA ALBUMISSA', empty: ['EI VIELÄ LAHJOJA.', 'VIERAIDEN TUOMISET', 'TALLENTUVAT TÄNNE.'], keys: 'A SEUR B EDEL C POIS' },
   photos: {
     title: 'VALOKUVAT', taken: 'KUVA ALBUMIIN!', empty: ['EI VIELÄ KUVIA.', 'ISOT HETKET', 'TALLENTUVAT TÄNNE.'], keys: 'A SELAA B JAA C POIS',
     grew: { baby: 'JUURI KUORIUTUNUT', child: 'JO ISO LAPSI', teen: 'NYT TEINI', adult: 'KASVOI AIKUISEKSI' },

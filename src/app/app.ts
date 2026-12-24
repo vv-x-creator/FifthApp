@@ -382,6 +382,11 @@ export class App {
     // The beach is a fine place to put on sunglasses, but visitors wait at home.
     const relaxing = this.scene instanceof HolidayScene && this.scene.settled && !this.notice;
     if ((!this.idle && !relaxing) || !isAlive(this.pet)) return;
+    const arrival = relaxing ? null : this.family?.nextArrival();
+    if (arrival) {
+      this.say(t().family.here(arrival.nick));
+      return this.beep('good');
+    }
     const next = relaxing ? null : this.family?.nextMail();
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
     const card = relaxing ? null : this.family?.nextCard();

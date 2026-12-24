@@ -1,5 +1,5 @@
 import { hasGlyph } from '../display/font';
-import { isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
+import { GIFTS, isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type Gift, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
 import { PLACES, PLANT_KINDS, tidyBook, type Book, type Place } from '../book';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
 import { MAX_SKILL, tidyHobby, tidyPractice } from '../hobby';
@@ -29,6 +29,13 @@ export interface PastPet {
   /** Its other parent, if it had two. */
   other?: Parent;
 }
+/** Something a visitor brought, on which day. */
+export interface KeptGift { kind: Gift; nick: string; day: number }
+export const MAX_GIFTS = 60;
+const isKeptGift = (value: unknown): value is KeptGift => {
+  const { kind, nick, day } = (value ?? {}) as Partial<KeptGift>;
+  return GIFTS.includes(kind!) && typeof nick === 'string' && Number.isInteger(day);
+};
 export interface Parent { name: string; nick: string }
 const MAX_PAST = 20;
 
@@ -91,6 +98,8 @@ export interface Save {
   outfits: Outfit[];
   /** Whether a relative has ever brought something. */
   gotGift: boolean;
+  /** What visitors have brought, the newest first. */
+  gifts: KeptGift[];
   /** Weeks in which the player's family won its challenge. */
   wonWeeks: number[];
   /** Which relative looks after the pet, if any. The pet itself stays here, on holiday. */
@@ -154,7 +163,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, gifts: [], wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
     book: {},
     yard: { owned: [], placed: [], day: 0 }, introduced: false,
     trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true };
@@ -347,6 +356,7 @@ export function parseSave(text: string | null): Save | null {
       surprise: Number.isInteger(data.surprise?.day) && Number.isInteger(data.surprise?.feted) ? { day: data.surprise!.day, feted: data.surprise!.feted } : { day: 0, feted: 0 },
       outfits: Array.isArray(data.outfits) ? [...new Set(data.outfits.filter(isOutfit))] : [],
       gotGift: data.gotGift === true,
+      gifts: Array.isArray(data.gifts) ? data.gifts.filter(isKeptGift).slice(0, MAX_GIFTS).map(({ kind, nick, day }) => ({ kind, nick: cleanName(nick), day })) : [],
       wonWeeks: integers(data.wonWeeks),
       photos: tidyPhotos(data.photos, isPose, WEEKENDS),
       daily: parseDaily(data.daily),

@@ -226,7 +226,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -301,7 +301,7 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values({ ...m.keys, streakBest: m.keys.streakBest(9999) }), ...Object.values(m.play), ...Object.values(list), ...Object.values(shells)]) fits(text, 23);
   for (const name of Object.values(shells)) fits(`${list.shell} ${name}`, 18);
   for (const text of [m.farewell, away.title, m.dead.age, m.dead.neglect, m.dead.newEgg, m.dead.line(10, 99), m.result.best, m.result.score(999), m.card.hatching]) fits(text, 23);
-  const { gifts, mail, sent, tomorrow, alone, offline, ...family } = m.family;
+  const { here, gifts, mail, sent, tomorrow, alone, offline, ...family } = m.family;
   for (const text of [...Object.values(family), ...Object.values(gifts), ...Object.values(mail), m.result.first]) fits(text, 23);
   for (const text of [sent, tomorrow, alone, offline, m.holiday.home, m.holiday.away]) fits(text, 21);
   const { keys: wardrobeKeys, names, how, title, ...wardrobe } = m.wardrobe;
@@ -360,6 +360,8 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   fits(m.favours.water, 21);
   for (const text of [m.egg.title, m.egg.sent, m.egg.waiting]) fits(text, 21);
   fits(m.egg.next, 17);
+  fits(here('ÄÄÄÄÄÄÄÄÄÄ'), 21);
+  for (const text of [...m.shelf.empty, m.shelf.kept, m.shelf.keys, `${m.shelf.title} 60/60`, ...Object.values(gifts).map((gift) => `${gift} 24.12.2026`)]) fits(text, 23);
   const { found: hits, ...hide } = m.hide;
   for (const text of [hide.close, `${hide.title} 10/10`, `${hide.snow} 10/10`]) fits(text, 23);
   fits(hits(10, 10), 19);

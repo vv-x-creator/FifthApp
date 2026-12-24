@@ -163,3 +163,10 @@ CREATE TABLE IF NOT EXISTS friend_codes (
   code TEXT NOT NULL UNIQUE,
   at INTEGER NOT NULL
 );
+-- Whose home each pet is visiting, or visited last.
+CREATE TABLE IF NOT EXISTS presence (
+  member TEXT PRIMARY KEY,
+  host TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS presence_by_host ON presence (host, at);

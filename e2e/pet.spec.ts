@@ -746,3 +746,27 @@ test('a pet goes on a trip and stays there over a reload', async ({ browser }) =
   await expect(status(page)).toContainText(/KOTONA TAAS! UUSI: /);
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('pet-save')!).book).length)).toBe(1);
 });
+
+test('a visitor walks in while the host is looking, and the gift stays in the album', async ({ browser }) => {
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  let code = '';
+  for (const [page, nick] of [[äiti, 'Äiti'], [ville, 'Ville']] as const) {
+    await more(page, 'PERHE');
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    code = (await page.locator('#family-invite').textContent())!;
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+  }
+  await äiti.reload(); // hears of the new member
+  await expect(status(äiti)).toContainText('LUNA');
+  await pick(ville, 'PERHE', 'KYLÄILE');
+  await button(ville, 'B').tap();
+  // Without touching anything.
+  await expect(status(äiti)).toContainText('VILLE ON KYLÄSSÄ', { timeout: 15_000 });
+  for (const key of 'BB') await button(ville, key).tap(); // a flower
+  await expect(status(ville)).toContainText('LAHJA LÄHTI!');
+  await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN', { timeout: 15_000 });
+  expect(await äiti.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).gifts)).toMatchObject([{ kind: 'flower', nick: 'VILLE' }]);
+});

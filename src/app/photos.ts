@@ -20,7 +20,7 @@ export function photoTitle({ kind, pet, thing }: Photo): string {
   if (kind === 'grow') return words.grew[pet.stage as keyof typeof words.grew];
   return kind === 'weekend' ? t().weekend.built[thing!] : words.kinds[kind];
 }
-const photoDate = ({ day }: Photo) => {
+export const photoDate = ({ day }: Pick<Photo, 'day'>) => {
   const date = new Date(day * 86_400_000);
   return `${date.getUTCDate()}.${date.getUTCMonth() + 1}.${date.getUTCFullYear()}`;
 };

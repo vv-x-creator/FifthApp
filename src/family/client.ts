@@ -9,8 +9,8 @@ import { asWater, EGG_ASK, EGG_NO, EGG_YES, favourIn, type Favour } from './favo
 import { asGift, giftIn, type BookItem } from '../book';
 import { HELLO, isGreeting, type Greeting } from './greetings';
 import {
-  BOARDS, cupGames, cupPoints, cupWinners, isCupWeek, GAME_VERSION, isView, isWeekend, weekendOf, weekOf,
-  type Ball, type BoardId, type FamilyError, type CareLog, type Duel, type DuelReport, type FamilyView, type FriendCode, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
+  BOARDS, cupGames, cupPoints, cupWinners, isCupWeek, isHere, GAME_VERSION, isView, isWeekend, weekendOf, weekOf,
+  type Ball, type BoardId, type FamilyError, type CareLog, type Duel, type DuelReport, type FamilyView, type FriendCode, type HereReply, type JoinReply, type JoinRequest, type Mail, type Member, type PetCard,
   type Stay, type StayReport, type SyncRequest, type VisitKind, type WeekendKind, type WinReport,
 } from './protocol';
 
@@ -202,6 +202,58 @@ export class FamilyClient {
         this.keep(reply.view);
       }
     }
+  }
+
+  // --- Who is where ---------------------------------------------------------
+
+  /** Whose home the pet is visiting, until the server has been told. */
+  private host: string | null = null;
+  private seen: { id: string; since: number; until: number }[] = [];
+  /** Visitors the player has been told of. */
+  private greeted = new Set<string>();
+  /** Mail the server has mentioned, whether or not this version can show it. */
+  private heard = new Set<string>();
+
+  /** Tells right away that the pet has come to see somebody. */
+  arrive(member: Member): void {
+    this.host = member.id;
+    void this.beat();
+  }
+
+  remain(member: Member): void {
+    this.host = member.id;
+  }
+
+  /** A light question asked often while the game is open: who is here, and is there any mail? */
+  async beat(): Promise<void> {
+    const { family } = this.app.save;
+    if (!family || !this.company.length) return;
+    const { host } = this;
+    this.host = null;
+    const reply = await this.post<HereReply>('/here', { host }, family.token);
+    if (this.app.save.family?.id !== family.id || !isHere(reply)) return;
+    const now = this.app.now();
+    this.seen = reply.guests.map((id) => ({ id, since: this.seen.find((v) => v.id === id)?.since ?? now, until: now + VISITOR_MS }));
+    for (const id of this.greeted) if (!reply.guests.includes(id)) this.greeted.delete(id);
+    const news = reply.mail.filter((id) => !this.heard.has(id));
+    news.forEach((id) => this.heard.add(id));
+    if (news.length) await this.sync();
+  }
+
+  /** Those whose pets are here just now, in the order they came. */
+  get visitors(): { member: Member; since: number }[] {
+    const now = this.app.now();
+    return this.seen.filter((v) => v.until > now).sort((a, b) => a.since - b.since).flatMap(({ id, since }) => {
+      const member = this.company.find((m) => m.id === id);
+      return member && member.card.stage !== 'egg' && member.card.stage !== 'dead' ? [{ member, since }] : [];
+    });
+  }
+
+  /** Someone who has just come, once. */
+  nextArrival(): Member | null {
+    const visitor = this.visitors.find(({ member }) => !this.greeted.has(member.id));
+    if (visitor) this.greeted.add(visitor.member.id);
+    return visitor?.member ?? null;
   }
 
   /** The family's state, if it belongs to the membership in the save. */
@@ -757,6 +809,8 @@ function addWin(wins: WinReport[], week: number): WinReport[] {
 }
 /** A pet that's an egg, gone or on holiday can't catch. */
 export const canPlayBall = ({ card: { stage, away } }: Member) => stage !== 'egg' && stage !== 'dead' && !away;
+/** A visitor is forgotten this soon after the connection breaks. */
+const VISITOR_MS = 35_000;
 export interface CupState {
   week: number;
   running: boolean;

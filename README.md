@@ -177,6 +177,12 @@ corner with up to three things bought with coins, and can greet the others' pets
 goes away with its owner. Pets can also play hide and seek there, or throw snowballs from December to February (`src/family/yard-game.ts`), and
 water each other's plants: it makes up for a day without water. The yard is decorated for feasts. In the middle grows the family's tree, bigger with every weekly challenge and weekend work finished.
 
+## Visitors
+
+While someone visits, their pet walks onto the host's home screen, if the host has the game open. Phones ask the server every ten seconds who is
+there and whether there is any mail (`/here`, kept light on purpose), and a visitor stays for two minutes after its player has left. Gifts brought on
+visits are kept in ALBUM > GIFTS (`src/app/gifts.ts`), the latest 60 of them.
+
 ## Tournament
 
 The first whole week of each month has a tournament of three games (`cupGames` in `src/family/protocol.ts`, `src/family/cup.ts`). The best scores of
@@ -235,7 +241,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, friends, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 
