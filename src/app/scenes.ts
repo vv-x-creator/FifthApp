@@ -6,6 +6,7 @@ import { CROWN, ICONS, MEAL, SHELF_SPRITES, SNACK } from '../display/sprites';
 import { drawFall } from '../display/weather';
 import { TOWNS } from '../family/protocol';
 import { openSitters } from '../family/stay';
+import { thumbnail } from '../art';
 import { openShortcuts } from './shortcuts';
 import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
@@ -22,6 +23,7 @@ import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './c
 import { CareScene } from '../family/stay';
 import { DailyScene } from './daily';
 import { openHome } from './home';
+import { WhatsNewScene } from './whats-new';
 import { IntroScene } from './intro';
 import { PhotosScene } from './photos';
 import { HolidayHelpScene } from './holiday';
@@ -207,9 +209,14 @@ export class HomeScene implements Scene {
     drawRoom(s, placed, FLOOR, this.time, this.app.now(), free, sky);
     const { shown } = this.app.save;
     if (shown) {
-      s.rect(1, 25, 13, 9, false);
-      s.sprite(SHELF_SPRITES[shown.kind], 3, 25);
-      s.rect(1, 34, 13, 2);
+      if (shown.art) {
+        s.frame(1, 17, 18, 18);
+        s.sprite(thumbnail(shown.art), 2, 18);
+      } else {
+        s.rect(1, 25, 13, 9, false);
+        s.sprite(SHELF_SPRITES[shown.kind], 3, 25);
+        s.rect(1, 34, 13, 2);
+      }
     }
     s.rect(0, FLOOR, WIDTH, 1);
     const feast = seasonAt(this.app.now());
@@ -379,6 +386,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     // Looks the same whatever the answer was, so that nobody learns there's something to gain.
     { label: words.age, run: () => app.openAge() },
     { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, 6 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
+    { label: t().whatsNew.menu, run: () => { app.beep('confirm'); app.go(new WhatsNewScene(app, () => openSettings(app, back, 7 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
   ], index));
 }
 

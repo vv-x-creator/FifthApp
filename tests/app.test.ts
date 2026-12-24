@@ -1,3 +1,4 @@
+import { isWallPost } from '../src/family/protocol';
 import { afterEach, expect, it } from 'vitest';
 import { App } from '../src/app/app';
 import { cleanName, fromCode, newSave, parseSave, readSave, toCode, type Save } from '../src/app/save';
@@ -226,7 +227,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0 }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -373,6 +374,12 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   // Next to a small picture.
   for (const text of [born('ÄÄÄÄÄÄÄÄÄÄ'), adult('ÄÄÄÄÄÄÄÄÄÄ'), visited('ÄÄÄÄÄÄÄÄÄÄ'), ...Object.values({ ...gifts, ...presents }).map((gift) => gave(gift, 'ÄÄÄÄÄÄÄÄÄÄ')), `28.12. ${all}`, ...Object.values(news)]) fits(text, 23);
   fits(newsKeys, 23);
+  const { empty: bare, phrases, signs, sent: hung, fresh: newOnWall, hearted, unhearted, removed, tooMany, ...wall } = m.wall;
+  for (const text of [...bare, ...Object.values(wall)]) fits(text, 23);
+  for (const text of [...phrases, ...Object.values(signs)]) { fits(text, 19); expect(isWallPost({ id: 'x'.repeat(8), kind: 'text', body: text })).toBe(true); }
+  for (const text of [hung, newOnWall, hearted, unhearted, removed, tooMany]) fits(text, 21);
+  const { keys: drawingKeys, ...drawings } = m.drawings;
+  for (const text of [...Object.values(drawingKeys), ...Object.values(drawings), `${drawings.name} 24.12.2026`, `${drawings.name} > ÄÄÄÄÄÄÄÄÄÄ`]) fits(text, 23);
   const { with: guestRow, ...quick } = m.quick;
   for (const text of [...Object.values(quick), guestRow('ÄÄÄÄÄÄÄÄÄÄ')]) fits(text, 20);
   for (const town of Object.values(m.weather.towns)) fits(`${m.weather.title} ${town}`, 18);
@@ -395,6 +402,13 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
     lines.forEach((line) => fits(line, 23));
     answers.forEach((answer) => fits(answer, 17));
     expect(new Set(answers).size).toBe(3);
+  }
+  for (const text of [...Object.values(m.whatsNew.keys), m.whatsNew.title, m.whatsNew.many(99)]) fits(text, 23);
+  fits(m.whatsNew.menu, 19);
+  fits(m.whatsNew.hello, 13);
+  for (const { title: heading, lines, where } of Object.values(m.whatsNew.pages)) {
+    expect(lines).toHaveLength(3);
+    for (const text of [heading, ...lines, where]) fits(text, 23);
   }
   for (const text of Object.values(m.intro.keys)) fits(text, 23);
   for (const { title: heading, lines } of m.intro.pages) {

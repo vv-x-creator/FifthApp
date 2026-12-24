@@ -71,6 +71,15 @@ const EN = {
     visitKeys: 'A PLAY  B MORE  C BYE', gift: 'BRING WHAT?', gifts: { flower: 'FLOWER', cake: 'CAKE', ball: 'BALL' }, sent: 'GIFT SENT!', here: (nick: string) => `${nick} IS HERE`,
     mail: { play: 'CAME TO PLAY', party: "LET'S PARTY!", flower: 'BROUGHT A FLOWER', cake: 'BROUGHT A CAKE', ball: 'BROUGHT A BALL' },
   },
+  /** The family writes and draws to each other. */
+  wall: {
+    title: 'WALL', empty: ['NOTHING HERE YET.', 'WRITE THE FIRST ONE!'], keys: 'A NEXT B MORE C BACK', emptyKeys: 'B WRITE  C BACK', fresh: 'NEWS ON THE WALL!',
+    write: 'WRITE', ready: 'READY-MADE', picture: 'PICTURE', draw: 'DRAW', drawing: 'A DRAWING', heart: 'GIVE A HEART', unheart: 'TAKE HEART BACK', remove: 'REMOVE',
+    sure: 'REMOVE THIS?', yes: 'YES', no: 'NO', sent: 'ON THE WALL!', hearted: 'HEART GIVEN!', unhearted: 'HEART TAKEN BACK', removed: 'REMOVED', tooMany: 'ENOUGH FOR TODAY',
+    phrases: ['HI EVERYBODY!', 'HOW ARE YOU?', 'GOOD NIGHT!', 'WHO WANTS TO PLAY?', 'HAHAHA!', 'I MISS YOU ALL!', 'THANK YOU!', 'WELL DONE!'],
+    signs: { heart: 'HEART', laugh: 'LAUGH', thumb: 'THUMBS UP', sad: 'SAD FACE', star: 'STAR', sun: 'SUN', cake: 'CAKE', flower: 'FLOWER' },
+  },
+  drawings: { name: 'DRAWING', make: 'DRAW A GIFT', brought: 'DREW YOU A PICTURE!', keys: { look: 'A NEXT B LOOK C BACK', show: 'B SHOW  C BACK', away: 'B PUT AWAY  C BACK' } },
   /** Things to do with a visitor, or on a visit. */
   acts: {
     title: 'WHAT TO DO?', names: { wave: 'WAVE', coffee: 'HAVE COFFEE', play: 'PLAY TOGETHER' }, said: { wave: 'HELLO!', coffee: 'COFFEE?', play: "LET'S PLAY!" },
@@ -254,6 +263,18 @@ const EN = {
     nextWeek: 'NEW QUIZ ON MONDAY', won: 'YOU WON THE QUIZ!', lost: 'SO CLOSE!', you: 'YOU',
   },
   /** What the game is about, for new players. The same for everyone. */
+  /** Shown after an update. */
+  whatsNew: {
+    title: 'NEW IN THE GAME!', many: (n: number) => (n === 1 ? '1 NEW THING' : `${n} NEW THINGS`), menu: "WHAT'S NEW", hello: 'HELLO!',
+    keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B TO THE GAME', only: 'B TO THE GAME' },
+    pages: {
+      wall: { title: "THE FAMILY'S WALL", lines: ['WRITE TO YOUR FAMILY IN', 'YOUR OWN WORDS, AND', 'GIVE HEARTS TO OTHERS.'], where: 'FAMILY > WALL' },
+      drawing: { title: 'DRAWINGS', lines: ['DRAW WITH YOUR FINGER.', 'HANG IT ON THE WALL OR', 'GIVE IT ON A VISIT.'], where: 'FAMILY > VISIT' },
+      visits: { title: 'MORE FUN ON VISITS', lines: ['WAVE, HAVE COFFEE, PLAY', 'AND BRING GIFTS WHILE', 'BOTH ARE IN THE GAME.'], where: 'FAMILY > VISIT' },
+      quick: { title: 'QUICK MENU', lines: ['PRESS B AT HOME AND', 'SEE AT ONCE WHAT IS', 'GOOD TO DO JUST NOW.'], where: 'HOME > B' },
+      weather: { title: 'REAL WEATHER', lines: ['WHEN IT SNOWS OUTSIDE,', 'IT SNOWS IN THE GAME.', 'CHOOSE YOUR TOWN.'], where: 'SETTINGS > WEATHER' },
+    },
+  },
   intro: {
     keys: { first: 'B NEXT  C SKIP', middle: 'A BACK  B NEXT  C SKIP', last: 'A BACK  B START' },
     pages: [
@@ -342,6 +363,8 @@ const EN = {
       card: (nick: string) => `${nick} sent you a card!`,
       water: (nick: string) => `${nick} watered my plant!`,
       egg: (nick: string) => `${nick} has something to say about an egg!`,
+      drawing: (nick: string) => `${nick} drew me a picture!`,
+      wall: (nick: string) => `${nick} put something on the family's wall!`,
       present: (nick: string) => `${nick} brought me a gift!`,
       treasure: (nick: string) => `${nick} gave you something for your collection!`,
       throw: (nick: string) => `${nick} threw me the ball. Catch!`,
@@ -357,6 +380,7 @@ const EN = {
   codeReminder: {
     title: 'KEEP YOUR CODE SAFE!', lines: ['IT BRINGS YOUR PET BACK', 'IF THE PHONE IS LOST', 'OR BREAKS.'], keys: 'B SHOW CODE  C CLOSE',
   },
+  charsLeft: (n: number) => `${n} characters left`,
   savedAt: (when: string) => `Last saved ${when}.`,
   friendInvite: (code: string, link: string) => `Let’s be friends in Tamagotcha! Add the game to your home screen: ${link} Then choose MORE > FAMILY and type the code ${code}`,
   familyInvite: (code: string, link: string) =>
@@ -497,7 +521,7 @@ const EN = {
     familyCreate: 'Start a new family',
     familyCode: 'Or type a code from a relative or a friend',
     familyJoin: 'Join with the code',
-    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
+    familyPrivacy: "Your family sees your nickname, your scores, how much you have played for shared goals, and your pet's name, looks, home and yard. The family's news tells about visits, gifts and records for two weeks, and only your family sees its wall, where messages stay for 30 days. Friends you add with a code see the same about your pet. All of it is kept on the family server until you leave.",
     familyInviteWhy: 'Give this code to relatives. Anyone who has it can join.',
     familyShare: 'Send an invitation',
     familyMembers: 'Members:',
@@ -514,6 +538,19 @@ const EN = {
     ageWhy: 'Your answer stays on this phone.',
     ageOk: 'Done',
     ageBad: 'Write your age in numbers.',
+    writeTitle: "Write on the family's wall",
+    writeSend: 'Put it on the wall',
+    writeEmpty: 'Write something first.',
+    writeLink: "Web addresses can't be put on the wall.",
+    wallPrivacy: "Your whole family sees this. It stays on the family server for 30 days, or until you remove it, and whoever looks after the server could read it. Don't write secrets, addresses or phone numbers.",
+    wallTooMany: "That's all for today. Try again tomorrow.",
+    wallOffline: 'The server can’t be reached. Try again in a moment.',
+    drawTitle: 'Draw',
+    drawPen: 'Pen', drawRubber: 'Eraser', drawUndo: 'Undo', drawClear: 'Clear',
+    drawHang: "Hang it on the family's wall",
+    drawGive: 'Give it as a gift',
+    drawEmpty: 'Draw something first.',
+    drawPrivacy: 'Only the one you give it to gets the picture. It is on the family server until they have received it.',
     nameTitle: 'Name your pet',
     nameLabel: 'Up to 10 letters.',
     nameSave: 'Save name',
@@ -615,6 +652,14 @@ const FI: Messages = {
     visitKeys: 'A LEIKI B MUUTA C HEI', gift: 'MITÄ TUOT?', gifts: { flower: 'KUKKA', cake: 'KAKKU', ball: 'PALLO' }, sent: 'LAHJA LÄHTI!', here: (nick) => `${nick} ON KYLÄSSÄ`,
     mail: { play: 'KÄVI LEIKKIMÄSSÄ', party: 'NYT JUHLITAAN!', flower: 'TOI KUKAN', cake: 'TOI KAKUN', ball: 'TOI PALLON' },
   },
+  wall: {
+    title: 'SEINÄ', empty: ['SEINÄ ON VIELÄ TYHJÄ.', 'KIRJOITA ENSIMMÄINEN!'], keys: 'A SELAA B MUUTA C POIS', emptyKeys: 'B KIRJOITA  C POIS', fresh: 'SEINÄLLÄ ON UUTTA!',
+    write: 'KIRJOITA', ready: 'VALMIS VIESTI', picture: 'KUVA', draw: 'PIIRRÄ', drawing: 'PIIRROS', heart: 'ANNA SYDÄN', unheart: 'OTA SYDÄN POIS', remove: 'POISTA',
+    sure: 'POISTETAANKO?', yes: 'KYLLÄ', no: 'EI', sent: 'SEINÄLLÄ!', hearted: 'SYDÄN ANNETTU!', unhearted: 'SYDÄN OTETTU POIS', removed: 'POISTETTU', tooMany: 'TÄLLE PÄIVÄLLE RIITTI',
+    phrases: ['MOIKKA KAIKILLE!', 'MITÄ KUULUU?', 'HYVÄÄ YÖTÄ!', 'KUKA PELAA?', 'HAHAHA!', 'IKÄVÄ TEITÄ!', 'KIITOS!', 'HIENOA!'],
+    signs: { heart: 'SYDÄN', laugh: 'NAURU', thumb: 'PEUKKU', sad: 'SURKU', star: 'TÄHTI', sun: 'AURINKO', cake: 'KAKKU', flower: 'KUKKA' },
+  },
+  drawings: { name: 'PIIRROS', make: 'PIIRRÄ LAHJA', brought: 'PIIRSI SINULLE KUVAN!', keys: { look: 'A SELAA B KATSO C POIS', show: 'B ESILLE  C POIS', away: 'B POIS ESILTÄ  C POIS' } },
   acts: {
     title: 'MITÄ TEHDÄÄN?', names: { wave: 'VILKUTA', coffee: 'TARJOA KAHVIT', play: 'LEIKI YHDESSÄ' }, said: { wave: 'HEIPPA!', coffee: 'KAHVILLE!', play: 'LEIKITÄÄN!' },
     hello: 'HEI!', hint: 'B: HEI!', left: 'EHTI JO LÄHTEÄ',
@@ -779,6 +824,17 @@ const FI: Messages = {
     menu: 'TIETOVISA', title: 'VIIKON TIETOVISA', rules: ['6 KYSYMYSTÄ, 1 YRITYS', 'VASTASSA VAKIOVIERAAT'], keys: 'B ALOITA  C POIS',
     nextWeek: 'UUSI VISA MAANANTAINA', won: 'VOITIT VISAN!', lost: 'EI AIVAN RIITTÄNYT!', you: 'SINÄ',
   },
+  whatsNew: {
+    title: 'UUTTA PELISSÄ!', many: (n) => (n === 1 ? '1 UUSI JUTTU' : `${n} UUTTA JUTTUA`), menu: 'MITÄ UUTTA', hello: 'MOIKKA!',
+    keys: { first: 'B SEURAAVA  C OHITA', middle: 'A TAKAS B SEUR. C OHITA', last: 'A TAKAISIN  B PELIIN', only: 'B PELIIN' },
+    pages: {
+      wall: { title: 'PERHEEN SEINÄ', lines: ['KIRJOITA PERHEELLE', 'OMIN SANOIN JA ANNA', 'MUILLE SYDÄMIÄ.'], where: 'PERHE > SEINÄ' },
+      drawing: { title: 'PIIRROKSET', lines: ['PIIRRÄ SORMELLA KUVA.', 'RIPUSTA SE SEINÄLLE TAI', 'ANNA LAHJAKSI KYLÄSSÄ.'], where: 'PERHE > KYLÄILE' },
+      visits: { title: 'KYLÄSSÄ TAPAHTUU', lines: ['VILKUTA, JUO KAHVIT,', 'LEIKI JA TUO LAHJOJA,', 'KUN OLETTE YHTÄ AIKAA.'], where: 'PERHE > KYLÄILE' },
+      quick: { title: 'PIKAVALIKKO', lines: ['PAINA KOTONA B, NIIN', 'NÄET HETI, MITÄ NYT', 'KANNATTAA TEHDÄ.'], where: 'KOTONA > B' },
+      weather: { title: 'OIKEA SÄÄ', lines: ['KUN ULKONA SATAA LUNTA,', 'PELISSÄKIN SATAA.', 'VALITSE KAUPUNKI.'], where: 'ASETUKSET > SÄÄ' },
+    },
+  },
   intro: {
     keys: { first: 'B SEURAAVA  C OHITA', middle: 'B SEURAAVA  C OHITA', last: 'A TAKAISIN  B ALOITA' },
     pages: [
@@ -864,6 +920,8 @@ const FI: Messages = {
       card: (nick) => `${nick} lähetti sinulle kortin!`,
       water: (nick) => `${nick} kasteli kasvini!`,
       egg: (nick) => `${nick} lähetti asiaa munasta!`,
+      drawing: (nick) => `${nick} piirsi minulle kuvan!`,
+      wall: (nick) => `${nick} laittoi jotain perheen seinälle!`,
       present: (nick) => `${nick} toi minulle lahjan!`,
       treasure: (nick) => `${nick} antoi sinulle jotain keräilykirjaan!`,
       throw: (nick) => `${nick} heitti minulle pallon. Ota koppi!`,
@@ -879,6 +937,7 @@ const FI: Messages = {
   codeReminder: {
     title: 'OTA KOODI TALTEEN!', lines: ['SAAT LEMMIKIN TAKAISIN,', 'JOS PUHELIN KATOAA', 'TAI HAJOAA.'], keys: 'B NÄYTÄ KOODI  C SULJE',
   },
+  charsLeft: (n) => `${n} merkkiä jäljellä`,
   savedAt: (when) => `Tallennettu viimeksi ${when}.`,
   friendInvite: (code, link) => `Ollaanko kavereita Tamagotchassa? Lisää peli kotinäytölle: ${link} Valitse sitten LISÄÄ > PERHE ja kirjoita koodi ${code}`,
   familyInvite: (code, link) =>
@@ -1017,7 +1076,7 @@ const FI: Messages = {
     familyCreate: 'Perusta uusi perhe',
     familyCode: 'Tai kirjoita sukulaiselta tai kaverilta saamasi koodi',
     familyJoin: 'Liity koodilla',
-    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
+    familyPrivacy: 'Perheesi näkee nimimerkkisi, tuloksesi, osuutesi yhteisistä tavoitteista sekä lemmikkisi nimen, ulkonäön, kodin ja pihan. Perheen uutiset kertovat vierailuista, lahjoista ja ennätyksistä kahden viikon ajan. Perheen seinän näkee vain oma perhe, ja viestit säilyvät siellä 30 päivää. Koodilla lisäämäsi kaverit näkevät lemmikistäsi saman. Tiedot säilyvät perhepalvelimella, kunnes eroat perheestä.',
     familyInviteWhy: 'Anna tämä koodi sukulaisillesi. Kuka tahansa voi liittyä sillä.',
     familyShare: 'Lähetä kutsu',
     familyMembers: 'Jäsenet:',
@@ -1034,6 +1093,19 @@ const FI: Messages = {
     ageWhy: 'Vastauksesi pysyy tässä puhelimessa.',
     ageOk: 'Valmis',
     ageBad: 'Kirjoita ikäsi numeroina.',
+    writeTitle: 'Kirjoita perheen seinälle',
+    writeSend: 'Laita seinälle',
+    writeEmpty: 'Kirjoita ensin jotain.',
+    writeLink: 'Verkko-osoitteita ei voi laittaa seinälle.',
+    wallPrivacy: 'Koko perheesi näkee tämän. Se säilyy perhepalvelimella 30 päivää tai kunnes poistat sen, ja palvelimen ylläpitäjä pystyisi lukemaan sen. Älä kirjoita salaisuuksia, osoitteita tai puhelinnumeroita.',
+    wallTooMany: 'Tälle päivälle riitti. Kokeile huomenna uudestaan.',
+    wallOffline: 'Palvelimeen ei saada yhteyttä. Kokeile hetken päästä uudestaan.',
+    drawTitle: 'Piirrä',
+    drawPen: 'Kynä', drawRubber: 'Kumi', drawUndo: 'Kumoa', drawClear: 'Tyhjennä',
+    drawHang: 'Ripusta perheen seinälle',
+    drawGive: 'Anna lahjaksi',
+    drawEmpty: 'Piirrä ensin jotain.',
+    drawPrivacy: 'Kuvan saa vain se, jolle annat sen. Se on perhepalvelimella, kunnes hän on saanut sen.',
     nameTitle: 'Anna lemmikille nimi',
     nameLabel: 'Enintään 10 merkkiä.',
     nameSave: 'Tallenna nimi',

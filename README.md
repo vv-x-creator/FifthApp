@@ -22,6 +22,9 @@ gives a code for bringing it along. The egg's clock starts only once the game it
 
 After the question about age comes a short introduction (`src/app/intro.ts`), the same for everyone. It can be read again in the settings.
 
+After an update, the next start opens a present with everything new in it, a page for each thing (`src/app/whats-new.ts`). It's shown once, and can
+be read again in SETTINGS > WHAT'S NEW. New players don't get it. To tell of something new, add a release to `src/app/releases.ts`, with words in `src/i18n.ts` and a picture.
+
 ## Controls
 
 | Button | Keys | Does |
@@ -189,6 +192,17 @@ with someone makes the pet happier.
 Besides the free flower, cake and ball, a visitor can bring one gift a day bought with coins, with a ready-made greeting (`src/gifts.ts`,
 `src/family/present.ts`). These travel as postcards, so older versions leave them waiting until they're updated.
 
+## The family's wall and drawings
+
+FAMILY > WALL is where the family writes to each other (`src/family/wall.ts`, `server/wall.ts`): up to 60 characters written with the phone's
+keyboard, a ready-made phrase, a picture or a drawing. The pet of whoever wrote it says it. Others can give it a heart, and one can remove one's own.
+Friends from other families never see it. Posts are deleted after 30 days, web addresses are refused, and each player can post 40 a day. Posts aren't
+encrypted on the server, and the window for writing says so. What the pixel font can't show is changed on the phone (`src/family/wall-text.ts`).
+
+Drawings are 32×32 black and white pixels, packed into 171 letters (`src/art.ts`) and drawn with a finger in a window of their own
+(`src/family/wall-window.ts`). They go on the wall, or as a gift to someone, one a day to each. Gifts travel as postcards with the text `d:`, and the
+picture is deleted from the server once it has been received. They're kept in ALBUM > GIFTS and can be hung at home.
+
 ## Family news
 
 FAMILY > NEWS lists the last two weeks: visits, gifts, records, new and grown pets, new members and goals reached (`server/news.ts`,
@@ -258,7 +272,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

@@ -19,7 +19,7 @@ const FLOOR = 79;
 const WALK_MS = 1300;
 const UNWRAPPED_MS = WALK_MS + PRESENT.end;
 
-export const giftName = (kind: KeptGift['kind']): string => (GIFTS.includes(kind as Gift) ? t().family.gifts[kind as Gift] : t().presents.names[kind as Present]);
+export const giftName = (kind: KeptGift['kind']): string => (kind === 'drawing' ? t().drawings.name : GIFTS.includes(kind as Gift) ? t().family.gifts[kind as Gift] : t().presents.names[kind as Present]);
 
 /** The gift shop, on the way to somebody. `done` goes back to the visit. */
 export function openPresents(app: App, family: FamilyClient, to: Member, back: () => void, done: () => void, index = 0): void {

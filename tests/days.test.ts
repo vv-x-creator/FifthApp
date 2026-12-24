@@ -17,6 +17,8 @@ import { MESSAGES, setLanguage } from '../src/i18n';
 import { addPhoto, PHOTO_KINDS, posing, type Photo } from '../src/photo';
 import type { Pet } from '../src/sim/pet';
 import { choose } from './menu';
+import { LATEST_NEWS } from '../src/app/releases';
+import { WhatsNewScene } from '../src/app/whats-new';
 
 const DAY = 86_400_000;
 const JUNE = new Date(2026, 5, 3, 12).getTime(); // a Wednesday
@@ -289,9 +291,57 @@ it('introduces the game page by page, and can be read again', () => {
 });
 
 it('says nothing in the introduction that would make anyone want to be older', () => {
-  for (const { intro, daily, photos, weekend, patch } of Object.values(MESSAGES)) {
+  for (const { intro, whatsNew, daily, photos, weekend, patch } of Object.values(MESSAGES)) {
     const say = (value: unknown): string => typeof value === 'function' ? '' : typeof value === 'object' && value !== null ? Object.values(value).map(say).join(' ') : String(value);
-    expect([intro, daily, photos, weekend, patch].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|VIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
+    expect([intro, whatsNew, daily, photos, weekend, patch].map(say).join(' ')).not.toMatch(/IKÄ(SI|RAJA)|18|AIKUISILLE|BAARI|TIETOVISA|OLUT|VIINI|ADULTS|\bBAR\b|QUIZ|BEER|WINE/);
+  }
+});
+
+it('tells of what is new after an update, once, and starts from the present', () => {
+  const { app, press, wait } = play();
+  app.update({ introduced: true });
+  wait(100);
+  expect(app.scene.constructor.name).toBe('HomeScene'); // a new player has nothing to catch up on
+  app.update({ caughtUp: 0 });
+  wait(100);
+  expect(app.describe()).toBe('NEW IN THE GAME! 5 NEW THINGS. B NEXT  C SKIP');
+  press('C'); // a leftover tap
+  wait(1000);
+  press('C'); // opens at once
+  expect(app.save.caughtUp).toBe(0);
+  press('B');
+  expect(app.describe()).toMatch(/^THE FAMILY'S WALL\. .* FAMILY > WALL\. B NEXT/);
+  press('BA');
+  expect(app.describe()).toContain("THE FAMILY'S WALL");
+  press('BBBB');
+  expect(app.describe()).toContain('A BACK  B TO THE GAME');
+  press('B');
+  expect(app.save.caughtUp).toBe(LATEST_NEWS);
+  wait(100);
+  expect(app.scene.constructor.name).toBe('HomeScene');
+  // Whoever missed only the latest gets only that.
+  app.update({ caughtUp: 1 });
+  wait(6000);
+  expect(app.describe()).toContain('2 NEW THINGS');
+  press('C');
+  expect(app.save.caughtUp).toBe(LATEST_NEWS);
+  choose(app, 'more', 'SETTINGS', "WHAT'S NEW");
+  wait(6000);
+  expect(app.describe()).toContain('5 NEW THINGS');
+  press('C');
+  expect(app.describe()).toBe("SETTINGS menu: WHAT'S NEW");
+});
+
+it('draws every page of what is new, at any moment, also for eggs', () => {
+  for (const stage of ['egg', 'adult', 'dead'] as const) {
+    const { app } = play({}, { stage });
+    const scene = new WhatsNewScene(app, () => {});
+    const s = new Screen();
+    for (let page = 0; page < 6; page++) {
+      for (let i = 0; i < 80; i++) { scene.tick(100); s.clear(); scene.draw(s); }
+      expect(s.pixels.some(Boolean)).toBe(true);
+      if (page < 5) scene.press('B');
+    }
   }
 });
 

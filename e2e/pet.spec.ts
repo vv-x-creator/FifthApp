@@ -309,7 +309,7 @@ async function grownPet(browser: Browser, name: string, { outfits = ['santa', 's
       energy: 90, hygiene: 90, health: 100, poops: 0, poopIn: 90, sick: false, sleep: 'awake', awakeUntil: Date.now() + 1e8, careTotal: 0, careMinutes: 0,
       snacks: 0, wins: 0, discipline: 50, tantrum: 0, causeOfDeath: null, seed: 1,
     };
-    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult }));
+    localStorage.setItem('pet-save', JSON.stringify({ version: 1, pet, generation: 1, highScores: { jump: petName.length }, muted: true, shell: 'red', forms: [], past: [], outfits, adult, caughtUp: 99 }));
   }, { petName: name, outfits, adult });
   await page.goto('/');
   return page;
@@ -778,4 +778,95 @@ test('a visitor walks in while the host is looking, and the gift stays in the al
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
   await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN', { timeout: 15_000 });
   expect(await äiti.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).gifts)).toMatchObject([{ kind: 'flower', nick: 'VILLE' }]);
+});
+
+test('the family writes and draws on its wall, and a drawing goes as a gift', async ({ browser }) => {
+  test.setTimeout(90_000); // two phones, and waits for news to travel
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  let code = '';
+  for (const [page, nick] of [[äiti, 'Äiti'], [ville, 'Ville']] as const) {
+    await more(page, 'PERHE');
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity koodilla' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    code = (await page.locator('#family-invite').textContent())!;
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+  }
+  await äiti.reload();
+  await expect(status(äiti)).toContainText('LUNA');
+  await pick(ville, 'PERHE', 'SEINÄ');
+  await expect(status(ville)).toContainText('SEINÄ ON VIELÄ TYHJÄ');
+  await button(ville, 'B').tap();
+  await pick(ville, 'KIRJOITA');
+  const send = ville.getByRole('button', { name: 'Laita seinälle' });
+  await expect(ville.locator('#write-left')).toHaveText('60 merkkiä jäljellä');
+  await send.tap();
+  await expect(ville.locator('#write-message')).toHaveText('Kirjoita ensin jotain.');
+  await ville.locator('#write-text').fill('katso kissa.fi');
+  await send.tap();
+  await expect(ville.locator('#write-message')).toContainText('Verkko-osoitteita');
+  await ville.locator('#write-text').fill('Sauna on lämmin 😂');
+  await send.tap();
+  await expect(ville.locator('#write')).toBeHidden();
+  await button(ville, 'A').tap();
+  await expect(status(ville)).toContainText('VILLE,');
+  await expect(status(ville)).toContainText('SAUNA ON LÄMMIN :D');
+  // It turns up on the other phone without a touch.
+  await expect(status(äiti)).toHaveText('SEINÄLLÄ ON UUTTA!', { timeout: 15_000 });
+
+  const sketch = async (page: Page) => {
+    const box = (await page.locator('#draw-sheet').boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20, { steps: 4 });
+    await page.mouse.up();
+  };
+  await button(ville, 'B').tap();
+  await pick(ville, 'PIIRRÄ');
+  const hang = ville.getByRole('button', { name: 'Ripusta perheen seinälle' });
+  await sketch(ville);
+  await ville.getByRole('button', { name: 'Kumoa' }).tap();
+  await hang.tap();
+  await expect(ville.locator('#draw-message')).toHaveText('Piirrä ensin jotain.');
+  await sketch(ville);
+  await hang.tap();
+  await expect(ville.locator('#draw')).toBeHidden();
+  await button(ville, 'A').tap();
+  await expect(status(ville)).toContainText('PIIRROS');
+  await button(ville, 'C').tap();
+
+  await pick(ville, 'KYLÄILE');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('on kylässä', { timeout: 10_000 });
+  await button(ville, 'B').tap();
+  await pick(ville, 'PIIRRÄ LAHJA');
+  await sketch(ville);
+  await ville.getByRole('button', { name: 'Anna lahjaksi' }).tap();
+  await expect(status(äiti)).toHaveText('VILLE: PIIRSI SINULLE KUVAN!', { timeout: 15_000 });
+  const [gift] = await äiti.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).gifts);
+  expect(gift).toMatchObject({ kind: 'drawing', nick: 'VILLE' });
+  expect(gift.art).toMatch(/^[\w-]{171}$/);
+});
+
+test('after an update the next start opens a present with what is new, once', async ({ browser }) => {
+  const page = await grownPet(browser, 'LUNA');
+  await page.evaluate(() => {
+    const { caughtUp: _, ...old } = JSON.parse(localStorage.getItem('pet-save')!);
+    localStorage.setItem('pet-save', JSON.stringify(old));
+  });
+  await page.reload();
+  await expect(status(page)).toContainText('UUTTA PELISSÄ! 5 UUTTA JUTTUA');
+  await expect(page.locator('#stage')).toBeVisible();
+  await expect(page.locator('#stage')).toBeHidden({ timeout: 15_000 });
+  for (const title of ['PERHEEN SEINÄ', 'PIIRROKSET', 'KYLÄSSÄ TAPAHTUU', 'PIKAVALIKKO', 'OIKEA SÄÄ']) {
+    await button(page, 'B').tap();
+    await expect(status(page)).toContainText(title);
+  }
+  await button(page, 'B').tap();
+  await expect(status(page)).toContainText('LUNA');
+  await page.reload();
+  await expect(status(page)).toContainText('LUNA');
+  await page.waitForTimeout(500);
+  await expect(status(page)).toContainText('LUNA');
 });

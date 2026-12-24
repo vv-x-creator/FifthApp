@@ -13,6 +13,8 @@ export function memoryDatabase(): Database {
     readonly sql: string;
     values: (string | number | null)[] = [];
     constructor(sql: string) {
+      // As strict as Cloudflare's.
+      if (sql.split('UNION').length > 5) throw new Error('too many terms in compound SELECT');
       this.sql = sql;
     }
     bind(...values: (string | number | null)[]) {

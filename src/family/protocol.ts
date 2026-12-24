@@ -100,8 +100,8 @@ export type DuelReport =
   | { id: string; kind: 'seen' };
 
 /** A ready-made greeting on a postcard. Any words will do, so that new ones don't trouble older versions. */
-export interface Card { id: string; from: string; text: string }
-export interface CardReport { id: string; to: string; text: string }
+export interface Card { id: string; from: string; text: string; art?: string }
+export interface CardReport { id: string; to: string; text: string; art?: string }
 
 /** A ball that two pets throw to each other, one throw at a time, whenever their players have a moment. */
 export interface Ball {
@@ -270,7 +270,7 @@ export const isVisit = (value: unknown): value is VisitReport =>
 export const isTaken = isId;
 
 /** Who is visiting right now, and what mail is waiting. */
-export interface HereReply { guests: string[]; mail: string[]; /** Missing from older servers. */ acts?: Act[] }
+export interface HereReply { guests: string[]; mail: string[]; /** Missing from older servers. */ acts?: Act[]; /** When somebody else last put something on the family's wall. */ wall?: number }
 /** Something done together on a visit, seen on the other phone at once. */
 export const ACTS = ['wave', 'coffee', 'play'] as const;
 export type ActKind = (typeof ACTS)[number];
@@ -320,7 +320,7 @@ const isDuel = (value: unknown): value is Duel =>
   && (value.answer === null || isPoints(value.answer));
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
-export const isCardReport = (value: unknown): value is CardReport => isObject(value) && isId(value.id) && isId(value.to) && isWord(value.text);
+export const isCardReport = (value: unknown): value is CardReport => isObject(value) && isId(value.id) && isId(value.to) && isWord(value.text) && (value.text === DRAWING ? isArt(value.art) : value.art === undefined);
 const isGreeting = (value: unknown): value is Card => isObject(value) && isId(value.id) && isId(value.from) && isWord(value.text);
 export const isThrow = (value: unknown): value is ThrowReport => isObject(value) && isId(value.to) && isCount(value.moves) && typeof value.hit === 'boolean';
 const isBall = (value: unknown): value is Ball =>
@@ -377,7 +377,7 @@ export function isView(value: unknown): value is FamilyView {
 
 /** What has happened in the family lately. `what` is a gift, a game and its score, or a pet's name. */
 export interface NewsItem {
-  kind: 'joined' | 'born' | 'adult' | 'record' | 'visit' | 'gift' | 'present' | 'challenge' | 'weekend';
+  kind: 'joined' | 'born' | 'adult' | 'record' | 'visit' | 'gift' | 'present' | 'drawing' | 'challenge' | 'weekend';
   who: string | null;
   to: string | null;
   what: string;
@@ -396,3 +396,32 @@ export type WeatherKind = (typeof WEATHERS)[number];
 export interface Weather { kind: WeatherKind; temp: number }
 export const isWeather = (value: unknown): value is Weather =>
   isObject(value) && WEATHERS.includes(value.kind as WeatherKind) && Number.isInteger(value.temp) && Math.abs(value.temp as number) < 100;
+
+/** Drawings are square, with black and white pixels, six to a letter. */
+export const ART_SIZE = 32;
+export const ART_LENGTH = Math.ceil((ART_SIZE * ART_SIZE) / 6);
+export const isArt = (value: unknown): value is string => typeof value === 'string' && value.length === ART_LENGTH && /^[\w-]+$/.test(value);
+/** A postcard that brings a drawing. Older games leave it unread until they're updated. */
+export const DRAWING = 'd:';
+
+/** The family's wall. Friends from other families don't see it. */
+export const WALL_LENGTH = 60;
+export const KEEP_WALL_DAYS = 30;
+export const WALL_SIGNS = ['heart', 'laugh', 'thumb', 'sad', 'star', 'sun', 'cake', 'flower'] as const;
+export type WallSign = (typeof WALL_SIGNS)[number];
+/** The body is a text, the name of a picture, or a drawing. */
+export interface WallReport { id: string; kind: 'text' | 'sign' | 'art'; body: string }
+export interface WallPost extends WallReport { from: string; at: number; /** Who has given it a heart. */ hearts: string[] }
+export interface WallReply { posts: WallPost[] }
+/** Addresses of web pages have no place on a wall that children read. */
+export const hasLink = (text: string): boolean => /https?:|www\.|[\p{L}\d-]\.(com|fi|net|org|io|app|gg|eu|info|xyz|link|shop|ru)(?![\p{L}\d])/iu.test(text);
+export const isWallPost = (value: unknown): value is WallReport => {
+  if (!isObject(value) || !isId(value.id) || typeof value.body !== 'string') return false;
+  const { kind, body } = value;
+  if (kind === 'text') return body.trim() !== '' && body.length <= WALL_LENGTH && /^[\p{L}\d .,:!?'"/+<>()=%-]+$/u.test(body) && !hasLink(body);
+  return kind === 'sign' ? WALL_SIGNS.includes(body as WallSign) : kind === 'art' && isArt(body);
+};
+const isWallEntry = (value: unknown): value is WallPost =>
+  isWallPost(value) && isObject(value) && isId(value.from) && Number.isFinite(value.at) && Array.isArray(value.hearts) && value.hearts.every(isId);
+/** What a phone can show of the wall. Anything a newer version has put there is left out. */
+export const wallIn = (reply: unknown): WallPost[] | null => (isObject(reply) && Array.isArray(reply.posts) ? reply.posts.filter(isWallEntry) : null);
