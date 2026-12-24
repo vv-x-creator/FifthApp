@@ -197,8 +197,8 @@ FAMILY > NEWS lists the last two weeks: visits, gifts, records, new and grown pe
 ## Weather
 
 SETTINGS > WEATHER brings the real weather of Jyväskylä, Tampere or Helsinki into the garden, the shared yard and the window at home. It's off until
-a town is chosen. The phone tells only the town to our own server, which asks [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) at most twice an hour
-for each (`server/weather.ts`, `src/weather.ts`). Without an answer the last known weather stays for three hours.
+a town is chosen. The phone tells only the town to our own server, which asks the [Finnish Meteorological Institute's
+open data](https://en.ilmatieteenlaitos.fi/open-data) (CC BY 4.0) at most twice an hour for each (`server/weather.ts`, `src/weather.ts`). Without an answer the last known weather stays for three hours.
 
 ## Tournament
 

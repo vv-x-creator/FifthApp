@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { memoryDatabase } from '../server/sqlite';
-import { kindOf } from '../server/weather';
+import { kindOf, readWeather } from '../server/weather';
 import { handle, type Env } from '../server/worker';
 import { App } from '../src/app/app';
 import { newSave, parseSave, type Save } from '../src/app/save';
@@ -243,11 +243,14 @@ it('tells of new and grown pets', async () => {
 
 // --- The weather ---
 
-const open = (code: number, temperature: number) => Response.json({ current: { temperature_2m: temperature, weather_code: code } });
+const xml = (symbol: string, temperature: string) => [['Temperature', temperature], ['WeatherSymbol3', symbol]].map(([name, value]) => `<BsWfs:Time>2026-12-24T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>${name}</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>${value}</BsWfs:ParameterValue>`).join('\n');
+const open = (symbol: string, temperature: string) => new Response(xml(symbol, temperature));
 
 it('has the real weather of the chosen town, asked seldom and without telling who asks', async () => {
   const asked: string[] = [];
-  env.weather = (async (url: string) => { asked.push(url); return open(73, -4.6); }) as typeof fetch;
+  env.weather = (async (url: string) => { asked.push(url); return open('52.0', '-4.6'); }) as typeof fetch;
   const { app, weather } = phone('LUNA');
   await weather.update();
   expect([asked.length, app.sky]).toEqual([0, null]); // nobody has asked for it
@@ -255,7 +258,8 @@ it('has the real weather of the chosen town, asked seldom and without telling wh
   await settle();
   expect(app.save.town).toBe('jyvaskyla');
   expect(app.sky).toMatchObject({ kind: 'snow', temp: -5 });
-  expect(asked).toEqual(['https://api.open-meteo.com/v1/forecast?latitude=62.24&longitude=25.75&current=temperature_2m,weather_code']);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toMatch(/^https:\/\/opendata\.fmi\.fi\/wfs\?.*&place=jyv%C3%A4skyl%C3%A4&starttime=2026-06-1\dT\d\d:00:00Z&/);
   const other = phone('PULLA');
   other.app.update({ town: 'jyvaskyla' });
   await other.weather.update();
@@ -268,20 +272,20 @@ it('has the real weather of the chosen town, asked seldom and without telling wh
   app.update({ town: 'helsinki' });
   expect(app.sky).toBeNull(); // not another town's
   await weather.update();
-  expect(asked[2]).toContain('latitude=60.17');
+  expect(asked[2]).toContain('place=helsinki');
   app.update({ town: null });
   expect(app.sky).toBeNull();
 });
 
 it('does without the weather when it cannot be had', async () => {
   let asked = 0;
-  let answer = async (): Promise<Response> => open(61, 3);
+  let answer = async (): Promise<Response> => open('31.0', '3.2');
   env.weather = (() => { asked++; return answer(); }) as typeof fetch;
   const { app, weather } = phone('LUNA');
   app.update({ town: 'tampere' });
   await weather.update();
   expect(app.sky).toMatchObject({ kind: 'rain', temp: 3 });
-  for (const broken of [async () => new Response('busy', { status: 429 }), async () => Response.json({ current: {} }), async () => { throw new TypeError('offline'); }]) {
+  for (const broken of [async () => new Response('busy', { status: 429 }), async () => open('NaN', 'NaN'), async () => { throw new TypeError('offline'); }]) {
     answer = broken;
     clock += 40 * 60_000;
     await weather.update();
@@ -296,7 +300,9 @@ it('does without the weather when it cannot be had', async () => {
 });
 
 it('knows its weather codes, and draws each kind inside its edges', () => {
-  expect([0, 1, 2, 3, 45, 51, 61, 67, 71, 77, 80, 82, 85, 86, 95, 99].map(kindOf)).toEqual(['sun', 'sun', 'cloud', 'cloud', 'fog', 'rain', 'rain', 'rain', 'snow', 'snow', 'rain', 'rain', 'snow', 'snow', 'thunder', 'thunder']);
+  expect([1, 2, 3, 21, 33, 41, 53, 61, 64, 71, 83, 91, 92].map(kindOf)).toEqual(['sun', 'sun', 'cloud', 'rain', 'rain', 'snow', 'snow', 'thunder', 'thunder', 'snow', 'snow', 'fog', 'fog']);
+  expect(Object.is(readWeather(xml('1.0', '-0.3'))!.temp, 0)).toBe(true);
+  expect([readWeather('busy'), readWeather(xml('0', '5'))]).toEqual([null, null]);
   for (const kind of ['rain', 'snow', 'thunder', 'fog'] as WeatherKind[]) {
     let drawn = 0;
     for (let time = 0; time < 6000; time += 70) {

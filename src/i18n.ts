@@ -86,7 +86,7 @@ const EN = {
   },
   quick: { title: 'QUICK MENU', feed: 'FEED', clean: 'CLEAN UP', medicine: 'GIVE MEDICINE', sleep: 'PUT TO BED', play: 'PLAY A GAME', with: (nick: string) => `WITH ${nick}` },
   weather: {
-    title: 'WEATHER', source: 'FROM OPEN-METEO.COM', degrees: (n: number) => `${n > 0 ? '+' : ''}${n}`,
+    title: 'WEATHER', source: 'FROM FMI.FI', degrees: (n: number) => `${n > 0 ? '+' : ''}${n}`,
     towns: { jyvaskyla: 'JYVÄSKYLÄ', tampere: 'TAMPERE', helsinki: 'HELSINKI' },
   },
   /** Ready-made greetings. */
@@ -629,7 +629,7 @@ const FI: Messages = {
   },
   quick: { title: 'PIKAVALIKKO', feed: 'RUOKI', clean: 'SIIVOA', medicine: 'ANNA LÄÄKE', sleep: 'NUKKUMAAN', play: 'PELAA', with: (nick) => `VIERAS: ${nick}` },
   weather: {
-    title: 'SÄÄ', source: 'LÄHDE: OPEN-METEO.COM', degrees: (n) => `${n > 0 ? '+' : ''}${n}`,
+    title: 'SÄÄ', source: 'LÄHDE: FMI.FI', degrees: (n) => `${n > 0 ? '+' : ''}${n}`,
     towns: { jyvaskyla: 'JYVÄSKYLÄ', tampere: 'TAMPERE', helsinki: 'HELSINKI' },
   },
   cards: {
