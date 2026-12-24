@@ -26,22 +26,25 @@ export function openHome(app: App, back: () => void, index = 0): void {
   app.go(new ListScene(app, words.sign(app.save.coins), back, [
     {
       label: words.goOut,
-      run: () => {
-        const { pet } = app;
-        const why = pet.stage === 'egg' ? 'STILL AN EGG' : !isAlive(pet) ? 'GONE' : pet.sleep !== 'awake' ? 'ASLEEP' : pet.sick ? 'TOO SICK' : null;
-        if (why) {
-          app.say(t().refusals[why]);
-          return app.beep('refuse');
-        }
-        app.beep('confirm');
-        app.go(new GardenScene(app, again(0)));
-      },
+      note: () => (app.sky ? t().weather.degrees(app.sky.temp) : ''),
+      run: () => goOutside(app, again(0)),
     },
     { label: t().sauna.title, run: () => { if (app.do('sauna')) app.go(new SaunaScene(app)); } },
     { label: words.room, run: shop(2, HOME_ITEMS.filter(isIndoors)) },
     { label: words.garden, run: shop(3, HOME_ITEMS.filter((item) => !isIndoors(item))) },
     { label: t().trip.title, run: () => openTrips(app, again(4)) },
   ], index));
+}
+
+export function goOutside(app: App, back: () => void): void {
+  const { pet } = app;
+  const why = pet.stage === 'egg' ? 'STILL AN EGG' : !isAlive(pet) ? 'GONE' : pet.sleep !== 'awake' ? 'ASLEEP' : pet.sick ? 'TOO SICK' : null;
+  if (why) {
+    app.say(t().refusals[why]);
+    return app.beep('refuse');
+  }
+  app.beep('confirm');
+  app.go(new GardenScene(app, back));
 }
 
 /** One page per thing, tried out where it would go. */
@@ -110,11 +113,11 @@ class ShopScene implements Scene {
     const { placed } = app.save.home;
     const shown = placed.includes(item) ? placed : toggleHome(placed, item);
     if (isIndoors(item)) {
-      drawRoom(s, shown, FLOOR, time, app.now());
+      drawRoom(s, shown, FLOOR, time, app.now(), true, app.sky);
       s.rect(0, FLOOR, WIDTH, 1);
       drawPet(s, app.pet, 50, FLOOR, { scale: 1 });
     } else {
-      drawGarden(s, shown, GROUND, time, app.now());
+      drawGarden(s, shown, GROUND, time, app.now(), false, app.sky);
       drawPet(s, app.pet, 48, GROUND, { scale: 1 });
     }
     s.rect(0, 0, WIDTH, 15, false);
@@ -175,7 +178,7 @@ class GardenScene implements Scene {
     const playing = this.playing > 0;
     // Takes turns between the swing and running about.
     const swinging = playing && placed.includes('swing') && this.round % 2 === 1;
-    drawGarden(s, placed, GROUND, time, app.now(), swinging);
+    drawGarden(s, placed, GROUND, time, app.now(), swinging, app.sky);
     const { patch } = app.save;
     if (patch) drawPlant(s, patch.seed, Math.min(1, patch.growth / PLANTS[patch.seed].days), 41, GROUND, time, app.now());
     if (swinging) {

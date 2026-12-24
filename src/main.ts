@@ -7,6 +7,7 @@ import { setUpName } from './app/name';
 import { newSave, parseSave, readSave, writeSave } from './app/save';
 import { setUpShare } from './app/share';
 import { Beeper } from './app/sound';
+import { WeatherClient } from './weather';
 import { Vault, WHEN_LEAVING } from './app/vault';
 import { isInstalled, showStartPages } from './app/start';
 import { paintLcd } from './display/lcd';
@@ -78,8 +79,10 @@ if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, stor
 const familyWindow = app.family && setUpFamily(app, app.family);
 void app.family?.sync().then(() => app.family?.beat());
 setInterval(() => { if (!document.hidden) void app.family?.sync(); }, 5 * 60_000);
-// Often enough to see a visitor come in.
-setInterval(() => { if (!document.hidden) void app.family?.beat(); }, 10_000);
+setInterval(() => { if (!document.hidden) app.family?.pulse(); }, 2500);
+if (familyUrl && speed === 1) app.weather = new WeatherClient(app, familyUrl, store, 'pet-weather');
+void app.weather?.update();
+setInterval(() => { if (!document.hidden) void app.weather?.update(); }, 60_000);
 addEventListener('online', () => { void app.family?.sync(); });
 if (familyUrl && speed === 1) app.notifier = new Notifier(app, familyUrl, store, 'pet-notify');
 const notifyWindow = app.notifier && setUpNotify(app, app.notifier);

@@ -170,3 +170,29 @@ CREATE TABLE IF NOT EXISTS presence (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS presence_by_host ON presence (host, at);
+-- Waves and the like between a host and a visitor, for a few minutes.
+CREATE TABLE IF NOT EXISTS acts (
+  id TEXT PRIMARY KEY,
+  sender TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS acts_by_receiver ON acts (receiver, at);
+-- What has happened in each family. The latest of each kind for a member or a game is enough.
+CREATE TABLE IF NOT EXISTS news (
+  family TEXT NOT NULL,
+  key TEXT NOT NULL,
+  member TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (family, key)
+);
+CREATE TABLE IF NOT EXISTS weather (
+  town TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  temp INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  tried INTEGER NOT NULL
+);

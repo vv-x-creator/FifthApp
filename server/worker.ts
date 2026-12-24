@@ -1,7 +1,9 @@
 import {
-  MAX_BACKUP, boardsOf, cupGames, FRIEND_CODE_DAYS, FRIEND_CODE_LENGTH, latestCup, STAY_AROUND_MS, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
-  type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
+  MAX_BACKUP, boardsOf, cupGames, FRIEND_CODE_DAYS, FRIEND_CODE_LENGTH, latestCup, STAY_AROUND_MS, ACTS_LAST_MS, isAct, DUEL_DAYS, isCardReport, isThrow, isWeekend, weekendOf, isCard, isDuelReport, isNick, isScore, isStayReport, isTaken, isVisit, isWins, weekOf,
+  type Act, type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
+import { familyNews, newsOfJoining, newsOfPet, newsOfScores } from './news.ts';
+import { weatherIn } from './weather.ts';
 import { dropBackup, readBackup, saveBackup } from './backup.ts';
 import { deliver, dropNews, forgetPhone, publicKey, savePhone, tellAboutBalls, tellAboutCards, tellAboutChallenge, tellAboutDuels, tellAboutStays, tellAboutVisits, unlinkPhones } from './notify.ts';
 
@@ -20,6 +22,8 @@ export interface Env {
   DB: Database;
   /** Stands in for sending notifications, in tests and on your own computer. */
   send?: typeof fetch;
+  /** The same for asking about the weather. */
+  weather?: typeof fetch;
 }
 
 const DAY = 86_400_000;
@@ -33,6 +37,8 @@ const VISITS_PER_DAY = 6;
 const MAX_INBOX = 20;
 /** Greetings from one member to another per day. */
 const CARDS_PER_DAY = 10;
+/** From one player within a few minutes. */
+const MAX_ACTS = 30;
 /** The weekly goal per relative who plays, and its limits. About a dozen wins is a visit with a few games on most days. */
 const WINS_EACH = 12;
 const MIN_GOAL = 20;
@@ -107,6 +113,8 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       case '/create': return json(await join(request, env.DB, body, now, true));
       case '/join': return json(await join(request, env.DB, body, now, false));
       case '/sync': return json(await sync(request, env.DB, body, now));
+      case '/news': return json(await familyNews(env.DB, await whoIs(request, env.DB), now));
+      case '/weather': return json(await answer(weatherIn(env, body.town, now)));
       case '/here': return json(await here(request, env.DB, body, now));
       case '/friend/code': return json(await friendCode(request, env.DB, now));
       case '/friend/add': return json(await addFriend(request, env.DB, body, now));
@@ -197,6 +205,7 @@ async function join(request: Request, db: Database, body: Record<string, unknown
       .bind(id, family.id, nick.trim(), await sha256(token), cardText(card), now),
     ...saveScores(db, id, list(body.scores, isScore), now),
     ...judgeChallenge(db, family.id, now),
+    ...(create ? [] : [newsOfJoining(db, { id, family: family.id }, now)]),
   );
   await db.batch(statements);
   return { token, view: await look(db, { id, family: family.id, code: family.code }, now, body) };
@@ -318,19 +327,28 @@ function throwBall(db: Database, me: Me, { to, moves, hit }: ThrowReport, now: n
 }
 
 /** Phones ask this every few seconds, so it's kept light, and writes only for someone on a visit. */
-async function here(request: Request, db: Database, { host }: Record<string, unknown>, now: number): Promise<HereReply> {
+async function here(request: Request, db: Database, { host, acts }: Record<string, unknown>, now: number): Promise<HereReply> {
   const me = await whoIs(request, db);
   if (isTaken(host)) await db.batch([db.prepare(
     `INSERT INTO presence (member, host, at) SELECT ?1, ?2, ?3 WHERE ?1 <> ?2 AND ${knows('?1', '?2', '?4')}
      ON CONFLICT (member) DO UPDATE SET host = excluded.host, at = excluded.at`,
   ).bind(me.id, host, now, me.family)]);
-  const [guests, mail] = await Promise.all([
+  const done = list(acts, isAct);
+  if (done.length) await db.batch([
+    db.prepare('DELETE FROM acts WHERE sender = ? AND at < ?').bind(me.id, now - ACTS_LAST_MS),
+    ...done.map(({ id, to, kind }) => db.prepare(
+      `INSERT OR IGNORE INTO acts (id, sender, receiver, kind, at) SELECT ?1, ?2, ?3, ?4, ?5
+       WHERE ?2 <> ?3 AND ${knows('?2', '?3', '?6')} AND (SELECT COUNT(*) FROM acts WHERE sender = ?2) < ${MAX_ACTS}`,
+    ).bind(id, me.id, to, kind, now, me.family)),
+  ]);
+  const [guests, mail, seen] = await Promise.all([
     db.prepare('SELECT member AS id FROM presence WHERE host = ? AND at > ?').bind(me.id, now - STAY_AROUND_MS).all<{ id: string }>(),
     db.prepare(
       'SELECT id FROM (SELECT id FROM visits WHERE receiver = ?1 AND taken = 0 UNION ALL SELECT id FROM cards WHERE receiver = ?1 AND taken = 0) LIMIT 50',
     ).bind(me.id).all<{ id: string }>(),
+    db.prepare('SELECT id, sender AS "from", kind FROM acts WHERE receiver = ? AND at > ? ORDER BY at').bind(me.id, now - ACTS_LAST_MS).all<Act>(),
   ]);
-  return { guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
+  return { acts: seen.results.map((act) => ({ ...act })), guests: guests.results.map((g) => g.id), mail: mail.results.map((m) => m.id) };
 }
 
 /** A fresh code to give to a friend. The one before stops working. */
@@ -397,9 +415,13 @@ async function sync(request: Request, db: Database, body: Record<string, unknown
   const parts = list(body.parts, isWins).filter((w) => recent(w) && weekendOf(w.week));
   const working = [...new Set([...parts.map((w) => w.week), ...(weekendOf(week) && isWeekend(now) ? [week] : [])])];
   if (!isCard(body.card)) throw new Refusal('bad-request');
+  const before = await db.prepare('SELECT card FROM members WHERE id = ?').bind(me.id).first<{ card: string }>();
+  const scores = list(body.scores, isScore);
   await db.batch([
+    ...(before ? newsOfPet(db, me, JSON.parse(before.card) as PetCard, body.card, now) : []),
+    ...newsOfScores(db, me, scores, now),
     db.prepare('UPDATE members SET card = ?, seen = ? WHERE id = ?').bind(cardText(body.card), now, me.id),
-    ...saveScores(db, me.id, list(body.scores, isScore), now),
+    ...saveScores(db, me.id, scores, now),
     ...list(body.wins, isWins).filter(recent).map(({ week, count }) => db.prepare(
       'INSERT INTO wins (member, week, count) VALUES (?, ?, ?) ON CONFLICT (member, week) DO UPDATE SET count = MAX(count, excluded.count)',
     ).bind(me.id, week, count)),
@@ -529,6 +551,8 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM friendships WHERE one = ?1 OR two = ?1').bind(me.id),
     db.prepare('DELETE FROM friend_codes WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM presence WHERE member = ?1 OR host = ?1').bind(me.id),
+    db.prepare('DELETE FROM acts WHERE sender = ?1 OR receiver = ?1').bind(me.id),
+    db.prepare('DELETE FROM news WHERE member = ?').bind(me.id),
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

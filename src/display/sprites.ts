@@ -336,6 +336,18 @@ export const GIFT_SPRITES = {
   cake: ['....#....', '....#....', '..#####..', '.#ooooo#.', '#########', '#o#o#o#o#', '#ooooooo#', '#ooooooo#', '#########'],
   ball: ['..#####..', '.#o#ooo#.', '#oo#oooo#', '#ooo#ooo#', '#oooo####', '####oooo#', '#ooo#ooo#', '.#ooo#o#.', '..#####..'],
 } satisfies Record<string, Sprite>;
+/** Everything that can be on the gift shelf. */
+export const SHELF_SPRITES = {
+  ...GIFT_SPRITES,
+  chocolate: ['.#######.', '.#oo#oo#.', '.#oo#oo#.', '#########', '#ooooooo#', '#o#####o#', '#ooooooo#', '#ooooooo#', '#########'],
+  candle: ['....#....', '...#o#...', '....#....', '..#####..', '..#ooo#..', '..#ooo#..', '..#ooo#..', '#########', '.#######.'],
+  socks: ['.#####...', '.#ooo#...', '.#####...', '.#ooo#...', '.#ooo#...', '.#ooo###.', '.#ooooo##', '.#oooooo#', '..######.'],
+  book: ['.########', '#o#ooooo#', '#o#o###o#', '#o#ooooo#', '#o#o###o#', '#o#ooooo#', '#o#######', '#oooooo#.', '.######..'],
+  teddy: ['.##...##.', '#oo###oo#', '#ooooooo#', '.#o#o#o#.', '.#oo#oo#.', '.#ooooo#.', '#oo###oo#', '#oo#.#oo#', '.##...##.'],
+  necklace: ['.#.....#.', '#.......#', '#.......#', '#.......#', '.#.....#.', '..#...#..', '...###...', '..#ooo#..', '...###...'],
+} satisfies Record<string, Sprite>;
+export const CLOUD: Sprite = ['.......#####........', '....###ooooo##......', '..##oooooooooo###...', '.#ooooooooooooooo##.', '#oooooooooooooooooo#', '#oooooooooooooooooo#', '.##################.'];
+export const COTTAGE: Sprite = ['....#....', '..##o##..', '##ooooo##', '#########', '.#ooooo#.', '.#o##oo#.', '.#o##oo#.', '.#######.'];
 export const CROWN: Sprite = ['#...#...#', '##.###.##', '#########', '#########'];
 export const CACTUS: Sprite = ['..#..', '#.#..', '#.#.#', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'];
 

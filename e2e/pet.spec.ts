@@ -131,7 +131,7 @@ test('a backup restores the pet in a different browser', async ({ page, browser 
 
 test('shares a picture through the phone, or saves it where sharing is missing', async ({ page }) => {
   const openShare = async () => {
-    await more(page, 'MY PET', 'SHARE');
+    await more(page, 'MY PET', 'ALBUM', 'SHARE');
     await expect(page.locator('#share-picture')).toHaveJSProperty('naturalWidth', 1080);
   };
   await page.addInitScript(() => {
@@ -344,7 +344,8 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
   await expect(status(ville)).toContainText('VIIKON HAASTE: 20 VOITTOA YHDESSÄ, 0/20');
   for (const key of 'CC') await button(ville, key).tap();
   await pick(ville, 'KYLÄILE');
-  for (const key of 'BBB') await button(ville, key).tap(); // give Äiti a flower
+  for (const key of 'BB') await button(ville, key).tap();
+  await pick(ville, 'MITÄ TUOT?', 'KUKKA');
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
 
   await äiti.reload();
@@ -356,7 +357,7 @@ test('two relatives form a family, compare scores and send a gift', async ({ bro
     await button(äiti, 'C').tap(); // past the flower, and the scarf it earns
     await expect(status(äiti)).toContainText('LUNA', { timeout: 500 });
   }).toPass();
-  await more(äiti, 'PERHE', 'VIE HOITOON');
+  await more(äiti, 'OMA LEMMIKKI', 'VIE HOITOON');
   for (const key of 'BB') await button(äiti, key).tap();
   await expect(status(äiti)).toContainText('LUNA on hoidossa: VILLE. ODOTTAA VASTAUSTA');
   await expect(async () => {
@@ -392,7 +393,8 @@ test('two relatives see the New Year in together, with fireworks over the page',
   };
   await form(ville, 'Ville', await form(äiti, 'Äiti', null));
   await pick(ville, 'PERHE', 'KYLÄILE');
-  for (const key of 'B' + 'BAAAB') await button(ville, key).tap();
+  for (const key of 'BB') await button(ville, key).tap();
+  await pick(ville, 'JUHLAT');
   await expect(status(ville)).toHaveText('KIPPIS!'); // a child's pet has juice, without a question
   await expect(status(ville)).toHaveText('HYVÄÄ UUTTA VUOTTA!', { timeout: 15_000 });
   await ville.waitForTimeout(1200);
@@ -620,7 +622,7 @@ test('relatives send a postcard and play ball', async ({ browser }) => {
     code = (await page.locator('#family-invite').textContent())!;
     await page.getByRole('button', { name: 'Sulje' }).tap();
   }
-  await pick(ville, 'PERHE', 'POSTIKORTTI', 'ÄITI', 'TSEMPPIÄ!');
+  await pick(ville, 'PERHE', 'KORTIT JA PELIT', 'POSTIKORTTI', 'ÄITI', 'TSEMPPIÄ!');
   await ville.waitForTimeout(500);
   await button(ville, 'B').tap();
   await expect(status(ville)).toHaveText('KORTTI LÄHTI!');
@@ -765,7 +767,14 @@ test('a visitor walks in while the host is looking, and the gift stays in the al
   await button(ville, 'B').tap();
   // Without touching anything.
   await expect(status(äiti)).toContainText('VILLE ON KYLÄSSÄ', { timeout: 15_000 });
-  for (const key of 'BB') await button(ville, key).tap(); // a flower
+  // Coffee together, on both phones.
+  await button(äiti, 'C').tap();
+  await button(äiti, 'B').tap();
+  await pick(äiti, 'VIERAS: VILLE', 'TARJOA KAHVIT');
+  await expect(status(ville)).toHaveText('ÄITI: KAHVILLE!', { timeout: 10_000 });
+  await expect(status(ville)).toContainText('on kylässä', { timeout: 10_000 });
+  await button(ville, 'B').tap();
+  await pick(ville, 'MITÄ TUOT?', 'KUKKA');
   await expect(status(ville)).toContainText('LAHJA LÄHTI!');
   await expect(status(äiti)).toHaveText('VILLE: TOI KUKAN', { timeout: 15_000 });
   expect(await äiti.evaluate(() => JSON.parse(localStorage.getItem('pet-save')!).gifts)).toMatchObject([{ kind: 'flower', nick: 'VILLE' }]);

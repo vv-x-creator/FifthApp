@@ -270,9 +270,17 @@ export const isVisit = (value: unknown): value is VisitReport =>
 export const isTaken = isId;
 
 /** Who is visiting right now, and what mail is waiting. */
-export interface HereReply { guests: string[]; mail: string[] }
+export interface HereReply { guests: string[]; mail: string[]; /** Missing from older servers. */ acts?: Act[] }
+/** Something done together on a visit, seen on the other phone at once. */
+export const ACTS = ['wave', 'coffee', 'play'] as const;
+export type ActKind = (typeof ACTS)[number];
+export interface Act { id: string; from: string; kind: ActKind }
+export interface ActReport { id: string; to: string; kind: ActKind }
+export const isAct = (value: unknown): value is ActReport => isObject(value) && isId(value.id) && isId(value.to) && ACTS.includes(value.kind as ActKind);
 /** Visits are short, so a visitor stays a little longer than its player. */
 export const STAY_AROUND_MS = 2 * 60_000;
+/** A wave is worth seeing only for a while. */
+export const ACTS_LAST_MS = 3 * 60_000;
 export const isHere = (value: unknown): value is HereReply =>
   isObject(value) && [value.guests, value.mail].every((ids) => Array.isArray(ids) && ids.every(isId));
 
@@ -366,3 +374,25 @@ export function isView(value: unknown): value is FamilyView {
     && Array.isArray(inbox) && inbox.every((m) => isObject(m) && isId(m.id) && isId(m.from)
       && VISITS.includes(m.kind));
 }
+
+/** What has happened in the family lately. `what` is a gift, a game and its score, or a pet's name. */
+export interface NewsItem {
+  kind: 'joined' | 'born' | 'adult' | 'record' | 'visit' | 'gift' | 'present' | 'challenge' | 'weekend';
+  who: string | null;
+  to: string | null;
+  what: string;
+  at: number;
+}
+export const NEWS_DAYS = 14;
+export const isNewsItem = (value: unknown): value is NewsItem => isObject(value) && typeof value.kind === 'string'
+  && [value.who, value.to].every((id) => id === null || isId(id)) && typeof value.what === 'string' && typeof value.at === 'number';
+
+/** Where the real weather can come from. */
+export const TOWNS = ['jyvaskyla', 'tampere', 'helsinki'] as const;
+export type Town = (typeof TOWNS)[number];
+const WEATHERS = ['sun', 'cloud', 'fog', 'rain', 'snow', 'thunder'] as const;
+export type WeatherKind = (typeof WEATHERS)[number];
+/** The temperature is in whole degrees Celsius. */
+export interface Weather { kind: WeatherKind; temp: number }
+export const isWeather = (value: unknown): value is Weather =>
+  isObject(value) && WEATHERS.includes(value.kind as WeatherKind) && Number.isInteger(value.temp) && Math.abs(value.temp as number) < 100;

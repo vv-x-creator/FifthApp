@@ -1,5 +1,5 @@
 import type { App } from '../app/app';
-import { MAX_GIFTS } from '../app/save';
+import { MAX_GIFTS } from '../gifts';
 import { formName } from '../app/forms';
 import { Cues } from '../app/interlude';
 import { ListScene, type Scene } from '../app/scenes';
@@ -26,8 +26,10 @@ import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
 import { WeekendScene } from './weekend';
 import { YardScene } from './yard';
-import { openSitters } from './stay';
-import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
+import { ACT_MS, actLine, drawAct, greetTogether } from './acts';
+import { NewsScene } from './family-news';
+import { openPresents } from './present';
+import { BOARDS, GIFTS, type ActKind, type Gift, type Mail, type Member } from './protocol';
 
 const FLOOR = 79;
 const HOST_X = 24;
@@ -49,22 +51,33 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   void family.sync();
   const words = t().family;
   const again = (at: number) => () => openFamily(app, family, back, at);
+  void family.readNews();
+  const waiting = () => String(family.throwers.length + family.duels.length || '');
   app.go(new ListScene(app, words.title, back, [
     { label: words.visit, run: () => openRelatives(app, family, again(0)) },
+    { label: t().news.title, note: () => (family.unread ? '!' : ''), run: () => { app.beep('confirm'); app.go(new NewsScene(app, family, again(1))); } },
+    { label: words.send, note: waiting, run: () => { app.beep('confirm'); openSending(app, family, again(2)); } },
     {
       label: t().yard.menu,
       run: () => {
         app.beep('confirm');
         app.did('yard');
-        app.go(new YardScene(app, family, again(1)));
+        app.go(new YardScene(app, family, again(3)));
       },
     },
-    { label: t().cards.menu, run: () => openCards(app, family, again(2)) },
-    { label: t().ball.menu, note: () => (family.throwers.length ? String(family.throwers.length) : ''), run: () => openBalls(app, family, again(3)) },
-    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(4)) },
-    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(5)); } },
-    { label: t().stay.menu, run: () => openSitters(app, family, again(6)) },
+    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(4)); } },
     { label: words.invite, run: () => app.openFamily() },
+  ], index));
+}
+
+/** What goes from one phone to another: cards, the ball and contests. */
+function openSending(app: App, family: FamilyClient, back: () => void, index = 0): void {
+  if (!app.save.family) return back();
+  const again = (at: number) => () => openSending(app, family, back, at);
+  app.go(new ListScene(app, t().family.send, back, [
+    { label: t().cards.menu, run: () => openCards(app, family, again(0)) },
+    { label: t().ball.menu, note: () => (family.throwers.length ? String(family.throwers.length) : ''), run: () => openBalls(app, family, again(1)) },
+    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(2)) },
   ], index));
 }
 
@@ -107,7 +120,7 @@ function openTogether(app: App, family: FamilyClient, back: () => void, index = 
   ], index));
 }
 
-function openRelatives(app: App, family: FamilyClient, back: () => void): void {
+export function openRelatives(app: App, family: FamilyClient, back: () => void): void {
   const { company } = family;
   const words = t().family;
   const refuse = (text: string) => {
@@ -224,6 +237,7 @@ export function playAsFriends(s: Screen, host: Pet, guest: Pet, time: number, bo
 class VisitScene implements Scene {
   private time = 0;
   private playedFor = -1;
+  private act: { kind: ActKind; mine: boolean; time: number } | null = null;
 
   constructor(
     private readonly app: App,
@@ -236,7 +250,7 @@ class VisitScene implements Scene {
 
   press(button: Button): void {
     const { app, family, member } = this;
-    if (this.playedFor >= 0) return;
+    if (this.playedFor >= 0 || (this.act && button !== 'C')) return;
     if (button === 'C') {
       app.beep('click');
       return this.back();
@@ -246,7 +260,8 @@ class VisitScene implements Scene {
       app.beep('refuse');
     };
     if (button === 'A') {
-      if (!family.canVisit(member, 'play')) return tomorrow();
+      // Playing counts as a visit once a day, and is just fun after that.
+      if (!family.canVisit(member, 'play')) return this.start('play', true);
       family.visit(member, 'play');
       app.setPet(cheer(app.pet, VISIT_HAPPY));
       app.beep('good');
@@ -254,51 +269,85 @@ class VisitScene implements Scene {
       return;
     }
     app.beep('confirm');
-    app.go(new ListScene(app, t().family.gift, () => app.go(this), [...GIFTS.map((gift) => ({
-      label: t().family.gifts[gift],
-      run: () => {
-        if (!family.canVisit(member, gift)) return tomorrow();
-        family.visit(member, gift);
-        app.go(this);
-        app.say(t().family.sent);
-        app.beep('good');
+    const here = () => app.go(this);
+    const doing = (kind: ActKind) => ({ label: t().acts.names[kind], run: () => { here(); this.start(kind, true); } });
+    const open = (index = 0): void => app.go(new ListScene(app, t().acts.title, here, [
+      doing('wave'),
+      doing('coffee'),
+      {
+        label: t().family.gift,
+        run: () => {
+          app.beep('confirm');
+          app.go(new ListScene(app, t().family.gift, () => open(2), GIFTS.map((gift) => ({
+            label: t().family.gifts[gift],
+            run: () => {
+              if (!family.canVisit(member, gift)) return tomorrow();
+              family.visit(member, gift);
+              here();
+              app.say(t().family.sent);
+              app.beep('good');
+            },
+          }))));
+        },
       },
-    })), {
-      label: t().party.title,
-      run: () => {
-        if (!family.canVisit(member, 'party')) return tomorrow();
-        app.beep('confirm');
-        raiseGlasses(app, () => app.go(this), (strong) => {
-          family.visit(member, 'party');
-          app.go(new PartyScene(app, guestPet(member), strong, () => app.go(this)));
-        });
+      { label: t().presents.buy, run: () => openPresents(app, family, member, () => open(3), here) },
+      {
+        label: t().party.title,
+        run: () => {
+          if (!family.canVisit(member, 'party')) return tomorrow();
+          app.beep('confirm');
+          raiseGlasses(app, here, (strong) => {
+            family.visit(member, 'party');
+            app.go(new PartyScene(app, guestPet(member), strong, here));
+          });
+        },
       },
-    }, ...(family.canShareEgg(member) ? [{
-      label: t().egg.title,
-      run: () => {
-        if (app.save.egg.asked.includes(member.id)) {
-          app.say(t().egg.waiting);
-          return app.beep('refuse');
-        }
-        family.askForEgg(member);
-        app.go(this);
-        app.say(t().egg.sent);
-        app.beep('good');
-      },
-    }] : [])]));
+      ...(family.canShareEgg(member) ? [{
+        label: t().egg.title,
+        run: () => {
+          if (app.save.egg.asked.includes(member.id)) {
+            app.say(t().egg.waiting);
+            return app.beep('refuse');
+          }
+          family.askForEgg(member);
+          here();
+          app.say(t().egg.sent);
+          app.beep('good');
+        },
+      }] : []),
+    ], index));
+    open();
+  }
+
+  /** Something done together, by either player. The other one sees it, too, if they're there. */
+  private start(kind: ActKind, mine: boolean): void {
+    const { app, family, member } = this;
+    if (mine) family.act(member, kind);
+    greetTogether(app, member);
+    app.beep('good');
+    this.act = { kind, mine, time: 0 };
   }
 
   tick(ms: number): void {
     this.time += ms;
     this.family.remain(this.member);
     if (this.playedFor >= 0 && (this.playedFor += ms) > PLAY_MS) this.playedFor = -1;
+    if (this.act && (this.act.time += ms) > ACT_MS) this.act = null;
+    if (this.act || this.playedFor >= 0 || this.time < WALK_MS) return;
+    const theirs = this.family.nextAct(this.member);
+    if (theirs) this.start(theirs.kind, false);
   }
 
   draw(s: Screen): void {
     const home = homeOf(this.member);
     // Off to play in the garden, if they have made one.
-    if (this.playedFor >= 0 && home.some((item) => !isIndoors(item))) drawGarden(s, home, FLOOR, this.time, this.app.now());
-    else drawRoom(s, home, FLOOR, this.time, this.app.now());
+    if (this.playedFor >= 0 && home.some((item) => !isIndoors(item))) drawGarden(s, home, FLOOR, this.time, this.app.now(), false, this.app.sky);
+    else drawRoom(s, home, FLOOR, this.time, this.app.now(), true, this.app.sky);
+    if (this.act) {
+      const { kind, mine, time } = this.act;
+      s.centered(actLine(kind, mine ? null : this.member), 5);
+      return drawAct(s, this.app.pet, guestPet(this.member), kind, mine, time);
+    }
     s.centered(petTitle(this.member), 2);
     s.centered(this.member.nick, 9);
     const bond = this.family.bondWith(this.member);
@@ -314,6 +363,7 @@ class VisitScene implements Scene {
   }
 
   describe(): string {
+    if (this.act) return actLine(this.act.kind, this.act.mine ? null : this.member);
     return t().say.visit(petTitle(this.member), this.member.nick);
   }
 }

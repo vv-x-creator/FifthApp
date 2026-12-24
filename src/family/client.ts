@@ -1,4 +1,6 @@
 import type { App } from '../app/app';
+import { asPresent, presentIn, PRESENTS, type Present } from '../gifts';
+import { ACTS, isNewsItem, type Act, type ActKind, type ActReport, type NewsItem } from './protocol';
 import { addScore, cleanName, SEEDS, type Guest, type Membership, type Save, type Seed, type Store } from '../app/save';
 import { advanceInCare, needsOf, resume, tidyTraits, type Pet } from '../sim/pet';
 import { isUnlocked } from '../games';
@@ -214,6 +216,43 @@ export class FamilyClient {
   /** Mail the server has mentioned, whether or not this version can show it. */
   private heard = new Set<string>();
 
+  /** Waves and the like that the server hasn't been told of, and those from others not shown yet. */
+  private doing: { report: ActReport; at: number }[] = [];
+  private done: Act[] = [];
+  private met = new Set<string>();
+  private beating = false;
+  private lastBeat = -Infinity;
+
+  act(to: Member, kind: ActKind): void {
+    this.doing.push({ report: { id: newId(), to: to.id, kind }, at: this.app.now() });
+    void this.beat();
+  }
+
+  /** What somebody here, or the one being visited, has just done. */
+  nextAct(from?: Member): { member: Member; kind: ActKind } | null {
+    const index = this.done.findIndex((act) => (from ? act.from === from.id : this.visitors.some((v) => v.member.id === act.from)));
+    if (index < 0) return null;
+    const [act] = this.done.splice(index, 1);
+    const member = this.company.find((m) => m.id === act!.from);
+    return member ? { member, kind: act!.kind } : null;
+  }
+
+  /** The day's first moment with them. */
+  firstToday(member: Member): boolean {
+    const { family } = this.app.save;
+    const key = `${member.id}:act`;
+    const day = today(this.app.now());
+    if (!family || family.visited[key] === day) return false;
+    this.app.update({ family: { ...family, visited: { ...this.todaysVisits(), [key]: day } } });
+    return true;
+  }
+
+  /** Called every few seconds. Asks often only while two players are together. */
+  pulse(): void {
+    const together = this.host !== null || this.visitors.length > 0;
+    if (!this.beating && (together || this.app.now() - this.lastBeat >= BEAT_MS)) void this.beat();
+  }
+
   /** Tells right away that the pet has come to see somebody. */
   arrive(member: Member): void {
     this.host = member.id;
@@ -230,9 +269,21 @@ export class FamilyClient {
     if (!family || !this.company.length) return;
     const { host } = this;
     this.host = null;
-    const reply = await this.post<HereReply>('/here', { host }, family.token);
+    this.lastBeat = this.app.now();
+    // A wave that's a minute late is no use any more.
+    this.doing = this.doing.filter(({ at }) => this.lastBeat - at < 60_000);
+    const sending = this.doing;
+    this.beating = true;
+    const reply = await this.post<HereReply>('/here', { host, ...(sending.length && { acts: sending.map(({ report }) => report) }) }, family.token);
+    this.beating = false;
     if (this.app.save.family?.id !== family.id || !isHere(reply)) return;
     const now = this.app.now();
+    this.doing = this.doing.filter((act) => !sending.includes(act));
+    for (const act of reply.acts ?? []) {
+      if (this.met.has(act.id) || !ACTS.includes(act.kind)) continue;
+      this.met.add(act.id);
+      this.done = [...this.done, act].slice(-3);
+    }
     this.seen = reply.guests.map((id) => ({ id, since: this.seen.find((v) => v.id === id)?.since ?? now, until: now + VISITOR_MS }));
     for (const id of this.greeted) if (!reply.guests.includes(id)) this.greeted.delete(id);
     const news = reply.mail.filter((id) => !this.heard.has(id));
@@ -439,6 +490,54 @@ export class FamilyClient {
     });
     void this.sync();
     return true;
+  }
+
+  /** One bought gift a day to each. */
+  canPresent = (to: Member): boolean => this.app.save.family?.visited[presentKey(to)] !== today(this.app.now());
+
+  /** Buys a gift and sends it. False if that can't be done. */
+  present(to: Member, present: Present, note: Greeting | null): boolean {
+    const { family, coins } = this.app.save;
+    const { price } = PRESENTS[present];
+    if (!family || coins < price || !this.canPresent(to)) return false;
+    this.app.update({
+      coins: coins - price,
+      family: { ...family, cards: [...family.cards, { id: newId(), to: to.id, text: asPresent(present, note) }], visited: { ...this.todaysVisits(), [presentKey(to)]: today(this.app.now()) } },
+    });
+    void this.sync();
+    return true;
+  }
+
+  nextPresent(): { id: string; present: Present; note: Greeting | null; from: Member } | null {
+    for (const { id, from: sender, text } of this.current?.cards ?? []) {
+      const from = this.everyone.find((m) => m.id === sender);
+      const found = presentIn(text);
+      if (from && found && !this.app.save.family!.taken.includes(id)) return { id, from, ...found };
+    }
+    return null;
+  }
+
+  // --- The family's news ----------------------------------------------------
+
+  private latest: { family: string; items: NewsItem[] } | null = null;
+
+  /** The newest first. Empty until it has been asked for. */
+  get news(): NewsItem[] {
+    return this.latest && this.latest.family === this.app.save.family?.id ? this.latest.items : [];
+  }
+
+  /** Whether others have been up to something since the news was last read. */
+  get unread(): boolean {
+    return this.news.some(({ at, who }) => at > this.app.save.newsSeen && who !== this.current?.me);
+  }
+
+  nameOf = (id: string): string => this.everyone.find((m) => m.id === id)?.nick ?? '?';
+
+  async readNews(): Promise<void> {
+    const { family } = this.app.save;
+    if (!family) return;
+    const reply = await this.post<{ news: unknown }>('/news', {}, family.token);
+    if ('news' in reply && Array.isArray(reply.news)) this.latest = { family: family.id, items: reply.news.filter(isNewsItem) };
   }
 
   /** False with a server from before greetings and balls. */
@@ -811,6 +910,7 @@ function addWin(wins: WinReport[], week: number): WinReport[] {
 export const canPlayBall = ({ card: { stage, away } }: Member) => stage !== 'egg' && stage !== 'dead' && !away;
 /** A visitor is forgotten this soon after the connection breaks. */
 const VISITOR_MS = 35_000;
+const BEAT_MS = 10_000;
 export interface CupState {
   week: number;
   running: boolean;
@@ -820,6 +920,7 @@ export interface CupState {
   winners: string[];
 }
 const giftKey = (to: Member) => `${to.id}:gift`;
+const presentKey = (to: Member) => `${to.id}:present`;
 const cardKey = (to: Member) => `${to.id}:card`;
 const visitKey = (to: Member, kind: VisitKind) => `${to.id}:${kind === 'play' || kind === 'party' ? kind : 'gift'}`;
 /** Changes at midnight, wherever the phone is. */

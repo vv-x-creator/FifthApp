@@ -42,7 +42,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
   await a.family.sync();
   return [a, b];
 }
-const openDuels = (p: Phone) => choose(p.app, 'more', 'FAMILY', 'CONTESTS');
+const openDuels = (p: Phone) => choose(p.app, 'more', 'FAMILY', 'CARDS AND GAMES', 'CONTESTS');
 
 /** Lets the pet run into cactuses after some jumps, and leaves the result. */
 function playJump(p: Phone): number {

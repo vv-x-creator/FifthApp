@@ -2,7 +2,11 @@ import { LANGUAGE_NAMES, t, type GameId } from '../i18n';
 import { burstAt, countedScore, departsAt, FAREWELL, HATCH, LEAP, RECORD, STAND, type Moment } from '../display/moments';
 import { drawPet, petPixels } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { CROWN, ICONS, MEAL, SNACK } from '../display/sprites';
+import { CROWN, ICONS, MEAL, SHELF_SPRITES, SNACK } from '../display/sprites';
+import { drawFall } from '../display/weather';
+import { TOWNS } from '../family/protocol';
+import { openSitters } from '../family/stay';
+import { openShortcuts } from './shortcuts';
 import type { BoardId } from '../family/protocol';
 import { openFamily } from '../family/scenes';
 import { boardTitle, GAMES, isUnlocked } from '../games';
@@ -105,10 +109,12 @@ export class HomeScene implements Scene {
       app.beep('click');
     } else if (this.selected >= 0) {
       this.choose(MENU[this.selected]!);
+    } else if (app.pet.stage !== 'egg') {
+      openShortcuts(app, this, () => app.home());
     }
   }
 
-  private choose(item: MenuItem): void {
+  choose(item: MenuItem): void {
     const { app } = this;
     const back = () => app.go(new HomeScene(app, this.selected));
     switch (item) {
@@ -195,11 +201,20 @@ export class HomeScene implements Scene {
     // The right-hand corner holds one thing at a time. The tree gives way to what the player has put there.
     const free = pet.poops === 0 && !guest && !visitors.length;
     const { placed } = this.app.save.home;
-    drawRoom(s, placed, FLOOR, this.time, this.app.now(), free);
+    const { sky } = this.app;
+    // Seen through the window. A home without one, or any wallpaper, is out in the open.
+    if (sky && !placed.some((item) => ['window', 'stripes', 'dots', 'stars', 'bricks'].includes(item)) && !(winter && sky.kind === 'snow')) drawFall(s, sky.kind, this.time, 0, WIDTH, 17, FLOOR);
+    drawRoom(s, placed, FLOOR, this.time, this.app.now(), free, sky);
+    const { shown } = this.app.save;
+    if (shown) {
+      s.rect(1, 25, 13, 9, false);
+      s.sprite(SHELF_SPRITES[shown.kind], 3, 25);
+      s.rect(1, 34, 13, 2);
+    }
     s.rect(0, FLOOR, WIDTH, 1);
     const feast = seasonAt(this.app.now());
     if (feast) drawFeast(s, feast, this.time, FLOOR, !placed.some((item) => ['bookshelf', 'sofa', 'bed', 'piano', 'fireplace'].includes(item)));
-    if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium', 'tv'].includes(item)));
+    if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium', 'tv'].includes(item)), !sky || sky.kind === 'snow');
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
       return;
@@ -218,8 +233,9 @@ export class HomeScene implements Scene {
       if (needsAttention(guest.pet) && beat % 2) s.sprite(ICONS.attention, 80, 45);
     }
     drawLife(s, pet, this.time, FLOOR, winter, morning(this.app));
-    if (visitor && this.time % 6000 < 3500) {
-      const { nick } = visitor.member;
+    if (visitor && (this.time % 6000 < 3500 || this.selected < 0)) {
+      // Their name, and which button does something with them.
+      const nick = this.time % 6000 < 3500 ? visitor.member.nick : t().acts.hint;
       const x = WIDTH - nick.length * 4;
       s.rect(x - 1, 49, WIDTH - x + 1, 7, false);
       s.text(nick, x, 50);
@@ -293,8 +309,8 @@ function openOwn(app: App, back: () => void, index = 0): void {
     },
     { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(1)); } },
     { label: words.name, run: () => (app.pet.stage === 'egg' ? refuseEgg() : app.openName()) },
-    { label: words.share, run: () => app.openShare() },
-    ...(app.onHoliday ? [] : [{ label: t().holiday.title, run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(4))); } }]),
+    ...(app.onHoliday ? [] : [{ label: t().holiday.title, run: () => { app.beep('confirm'); app.go(new HolidayHelpScene(app, openAt(3))); } }]),
+    ...(app.save.family && app.family ? [{ label: t().stay.menu, run: () => openSitters(app, app.family!, openAt(app.onHoliday ? 3 : 4)) }] : []),
   ], index));
 }
 
@@ -308,6 +324,7 @@ function openAlbum(app: App, back: () => void, index = 0): void {
     { label: t().book.title, note: () => `${BOOK_ITEMS.filter((item) => app.save.book[item]).length}/${BOOK_ITEMS.length}`, run: () => { app.beep('confirm'); openBook(app, again(2)); } },
     { label: t().shelf.title, note: () => String(app.save.gifts.length || ''), run: show((done) => new GiftsScene(app, done), 3) },
     { label: t().tree.title, run: show((done) => new TreeScene(app, done), 4) },
+    { label: t().list.share, run: () => app.openShare() },
   ], index));
 }
 
@@ -342,6 +359,17 @@ function openSettings(app: App, back: () => void, index = 0): void {
         openSettings(app, back, 3); // again, in the new language
       },
     },
+    ...(app.weather ? [{
+      label: t().weather.title,
+      note: () => (app.save.town ? t().weather.towns[app.save.town] : words.off),
+      run: () => {
+        const town = [...TOWNS, null][app.save.town ? TOWNS.indexOf(app.save.town) + 1 : 0]!;
+        app.update({ town });
+        void app.weather!.update();
+        if (town) app.say(t().weather.source);
+        app.beep('confirm');
+      },
+    }] : []),
     { label: words.backup, run: () => app.openBackup() },
     ...(app.notifier ? [{
       label: words.notify,
@@ -350,7 +378,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     }] : []),
     // Looks the same whatever the answer was, so that nobody learns there's something to gain.
     { label: words.age, run: () => app.openAge() },
-    { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, app.notifier ? 7 : 6))); } },
+    { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, 6 + (app.notifier ? 1 : 0) + (app.weather ? 1 : 0)))); } },
   ], index));
 }
 
