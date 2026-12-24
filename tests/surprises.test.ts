@@ -153,13 +153,13 @@ it('shows the generations in the family tree', () => {
   let save = play(now, {}, { form: 'good', stage: 'dead', causeOfDeath: 'age', ageMinutes: 9 * 1440 }).app.save;
   save = nextGeneration(remember(save), now);
   const { app, press } = play(now, { past: save.past, generation: 2 }, { name: 'PIP', traits: save.pet.traits });
-  press('AAAAAAAAB' + 'B' + 'B');
+  press('AAAAAAAAB' + 'AB' + 'AAB');
   expect(app.describe()).toBe('FAMILY TREE: 2. PIP (KIND); 1. LUNA (NOTHING INHERITED)');
   app.draw(new Screen());
   press('CC');
   expect(app.describe()).toBe('MORE menu: ALBUM');
   const egg = play(now, { past: save.past, generation: 2, pet: save.pet });
   egg.app.setPet(save.pet);
-  egg.press('AAAAAAAAB' + 'B' + 'B');
+  egg.press('AAAAAAAAB' + 'AB' + 'AAB');
   expect(egg.app.describe()).toBe('FAMILY TREE: 2. - (???); 1. LUNA (NOTHING INHERITED)');
 });

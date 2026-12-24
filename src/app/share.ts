@@ -2,6 +2,8 @@ import { paintLcd } from '../display/lcd';
 import { Screen, WIDTH } from '../display/screen';
 import { t } from '../i18n';
 import type { App } from './app';
+import type { Photo } from '../photo';
+import { drawPhotoCard, photoStory } from './photos';
 import { drawShareCard, shareText } from './share-card';
 
 const SIZE = 1080;
@@ -17,6 +19,9 @@ export function setUpShare(app: App) {
   const message = find('share-message');
   const link = location.origin + location.pathname;
   let file: File | null = null;
+  /** One from the album, or null for the pet as it is now. */
+  let photo: Photo | null = null;
+  const story = () => (photo ? photoStory(photo) : shareText(app.save));
 
   function render(): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
@@ -33,7 +38,8 @@ export function setUpShare(app: App) {
     g.roundRect(left - 30, top - 30, lcd + 60, lcd + 60, 48);
     g.fill();
     const screen = new Screen();
-    drawShareCard(screen, app.save);
+    if (photo) drawPhotoCard(screen, photo);
+    else drawShareCard(screen, app.save);
     paintLcd(g, screen, left, top, PIXEL);
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
@@ -47,7 +53,7 @@ export function setUpShare(app: App) {
   send.addEventListener('click', async () => {
     if (!file) return;
     try {
-      await navigator.share({ files: [file], text: `${shareText(app.save)} ${link}` });
+      await navigator.share({ files: [file], text: `${story()} ${link}` });
       dialog.close();
     } catch (error) {
       // Closing the share sheet without choosing anything is not a problem.
@@ -62,7 +68,8 @@ export function setUpShare(app: App) {
   });
 
   return {
-    open() {
+    open(chosen: Photo | null = null) {
+      photo = chosen;
       message.textContent = '';
       send.hidden = true;
       dialog.showModal();
@@ -72,7 +79,7 @@ export function setUpShare(app: App) {
         file = new File([blob], t().ui.shareFile, { type: 'image/png' });
         save.download = file.name;
         picture.src = save.href = URL.createObjectURL(blob);
-        picture.alt = `${shareText(app.save)} ${t().shareText.alt}`;
+        picture.alt = photo ? story() : `${story()} ${t().shareText.alt}`;
         send.hidden = !navigator.canShare?.({ files: [file] });
       }, 'image/png');
     },

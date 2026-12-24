@@ -105,3 +105,17 @@ CREATE TABLE IF NOT EXISTS duels (
 );
 CREATE INDEX IF NOT EXISTS duels_by_receiver ON duels (receiver, at);
 CREATE INDEX IF NOT EXISTS duels_by_sender ON duels (sender, at);
+-- Something built together over some weekends: games played per member, and the family's goal. Works like wins and challenges.
+CREATE TABLE IF NOT EXISTS parts (
+  member TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (member, week)
+);
+CREATE TABLE IF NOT EXISTS weekends (
+  family TEXT NOT NULL,
+  week INTEGER NOT NULL,
+  goal INTEGER NOT NULL,
+  done INTEGER,
+  PRIMARY KEY (family, week)
+);

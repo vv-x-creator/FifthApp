@@ -166,7 +166,7 @@ it('has a midlife crisis until it gets what it wants', () => {
 it('opens the bar to adults with a grown-up pet only', () => {
   expect(play().rows('AAB')).toContain('BAR');
   for (const game of [play(TUESDAY, { adult: false }), play(TUESDAY, { adult: null }), play(TUESDAY, {}, { stage: 'teen', form: null })]) expect(game.rows('AAB')).not.toContain('BAR');
-  expect(play().rows('AAB' + 'A'.repeat(GAMES.length) + 'B')).toEqual(['DARTS 0', 'VENTTI', 'BEER 3']);
+  expect(play().rows('AAB' + 'A'.repeat(GAMES.length) + 'B')).toEqual(['DARTS 0', 'VENTTI', 'BEER 3', 'PUB QUIZ']);
 });
 
 it('sells beer for coins', () => {

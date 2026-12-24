@@ -41,7 +41,7 @@ async function twoPhones(a = phone('LUNA'), b = phone('PULLA')): Promise<[Phone,
   await a.family.sync();
   return [a, b];
 }
-const openDuels = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAB' + 'AAAAAB');
+const openDuels = (p: Phone) => p.press('AAAAAAAAB' + 'AAAAAB' + 'AAAAAB');
 
 /** Lets the pet run into cactuses after some jumps, and leaves the result. */
 function playJump(p: Phone): number {
@@ -229,7 +229,7 @@ it('finds its way home when the last relative leaves during a contest', async ()
 
 it('goes home from the pages of a family that is no more', async () => {
   const [a, b] = await twoPhones();
-  a.press('AAAAAAAAB' + 'AAAAB' + 'AB' + 'B'); // visiting Ville
+  a.press('AAAAAAAAB' + 'AAAAAB' + 'AB' + 'B'); // visiting Ville
   expect(a.app.describe()).toContain('PULLA');
   env.DB = memoryDatabase(); // the server has forgotten everyone
   await a.family.sync();

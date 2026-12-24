@@ -223,6 +223,7 @@ class BirthdayScene implements Scene {
       if (this.time < 1200) return;
       this.blown = 0;
       app.update({ coins: app.save.coins + BIRTHDAY_COINS, pet: cheer(app.pet, BIRTHDAY_HAPPY) });
+      app.photograph('birthday', this.guests);
       app.beep('good');
     } else if (this.blown > 1500) app.home();
   }

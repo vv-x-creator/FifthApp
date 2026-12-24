@@ -101,6 +101,7 @@ export class TriumphScene extends BigMoment {
     // Noted at once, so that it's celebrated only once.
     app.update({ wonWeeks: [...app.save.wonWeeks, week], pet: cheer(app.pet, CHALLENGE_HAPPY) });
     this.guests = family.relatives.map(guestPet).filter((pet) => pet.stage !== 'egg' && isAlive(pet)).slice(0, 8);
+    app.photograph('triumph', this.guests);
   }
 
   get moment(): Moment {

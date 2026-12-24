@@ -143,3 +143,8 @@ export const BRAVE_HARM = 0.75;
 export const QUICK_ENERGY = 0.5;
 export const CUDDLY_JOY = 0.85;
 export const LIVELY_HAPPY = 4;
+
+/** For two pets that have become friends, and for something the family built together. */
+export const FRIEND_HAPPY = 25;
+export const BUILT_HAPPY = 25;
+export const BUILT_COINS = 15;

@@ -46,7 +46,7 @@ async function twoPhones(changes: Partial<Pet> = {}): Promise<[Phone, Phone]> {
   return [a, b];
 }
 const ask = async (p: Phone) => {
-  p.press('AAAAAAAAB' + 'AAAAB' + 'AAAB' + 'B' + 'B');
+  p.press('AAAAAAAAB' + 'AAAAAB' + 'AAAB' + 'B' + 'B');
   p.wait(2300);
   await settle();
 };
@@ -217,7 +217,7 @@ it('shows the guest first in the menu, and leaves the rest working', async () =>
   expect(b.app.describe()).toContain('CARE: LUNA');
   b.press('B');
   expect(b.app.describe()).toContain('Looking after LUNA');
-  b.press('C' + 'AAAA' + 'B'); // settings, one further down
+  b.press('C' + 'AAAAA' + 'B'); // settings, one further down
   expect(b.app.describe()).toContain('SETTINGS');
   b.press('C');
   expect(b.app.describe()).toContain('SETTINGS');

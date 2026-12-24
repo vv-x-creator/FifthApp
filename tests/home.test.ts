@@ -23,7 +23,7 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}) {
   const app = new App({ save, now: () => state.now, persist: () => {}, beep: () => {}, hourOf: () => 12 });
   const press = (keys: string) => { for (const k of keys) app.press(k as Button); };
   const wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { app.tick(50); app.draw(new Screen()); } };
-  return { app, state, press, wait, open: () => press('AAAAAAAAB' + 'A'.repeat(7) + 'B') };
+  return { app, state, press, wait, open: () => press('AAAAAAAAB' + 'A'.repeat(8) + 'B') };
 }
 
 it('sells things for the home, and puts them in place', () => {
@@ -31,7 +31,7 @@ it('sells things for the home, and puts them in place', () => {
   open();
   expect(app.describe()).toBe('HOME: 25 COINS menu: FURNISH');
   press('B');
-  expect(app.describe()).toBe('STRIPES 1/12: PRICE 10, YOURS 25. A NEXT  B BUY  C BACK');
+  expect(app.describe()).toBe('STRIPES 1/21: PRICE 10, YOURS 25. A NEXT  B BUY  C BACK');
   press('B');
   expect(app.save).toMatchObject({ coins: 15, home: { owned: ['stripes'], placed: ['stripes'] } });
   press('AB'); // the other wallpaper takes its place
@@ -40,7 +40,7 @@ it('sells things for the home, and puts them in place', () => {
   expect(app.describe()).toBe('WIN MORE COINS');
   expect(app.save.coins).toBe(5);
   press('B'); // only closes the message
-  press('A'.repeat(10) + 'B');
+  press('A'.repeat(19) + 'B');
   expect(app.save.home.placed).toEqual(['stripes']);
   press('B');
   expect(app.save.home).toMatchObject({ owned: ['stripes', 'dots'], placed: [] });
@@ -51,7 +51,7 @@ it('lets the pet out, for joy once a day', () => {
   const { app, state, press, wait, open } = play({ home: { owned: ['swing'], placed: ['swing'], day: 0 } });
   open();
   press('AAB');
-  expect(app.describe()).toBe('GARDEN. A PLAY  C INSIDE');
+  expect(app.describe()).toBe('GARDEN. A PLAY B PLANT C BACK');
   press('A');
   expect(app.pet.happy).toBe(60);
   wait(5000);

@@ -1,5 +1,7 @@
 import type { Sprite } from '../display/screen';
 import { BEER, CRAYFISH, DOUGHNUT, FLUTE, GLASS, HOT_DOG, MUG, PUDDING, SAUSAGE, SNAPS } from '../display/sprites';
+import { dayOf, easter } from '../family/protocol';
+import type { Season as Sale } from '../home';
 import type { Messages } from '../i18n';
 import { isChristmas } from './wardrobe';
 
@@ -20,20 +22,6 @@ const SEASONS = {
   crayfish: { food: 'crayfish', plate: CRAYFISH, drink: { word: 'snaps', glass: SNAPS } },
 } satisfies Record<string, Season>;
 export type SeasonId = keyof typeof SEASONS;
-
-/** Days since 1970 of a calendar day; months count from 0. */
-const dayOf = (year: number, month: number, date: number) => Date.UTC(year, month, date) / 86_400_000;
-
-/** Easter Sunday, by the anonymous Gregorian algorithm. */
-function easter(year: number): number {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
-  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
-  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
-  return dayOf(year, Math.floor(n / 31) - 1, (n % 31) + 1);
-}
 
 /** The feast going on, by the phone's own calendar. */
 export function seasonAt(now: number): SeasonId | null {
@@ -64,4 +52,15 @@ export function seasonalFood(now: number): { word: Word; plate: Sprite } | null 
 export function seasonalDrink(now: number): Drink {
   const id = seasonAt(now);
   return id ? SEASONS[id].drink : isChristmas(now) ? GLOGI : WINE;
+}
+
+/** Whether decorations of a season are in the shops. They're good all year round once bought. */
+export function onSale(sale: Sale | null, now: number): boolean {
+  const month = new Date(now).getMonth();
+  switch (sale) {
+    case null: return true;
+    case 'christmas': return isChristmas(now);
+    case 'autumn': return month === 9 || month === 10;
+    default: return seasonAt(now) === sale;
+  }
 }

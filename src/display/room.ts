@@ -41,10 +41,21 @@ export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, t
           s.rect(x - 1, y, 3, 1);
           s.rect(x, y - 1, 1, 3);
         }
+        break;
+      case 'bricks':
+        for (let y = TOP - 1; y < floor - 3; y += 6) {
+          s.rect(0, y, WIDTH, 1);
+          for (let x = ((y - TOP + 1) / 6) % 2 ? 4 : 12; x < WIDTH; x += 16) s.rect(x, y, 1, 6);
+        }
     }
   }
   for (const item of items) {
     switch (item) {
+      case 'map':
+        box(s, 34, TOP + 1, 28, 17);
+        for (const [y, runs] of [[4, [[37, 6], [48, 9]]], [5, [[37, 7], [47, 12]]], [6, [[38, 5], [47, 11]]], [7, [[39, 3], [47, 4], [53, 5]]], [8, [[41, 2], [47, 5], [55, 2]]], [9, [[41, 4], [48, 4]]], [10, [[41, 4], [48, 3], [56, 2]]], [11, [[42, 2], [49, 2], [55, 4]]], [12, [[42, 1], [56, 2]]]] as [number, [number, number][]][]) for (const [x, w] of runs) s.rect(x, TOP + y, w, 1);
+        s.rect(36, TOP + 15, 24, 1);
+        break;
       case 'painting':
         box(s, 38, TOP + 1, 21, 15);
         s.frame(40, TOP + 3, 17, 11);
@@ -97,8 +108,49 @@ export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, t
         s.rect(28, floor - 13, 2, 13);
         break;
     }
+    switch (item) {
+      case 'piano':
+        box(s, 0, floor - 25, 30, 25);
+        s.rect(0, floor - 27, 31, 2);
+        for (let i = 0; i < 9; i++) s.rect(2 + i * 3, floor - 14, 3, 5, false);
+        s.frame(1, floor - 14, 29, 6);
+        for (let i = 1; i < 9; i++) { s.rect(1 + i * 3, floor - 14, 1, 6); if (i % 4) s.rect(1 + i * 3 - 1, floor - 14, 2, 3); }
+        s.frame(9, floor - 23, 12, 7);
+        for (let i = 0; i < 3; i++) s.rect(11, floor - 21 + i * 2, 8 - i * 2, 1);
+        break;
+      case 'fireplace': {
+        box(s, 1, floor - 29, 29, 29);
+        s.rect(0, floor - 31, 31, 2);
+        s.frame(6, floor - 18, 19, 18);
+        for (let y = 0; y < 26; y += 5) for (const x of [2, 26]) s.rect(x, floor - 4 - y, 3, 1);
+        s.rect(9, floor - 3, 13, 2);
+        for (let i = 0; i < 9; i++) { const h = 3 + Math.abs(Math.sin(time / 170 + i * 1.9)) * (i > 1 && i < 7 ? 8 : 3); s.rect(11 + i, floor - 3 - h, 1, h, (i + Math.floor(time / 200)) % 3 !== 0); }
+        // Something small on the mantelpiece.
+        s.rect(23, floor - 36, 2, 5);
+        s.set(23 + (Math.floor(time / 300) % 2), floor - 38);
+        break;
+      }
+    }
     if (!side) continue;
     switch (item) {
+      case 'tv': {
+        box(s, 71, floor - 22, 24, 17);
+        s.frame(73, floor - 20, 17, 13);
+        s.rect(91, floor - 18, 2, 2);
+        s.rect(91, floor - 14, 2, 2);
+        for (let i = 0; i < 6; i++) { s.set(82 - i, floor - 23 - i); s.set(84 + i, floor - 23 - i); }
+        s.rect(74, floor - 5, 2, 5);
+        s.rect(90, floor - 5, 2, 5);
+        // A football match, or snow after midnight.
+        if (new Date(now).getHours() < 6) for (let i = 0; i < 26; i++) s.set(74 + noise(i + Math.floor(time / 90)) * 15, floor - 19 + noise(i + 50 + Math.floor(time / 90)) * 11);
+        else {
+          s.rect(74, floor - 10, 15, 1);
+          const x = 75 + Math.abs(((time / 90) % 24) - 12);
+          s.rect(x, floor - 12 - Math.abs(Math.sin(time / 260)) * 4, 2, 2);
+          for (const p of [76, 85]) { s.rect(p, floor - 14 + (Math.floor(time / 300 + p) % 2), 1, 3); }
+        }
+        break;
+      }
       case 'plant': {
         box(s, 81, floor - 8, 11, 9);
         const sway = Math.sin(time / 1300) * 1.2;
@@ -129,6 +181,47 @@ export function drawRoom(s: Screen, items: readonly HomeItem[], floor: number, t
         break;
       }
     }
+  }
+  drawCeiling(s, items, time);
+}
+
+/** What hangs from the ceiling at different times of the year, in front of everything on the wall. */
+function drawCeiling(s: Screen, items: readonly HomeItem[], time: number): void {
+  const string = (x: number) => 15 + Math.sin(((x % 32) / 32) * Math.PI) * 4;
+  const hanging = items.find((item) => ['lights', 'eggs', 'streamers', 'lanterns'].includes(item));
+  if (!hanging) return;
+  if (hanging !== 'streamers') for (let x = 0; x < WIDTH; x++) s.set(x, string(x));
+  switch (hanging) {
+    case 'lights':
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = [4 + i * 8, string(4 + i * 8)];
+        s.rect(x - 1, y + 1, 3, 4, false);
+        s.rect(x, y + 1, 1, 1);
+        if ((i + Math.floor(time / 600)) % 3) { s.rect(x - 1, y + 2, 3, 2); s.rect(x, y + 4, 1, 1); } else { s.set(x - 1, y + 2); s.set(x + 1, y + 2); s.set(x, y + 4); }
+      }
+      break;
+    case 'eggs':
+      for (let i = 0; i < 6; i++) {
+        const x = 8 + i * 16;
+        const y = string(x) + 1;
+        s.rect(x, y, 1, 2);
+        for (let j = 0; j < 7; j++) { const w = [2, 4, 6, 6, 6, 6, 4][j]!; s.rect(x - w / 2 + 0.5, y + 2 + j, w, 1); if (j > 0 && j < 6) s.rect(x - w / 2 + 1.5, y + 2 + j, w - 2, 1, j === 3 || (j === 4 && i % 2 === 0)); }
+      }
+      break;
+    case 'lanterns':
+      for (let i = 0; i < 4; i++) {
+        const x = 11 + i * 25;
+        const y = string(x) + 1;
+        box(s, x - 3, y + 2, 7, 9);
+        s.rect(x - 1, y, 3, 2);
+        s.rect(x, y + 6 - (Math.floor(time / 250 + i) % 2), 1, 3);
+      }
+      break;
+    case 'streamers':
+      for (let i = 0; i < 8; i++) {
+        const long = 9 + noise(i + 4) * 9;
+        for (let j = 0; j < long; j++) { const x = 6 + i * 12 + Math.sin(j / 1.6 + time / 700 + i) * 2; s.rect(x - 1, 14 + j, 4, 1, false); s.rect(x, 14 + j, 2, 1); }
+      }
   }
 }
 

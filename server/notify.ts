@@ -20,7 +20,7 @@ type NamedKind = VisitKind | 'guest' | 'ask' | 'accept' | 'decline' | 'return' |
 /** Messages where `who` is the number of the text. */
 type TextKind = 'drunk' | 'hungover';
 const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 'hungover';
-interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | TextKind | 'hello' | 'challenge'; who: string; due: number; tries: number }
+interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | TextKind | 'hello' | 'challenge' | 'weekend'; who: string; due: number; tries: number }
 
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
 async function serverKeys(db: Database): Promise<ServerKeys> {
@@ -71,7 +71,7 @@ export function forgetPhone(db: Database, id: string): Statement[] {
 
 /** The player is in the game, so they'll see their visitors and prizes there. */
 export const dropNews = (db: Database, member: string) =>
-  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
+  db.prepare("DELETE FROM notes WHERE (key LIKE 'visit:%' OR key LIKE 'challenge:%' OR key LIKE 'weekend:%' OR key LIKE 'stay:%' OR key LIKE 'duel:%') AND phone IN (SELECT id FROM phones WHERE member = ?)").bind(member);
 export const unlinkPhones = (db: Database, member: string) => db.prepare('UPDATE phones SET member = NULL WHERE member = ?').bind(member);
 
 /** Plans a note about each new visit. One visitor makes one note, about the gift if there was one. */
@@ -121,22 +121,22 @@ export async function tellAboutDuels(db: Database, me: string, reports: DuelRepo
   }
 }
 
-/** Plans a note for everyone else if this member just completed the family's challenge. */
-export async function tellAboutChallenge(db: Database, me: { id: string; family: string }, now: number): Promise<void> {
+/** Plans a note for everyone else if this member just completed the family's challenge, or its weekend work. */
+export async function tellAboutChallenge(db: Database, me: { id: string; family: string }, now: number, kind: 'challenge' | 'weekend'): Promise<void> {
   const { results } = await db.prepare(
-    `SELECT phones.id AS phone, phones."offset" AS "offset", challenges.week AS week
-     FROM challenges JOIN members ON members.family = challenges.family JOIN phones ON phones.member = members.id
-     WHERE challenges.family = ? AND challenges.done = ? AND members.id <> ?`,
+    `SELECT phones.id AS phone, phones."offset" AS "offset", won.week AS week
+     FROM ${kind}s AS won JOIN members ON members.family = won.family JOIN phones ON phones.member = members.id
+     WHERE won.family = ? AND won.done = ? AND members.id <> ?`,
   ).bind(me.family, now, me.id).all<{ phone: string; offset: number; week: number }>();
   if (!results.length) return;
   await db.batch(results.map(({ phone, offset, week }) =>
-    addNote(db, { phone, key: `challenge:${week}`, kind: 'challenge', who: '', due: afterNight(now, offset), tries: 0 })));
+    addNote(db, { phone, key: `${kind}:${week}`, kind, who: '', due: afterNight(now, offset), tries: 0 })));
 }
 
 /** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
 async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
   const words = MESSAGES[phone.language].push;
-  const body = isText(kind) ? words[kind][Number(who) % words[kind].length] : who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge'];
+  const body = isText(kind) ? words[kind][Number(who) % words[kind].length] : who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge' | 'weekend'];
   try {
     const reply = await (env.send ?? fetch)(phone.endpoint, {
       method: 'POST',
@@ -147,7 +147,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' ? kind : 'visit'}-${who}` : kind === 'challenge' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' ? kind : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;

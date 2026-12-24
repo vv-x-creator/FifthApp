@@ -14,7 +14,10 @@ import { makeRng } from '../sim/rng';
 import { drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { CareScene } from '../family/stay';
+import { DailyScene } from './daily';
 import { openHome } from './home';
+import { IntroScene } from './intro';
+import { PhotosScene } from './photos';
 import { HolidayHelpScene } from './holiday';
 import { barIsOpen, openBar } from './bar';
 import { morning } from './adult-life';
@@ -181,7 +184,7 @@ export class HomeScene implements Scene {
     const { placed } = this.app.save.home;
     drawRoom(s, placed, FLOOR, this.time, this.app.now(), free);
     s.rect(0, FLOOR, WIDTH, 1);
-    if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium'].includes(item)));
+    if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium', 'tv'].includes(item)));
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
       return;
@@ -220,13 +223,19 @@ export function openMore(app: App, back: () => void, index = 0): void {
   const words = t().list;
   const guests = app.family?.guests ?? [];
   // Pets in the player's care come first, and move the rest down.
-  const openAt = (row: number) => () => openMore(app, back, row + guests.length);
+  const openAt = (row: number) => () => openMore(app, back, 1 + row + guests.length);
+  const { daily } = app.save;
   app.go(new ListScene(app, words.more, back, [
     ...guests.map(({ id, nick, pet }, i) => ({
       label: t().stay.guest(pet.name || nick),
       run: () => { app.beep('confirm'); app.go(new CareScene(app, app.family!, id, () => openMore(app, back, i))); },
     })),
-    { label: words.album, run: () => app.go(new AlbumScene(app, openAt(0))) },
+    {
+      label: t().daily.menu,
+      note: () => (daily.day === app.today && daily.tasks.length ? `${daily.done.length}/${daily.tasks.length}` : ''),
+      run: () => { app.beep('confirm'); app.go(new DailyScene(app, openAt(-1))); },
+    },
+    { label: words.album, run: () => { app.beep('confirm'); openAlbum(app, openAt(0)); } },
     {
       label: words.name,
       run: () => {
@@ -259,6 +268,17 @@ export function openMore(app: App, back: () => void, index = 0): void {
       label: t().home.title,
       run: () => { app.beep('confirm'); openHome(app, openAt(app.family ? 8 : 7)); },
     }]),
+  ], index));
+}
+
+/** Everything there is to look back on. */
+function openAlbum(app: App, back: () => void, index = 0): void {
+  const again = (at: number) => () => openAlbum(app, back, at);
+  const show = (make: (done: () => void) => Scene, at: number) => () => { app.beep('confirm'); app.go(make(again(at))); };
+  app.go(new ListScene(app, t().list.album, back, [
+    { label: t().photos.title, note: () => String(app.save.photos.length || ''), run: show((done) => new PhotosScene(app, done), 0) },
+    { label: t().album.forms, note: () => `${app.save.forms.length}/${ALBUM.length}`, run: show((done) => new AlbumScene(app, done), 1) },
+    { label: t().tree.title, run: show((done) => new TreeScene(app, done), 2) },
   ], index));
 }
 
@@ -296,6 +316,7 @@ function openSettings(app: App, back: () => void, index = 0): void {
     }] : []),
     // Looks the same whatever the answer was, so that nobody learns there's something to gain.
     { label: words.age, run: () => app.openAge() },
+    { label: words.help, run: () => { app.beep('confirm'); app.go(new IntroScene(app, () => openSettings(app, back, app.notifier ? 6 : 5))); } },
   ], index));
 }
 
@@ -524,17 +545,11 @@ class AlbumScene implements Scene {
 
   press(button: Button): void {
     this.app.beep('click');
-    if (button === 'C') return this.back();
-    if (button === 'B') return this.openTree();
+    if (button !== 'A') return this.back();
     this.page = (this.page + 1) % (ALBUM.length + this.app.save.past.length);
   }
 
   tick(): void {}
-
-  /** The generations, behind B. */
-  private openTree(): void {
-    this.app.go(new TreeScene(this.app, () => this.app.go(this)));
-  }
 
   private content(): { title: string; model: Pet | null; lines: string[] } {
     const { forms, past } = this.app.save;
@@ -567,7 +582,7 @@ class AlbumScene implements Scene {
     if (model) drawPet(s, model, 48, 54, { scale: 2 });
     else s.centered('?', 26, 4);
     lines.forEach((line, i) => s.centered(line, 61 + i * 9));
-    s.centered(t().keys.album, 86);
+    s.centered(t().keys.album2, 86);
   }
 
   describe(): string {
