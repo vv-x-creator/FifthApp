@@ -40,6 +40,8 @@ export interface PetCard {
   traits?: string[];
   /** What it does in its spare time, likewise. */
   hobby?: string;
+  /** The trick it shows in the circus, likewise. */
+  act?: string;
   /** What its player has brought to the yard the family shares, likewise. */
   yard?: string[];
   /** What grows in its garden: how many times it has been watered, and the day of the last time. */
@@ -199,6 +201,28 @@ export function weekendOf(week: number): WeekendKind | null {
   if (week % 2 !== 1) return null;
   return (['snowman', 'snowman', 'snowman', 'meadow', 'meadow', 'bonfire', 'castle', 'castle', 'leaves', 'leaves', 'leaves', 'snowman'] as const)[date.getUTCMonth()]!;
 }
+/** Days in the family's yard change at midnight, Finnish winter time. */
+export const yardDay = (ms: number): number => Math.floor((ms + 2 * 3_600_000) / DAY);
+/** The vegetable garden is watered from April to June and harvested from July to September. */
+export function gardenAt(ms: number): { year: number; phase: 'rest' | 'grow' | 'ripe' } {
+  const date = new Date(yardDay(ms) * DAY);
+  const month = date.getUTCMonth();
+  return { year: date.getUTCFullYear(), phase: month >= 3 && month <= 5 ? 'grow' : month >= 6 && month <= 8 ? 'ripe' : 'rest' };
+}
+export const EGGS_A_DAY = 5;
+/** The year whose Easter a day belongs to, from Palm Sunday to Easter Monday, or null. */
+export function huntYear(day: number): number | null {
+  const year = new Date(day * DAY).getUTCFullYear();
+  return day >= easter(year) - 7 && day <= easter(year) + 1 ? year : null;
+}
+/** The eggs someone has found on a day so far. */
+export interface HuntReport { day: number; found: number }
+export const isHunt = (value: unknown): value is HuntReport =>
+  isObject(value) && Number.isInteger(value.day) && Math.abs(value.day as number) < 1e6 && Number.isInteger(value.found) && (value.found as number) > 0 && (value.found as number) <= EGGS_A_DAY;
+export interface YardReply { water: { member: string; count: number; day: number }[]; eggs: { member: string; count: number }[] }
+export const isYardReply = (value: unknown): value is YardReply => isObject(value) && [value.water, value.eggs].every((rows) =>
+  Array.isArray(rows) && rows.every((row) => isObject(row) && isId(row.member) && Number.isInteger(row.count)));
+
 /** From Saturday's first minute to Sunday's last, by the same clock as weeks. */
 export const isWeekend = (ms: number) => ms >= weekEnd(weekOf(ms)) - 2 * DAY;
 
@@ -258,7 +282,7 @@ export function isCard(value: unknown): value is PetCard {
   return isObject(value) && isName(value.name) && STAGES.includes(value.stage as string)
     && TEENS.includes(value.teenForm) && ADULTS.includes(value.form)
     && (value.away === undefined || typeof value.away === 'boolean')
-    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.yard, 5) && isWords(value.traits, 5) && (value.hobby === undefined || isWord(value.hobby)) && (value.plant === undefined || isPlant(value.plant));
+    && isWords(value.worn, 5) && isWords(value.home, 12) && isWords(value.yard, 5) && isWords(value.traits, 5) && [value.hobby, value.act].every((word) => word === undefined || isWord(word)) && (value.plant === undefined || isPlant(value.plant));
 }
 
 export const isScore = (value: unknown): value is ScoreReport =>

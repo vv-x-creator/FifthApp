@@ -3,6 +3,7 @@ import {
   type Act, type Ball, type BoardEntry, type Card, type Cup, type Duel, type FriendCode, type HereReply, type DuelReport, type FamilyError, type FamilyView, type JoinReply, type Mail, type PetCard, type ScoreReport, type Stay, type StayReport, type ThrowReport,
 } from '../src/family/protocol.ts';
 import { familyNews, newsOfJoining, newsOfPet, newsOfScores } from './news.ts';
+import { changeYard, leaveYard, readYard } from './yard.ts';
 import { changeStory, leaveStory, readStory } from './story.ts';
 import { changeWall, dropDrawings, leaveWall, readWall } from './wall.ts';
 import { dropBirthdayNotes, forgetBirthdays, frameOf, judgeContest, leaveContests, planBirthdays, saveBirthday } from './contest.ts';
@@ -132,6 +133,11 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
         if (change === 'added' || change === 'finished') await tellAboutStory(env.DB, me, change === 'finished', now);
         return json({ ...await readStory(env.DB, me), ...(change === 'late' && { late: true }) });
       }
+      case '/yard': {
+        const me = await whoIs(request, env.DB);
+        await answer(changeYard(env.DB, me, body, now));
+        return json(await readYard(env.DB, me, now));
+      }
       case '/weather': return json(await answer(weatherIn(env, body.town, now)));
       case '/here': return json(await here(request, env.DB, body, now));
       case '/friend/code': return json(await friendCode(request, env.DB, now));
@@ -179,8 +185,8 @@ const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
   Array.isArray(value) ? value.slice(0, MAX_ITEMS).filter(check) : [];
 
 /** Rebuilt field by field, so nothing else a request holds is ever stored. */
-const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby, yard, plant }: PetCard) =>
-  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }), ...(yard?.length && { yard }), ...(plant && { plant: { seed: plant.seed, growth: plant.growth, day: plant.day } }) });
+const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby, act, yard, plant }: PetCard) =>
+  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }), ...(act && { act }), ...(yard?.length && { yard }), ...(plant && { plant: { seed: plant.seed, growth: plant.growth, day: plant.day } }) });
 
 async function limitTries(request: Request, db: Database, now: number): Promise<void> {
   const address = request.headers.get('CF-Connecting-IP');
@@ -587,6 +593,7 @@ async function leave(request: Request, db: Database): Promise<{ ok: true }> {
     db.prepare('DELETE FROM visits WHERE sender = ?1 OR receiver = ?1').bind(me.id),
     db.prepare('DELETE FROM members WHERE id = ?').bind(me.id),
     ...leaveStory(db, me),
+    ...leaveYard(db, me.id),
     db.prepare('DELETE FROM weekends WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM challenges WHERE family = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),
     db.prepare('DELETE FROM families WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE family = ?1)').bind(me.family),

@@ -228,7 +228,7 @@ it('loads a pet exactly as the version before names and languages saved it', () 
   };
   const past = [{ generation: 1, stage: 'adult', teenForm: 'tidy', form: 'good', days: 8, cause: 'age' }];
   const old = { version: 1, pet, generation: 2, highScores: { catch: 14, jump: 9 }, muted: true, shell: 'grape', forms: ['tidy', 'good', 'wild'], past };
-  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, year: { of: 0, whole: true, first: 1, games: 0, visits: 0, told: 0, last: null }, contests: { told: 0, seen: 0 }, birthday: null, feasts: {}, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0, tricks: {} }, past: [{ ...past[0], name: '', traits: [] }] };
+  const expected = { ...old, language: 'fi', family: null, holiday: null, outfits: [], gotGift: false, gifts: [], shown: null, newsSeen: 0, wallSeen: 0, storySeen: 0, lessons: { day: 0, count: 0 }, act: null, circus: 0, hunt: { day: 0, found: 0 }, spring: { sown: 0, ripe: 0, eggs: 0, harvested: 0, golden: 0 }, town: null, wonWeeks: [], stay: null, cared: false, adult: null, coins: 20, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, book: {}, yard: { owned: [], placed: [], day: 0 }, introduced: false, caughtUp: 0, year: { of: 0, whole: true, first: 1, games: 0, visits: 0, told: 0, last: null }, contests: { told: 0, seen: 0 }, birthday: null, feasts: {}, trip: null, tripped: 0, egg: { asked: [], nest: null }, parent: null, cups: { told: 0, seen: 0 }, music: true, pet: { ...pet, name: '', worn: [], drunk: 0, hangover: 0, chocolate: 0, upset: 0, caffeine: 0, toy: 0, traits: [], practice: {}, hobby: null, skill: 0, tricks: {} }, past: [{ ...past[0], name: '', traits: [] }] };
   expect(parseSave(JSON.stringify(old))).toEqual(expected);
   expect(fromCode(`PET1-${btoa(JSON.stringify(old))}`)).toEqual(expected);
 });
@@ -384,6 +384,14 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [tired, noTricks]) fits(text, 21);
   for (const text of [showOne, tricks.title]) fits(text, 19);
   for (const name of Object.values(trickNames)) fits(name, 15); // next to what it knows
+  const { keys: circusKeys, applause, ...circus } = m.circus;
+  for (const text of [...Object.values(circusKeys), applause(999), ...Object.values(circus)]) fits(text, 23);
+  for (const text of [circus.title, circus.start, circus.mine, m.hunt.title, m.garden.title, m.yard.shake, m.story.book, m.story.fresh2]) fits(text, 19);
+  const { together: eggsTogether, golden: goldenEgg, ...hunt } = m.hunt;
+  for (const text of [eggsTogether(60, 60), goldenEgg(30), `${hunt.title} 5/5`, hunt.where, hunt.chick, hunt.all, hunt.done]) fits(text, 23);
+  const { keys: gardenKeys, sizes, ...garden } = m.garden;
+  for (const text of [...Object.values(gardenKeys), ...sizes, ...Object.values(garden)]) fits(text, 23);
+  for (const text of [hunt.fresh, garden.sown, garden.ripe, garden.gone]) fits(text, 21);
   const { keys: storyKeys, openings, title: storyTitle, left: pagesLeft, ...story } = m.story;
   for (const text of [...Object.values(storyKeys), storyTitle(999)]) fits(text, 23);
   for (const text of [...Object.values(story), pagesLeft(1), pagesLeft(8)]) fits(text, 21);

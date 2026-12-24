@@ -219,8 +219,9 @@ describe('the story', () => {
     await open(a);
     expect(a.app.describe()).toContain('STORY 1. VILLE 8/8: THE LAST');
     a.press('A');
-    expect(a.app.describe()).toBe('STORY 1. THE END ÄITI, VILLE A START B NEW C BACK');
+    expect(a.app.describe()).toBe('STORY 1. THE END ÄITI, VILLE A START B MORE C BACK');
     a.press('B');
+    pick(a.app, 'THE NEW STORY');
     await settle();
     expect(a.app.describe()).toBe(`STORY 2. ${t().story.openings[1]} A READ  B OLD  C BACK`);
     a.press('B');

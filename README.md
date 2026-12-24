@@ -203,11 +203,22 @@ Drawings are 32×32 black and white pixels, packed into 171 letters (`src/art.ts
 (`src/family/wall-window.ts`). They go on the wall, or as a gift to someone, one a day to each. Gifts travel as postcards with the text `d:`, and the
 picture is deleted from the server once it has been received. They're kept in ALBUM > GIFTS and can be hung at home.
 
+## Circus, egg hunt and vegetable garden
+
+These are under the tree in the shared yard. In the circus (`src/family/circus.ts`) each relative's pet shows a trick, and one's own comes last. A pet's
+card tells which trick, so the show also works offline. The day's first show gives joy and 5 coins.
+
+From Palm Sunday to Easter Monday five eggs a day are hidden in the yard (`src/family/egg-hunt.ts`). Ten for each member, 60 at most, earn everyone a
+golden egg worth 30 coins. The vegetable garden (`src/family/garden.ts`) is watered from April to June, once a day by each, and harvested from July to
+September. Everyone gets 10, 25 or 50 coins, by how much it was watered: 20 times for each member is the most that counts. `server/yard.ts` counts both,
+and forgets them when the year changes.
+
 ## The family's story
 
 FAMILY > STORY is a story written together (`src/family/story.ts`, `server/story.ts`). The game gives the first words, and then each in turn adds a
 sentence of up to 60 characters and, if they like, a picture. Nobody writes two pages in a row unless a day has passed without the others. After eight
-pages the story is finished and the next one begins. The six latest finished ones are kept, and one can remove one's own pages. The rules for texts are
+pages the story is finished and the next one begins. The six latest finished ones are kept, and one can remove one's own pages. A finished story
+can be saved or shared as one picture (`src/family/story-book.ts`), made on the phone. The rules for texts are
 those of the wall, friends from other families never see it, and `/here` tells phones when somebody has gone on with it.
 
 ## Drawing contest
@@ -307,7 +318,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, the story being written and the six before it, which drawings have been in the contest and the latest winners, birthdays without the year, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard and plant, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, waves for a few minutes, two weeks of family news, 30 days of the family's wall, the story being written and the six before it, which drawings have been in the contest and the latest winners, birthdays without the year, this year's Easter eggs found and days the garden was watered, drawings on their way, contests, postcards, balls, friends, whose home a pet visited last, each pet's name, looks, hobby, home, yard, plant and circus trick, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

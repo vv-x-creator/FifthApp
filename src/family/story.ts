@@ -6,7 +6,8 @@ import { WIDTH, type Screen } from '../display/screen';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { LESSON_HAPPY } from '../sim/config';
-import { cheer, isAlive } from '../sim/pet';
+import type { StoryBook } from './story-book';
+import { cheer, isAlive, type Pet } from '../sim/pet';
 import type { FamilyClient, Trouble } from './client';
 import { guestPet } from './guest';
 import { STORY_PAGES, type StoryPage } from './protocol';
@@ -131,14 +132,36 @@ export class StoryScene implements Scene {
     this.app.beep(trouble ? 'refuse' : 'good');
   }
 
+  /** A finished one can be kept as a picture, and then there's the next to write. */
+  private openDone(): void {
+    const { app, family } = this;
+    const words = t().story;
+    app.beep('confirm');
+    app.go(new ListScene(app, words.title(this.number), () => app.go(this), [
+      { label: words.book, run: () => app.openShare(this.book) },
+      { label: words.fresh2, run: () => { app.beep('confirm'); app.go(new StoryScene(app, family, this.back, family.storyNow)); } },
+    ]));
+  }
+
+  private petOf(from: string): Pet | null {
+    const writer = this.family.memberOf(from);
+    const guest = writer && guestPet(writer);
+    return guest ? (isAlive(guest) ? guest : { ...guest, stage: 'egg' }) : null;
+  }
+
+  private get book(): StoryBook {
+    const pets = new Map(this.pages.map(({ from }) => [from, this.petOf(from)]));
+    return {
+      story: this.number, opening: openingOf(this.number), writers: [...pets.keys()].map((id) => this.family.nameOf(id)),
+      pages: this.pages.map(({ text, art, from }) => ({ text, art, pet: pets.get(from)! })),
+    };
+  }
+
   /** The sentence comes first, and then a picture for it, if the writer likes. */
   private goOn(): void {
     const { app, family } = this;
     const words = t().story;
-    if (this.done) {
-      app.beep('confirm');
-      return app.go(new StoryScene(app, family, this.back, family.storyNow));
-    }
+    if (this.done) return this.openDone();
     if (!family.myTurn) {
       app.say(words.others);
       return app.beep('refuse');
@@ -216,9 +239,7 @@ export class StoryScene implements Scene {
       const count = `${place}/${this.pages.length}`;
       s.text(from, 3, 3);
       s.text(count, WIDTH - 2 - count.length * 4, 3);
-      const writer = family.memberOf(page.from);
-      const guest = writer && guestPet(writer);
-      const pet = guest && (isAlive(guest) ? guest : { ...guest, stage: 'egg' as const });
+      const pet = this.petOf(page.from);
       const hop = time < 1200 ? Math.abs(Math.sin(time / 150)) * 3 : Math.floor(time / 500) % 2;
       if (page.art) {
         s.frame(45, 11, 34, 34);

@@ -3,6 +3,7 @@ import type { DuelReport, StayReport, VisitKind } from '../src/family/protocol.t
 import { afterNight, isPushAddress, isReminder, MAX_PLAN, type PushAddress, type ReminderKind } from '../src/notify/protocol.ts';
 import { forgetBackups } from './backup.ts';
 import { forgetWall } from './wall.ts';
+import { forgetYards } from './yard.ts';
 import { forgetContests } from './contest.ts';
 import { authorization, encrypt, newServerKeys, type ServerKeys } from './push.ts';
 import type { Database, Env, Statement } from './worker.ts';
@@ -222,6 +223,7 @@ export async function deliver(env: Env, now = Date.now()): Promise<void> {
         forgetBackups(db, now),
         ...forgetWall(db, now),
         ...forgetContests(db, now),
+        ...forgetYards(db, now),
       ]);
     }
     return;

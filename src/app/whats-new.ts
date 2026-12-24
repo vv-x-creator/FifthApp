@@ -2,13 +2,14 @@ import { drawFall } from '../display/weather';
 import { PRESENT, type Moment } from '../display/moments';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
-import { BALLOON, BIG_STAR, BOX, HEART, LID, MUG, SAD, SHELF_SPRITES, SUN, THUMB } from '../display/sprites';
+import { BALLOON, BIG_STAR, BOX, EASTER_EGG, HEART, LID, MUG, SAD, SHELF_SPRITES, SUN, THUMB } from '../display/sprites';
 import { drawTrick, TRICK_MS } from '../display/tricks';
 import { TRICKS } from '../family/protocol';
 import type { Button } from '../games/types';
 import { t } from '../i18n';
 import { isAlive, newEgg, type Pet } from '../sim/pet';
 import type { App } from './app';
+import { drawPlant } from './patch';
 import { Cues } from './interlude';
 import { LATEST_NEWS, WHATS_NEW, type Feature } from './releases';
 import type { Scene } from './scenes';
@@ -208,6 +209,36 @@ export class WhatsNewScene implements Scene {
         SUN.slice(0, Math.ceil(suns)).forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') s.set(sx + i, sy + j); }));
         drawPet(s, hero, 15, FLOOR - (turn ? hop(0) : 0), { ...happy, look: 1 });
         drawPet(s, FRIEND, 82, FLOOR - (turn ? 0 : hop(1.5)), { ...happy, look: -1 });
+        break;
+      }
+      case 'circus': {
+        // One after another in the ring, under a striped roof.
+        for (let x = 6; x < WIDTH - 6; x += 12) for (let j = 0; j < 5; j++) s.rect(x + j, 12 + j, 12 - j * 2, 1, (x - 6) % 24 === 0 || j === 0);
+        const mine = Math.floor(time / (TRICK_MS + 300)) % 2 === 0;
+        drawTrick(s, { ...(mine ? hero : FRIEND), worn: [] }, mine ? 'flip' : 'juggle', 48, FLOOR, time % (TRICK_MS + 300), 1, undefined, 1);
+        for (const [x, i] of [[14, 0], [82, 1]] as const) s.sprite(HEART, x - 3, 38 - ((time / 90 + i * 9) % 18));
+        break;
+      }
+      case 'book': {
+        // The pages come one by one, and make a sheet.
+        const pages = [HEART, SUN, SHELF_SPRITES.teddy, BIG_STAR, THUMB, MUG];
+        pages.slice(0, Math.floor((time % 6000) / 500)).forEach((sprite, i) => {
+          const [x, y] = [23 + (i % 3) * 17, 13 + Math.floor(i / 3) * 16];
+          s.frame(x, y, 16, 15);
+          s.sprite(sprite, x + 8 - sprite[0]!.length / 2, y + 7.5 - sprite.length / 2);
+        });
+        drawPet(s, hero, 12, FLOOR - hop(0), { ...happy, look: 1 });
+        drawPet(s, FRIEND, 86, FLOOR - hop(1.5), { ...happy, look: -1 });
+        break;
+      }
+      case 'spring': {
+        const grown = Math.min(1, (time % 6000) / 3500);
+        drawPlant(s, 'sunflower', grown, 32, FLOOR, time, Date.UTC(2026, 6, 1));
+        drawPlant(s, 'strawberry', grown, 52, FLOOR, time, Date.UTC(2026, 6, 1));
+        s.sprite(EASTER_EGG, 66, FLOOR - EASTER_EGG.length);
+        if (grown < 1) for (let i = 0; i < 9; i++) s.rect(26 + ((i * 13) % 34), 13 + ((time / 15 + i * 7) % 26), 1, 3);
+        drawPet(s, hero, 14, FLOOR - (grown < 1 ? 0 : hop(0)), { ...happy, look: 1 });
+        drawPet(s, FRIEND, 84, FLOOR - hop(1.5), { ...happy, look: -1 });
         break;
       }
       case 'visits': {

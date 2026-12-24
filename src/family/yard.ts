@@ -18,7 +18,10 @@ import { cheer, isAlive, type Pet } from '../sim/pet';
 import { tidyYard, toggleYard, YARD_ITEMS, yardPrice, yardSeason, type YardItem } from '../yard';
 import type { FamilyClient } from './client';
 import { guestPet } from './guest';
-import { weekendOf, type Member } from './protocol';
+import { huntYear, weekendOf, yardDay, type Member } from './protocol';
+import { openCircus } from './circus';
+import { EggHuntScene } from './egg-hunt';
+import { GardenBedScene } from './garden';
 import { HideScene, isSnowy } from './yard-game';
 
 const FLOOR = 74;
@@ -89,16 +92,41 @@ export class YardScene implements Scene {
       this.at = (this.at + 1) % (this.members.length + 1);
       return app.beep('click');
     }
-    if (!member) {
-      this.shaking = 1500;
-      return app.beep('good');
-    }
+    if (!member) return this.openCommon();
     if (this.isMine(member)) {
       app.beep('confirm');
       const { at } = this;
       return app.go(new YardShopScene(app, () => app.go(new YardScene(app, this.family, this.back, at))));
     }
     if (this.greeting <= 0) this.choose(member);
+  }
+
+  /** What the family does together under its tree. */
+  private openCommon(): void {
+    const { app, family } = this;
+    const words = t().yard;
+    app.beep('confirm');
+    const here = () => app.go(new YardScene(app, family, this.back));
+    const open = (index = 0): void => {
+      const hunting = huntYear(yardDay(app.now())) !== null;
+      app.go(new ListScene(app, words.common, here, [
+        ...(hunting ? [{
+          label: t().hunt.title,
+          run: () => {
+            const { pet } = app;
+            const { refusals } = t();
+            const why = app.onHoliday ? t().holiday.away : pet.stage === 'egg' ? refusals['STILL AN EGG'] : !isAlive(pet) ? refusals.GONE : pet.sleep !== 'awake' ? refusals.ASLEEP : null;
+            if (why) { app.say(why); return app.beep('refuse'); }
+            app.beep('confirm');
+            app.go(new EggHuntScene(app, family, open));
+          },
+        }] : []),
+        { label: t().circus.title, run: () => { app.beep('confirm'); openCircus(app, family, () => open(hunting ? 1 : 0)); } },
+        { label: t().garden.title, run: () => { app.beep('confirm'); app.go(new GardenBedScene(app, family, () => open(hunting ? 2 : 1))); } },
+        { label: words.shake, run: () => { app.go(this); this.shaking = 1500; app.beep('good'); } },
+      ], index));
+    };
+    open();
   }
 
   /** What to do in a neighbour's corner. */
