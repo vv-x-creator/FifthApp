@@ -1,3 +1,4 @@
+import { collected } from '../book';
 import { drawPet } from '../display/pet-view';
 import { WIDTH, type Screen } from '../display/screen';
 import { PRESENT, type Moment } from '../display/moments';
@@ -19,6 +20,7 @@ const FORMS_FOR_CROWN = 4;
 const BUBBLES_FOR_PROPELLER = 25;
 const STOREYS_FOR_HARDHAT = 12;
 const ROUNDS_FOR_WIZARD = 8;
+const FISH_FOR_FISHER = 8;
 const GARDEN_FOR_GARLAND = 3;
 
 export function isChristmas(now: number): boolean {
@@ -43,6 +45,7 @@ const EARNED: Record<Outfit, (save: Save, now: number) => boolean> = {
   wizard: ({ highScores }) => highScores.memory! >= ROUNDS_FOR_WIZARD,
   garland: ({ home }) => home.owned.filter((item) => !isIndoors(item)).length >= GARDEN_FOR_GARLAND,
   party: ({ surprise }) => surprise.feted > 0,
+  fisher: ({ book }) => collected(book, 'fish') >= FISH_FOR_FISHER,
 };
 
 /** Something the player has earned but not been given yet. Looks at the save alone, so old deeds count too. */

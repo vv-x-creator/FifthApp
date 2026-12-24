@@ -150,7 +150,7 @@ it('parties with a relative, each phone pouring for its own pet', async () => {
   a.press('C');
   expect(a.family.canVisit(a.family.relatives[0]!, 'party')).toBe(true); // changed one's mind
   a.press('BAAABB');
-  expect(a.app.describe()).toBe('CHEERS!');
+  expect(a.app.describe()).toContain('CHEERS!');
   a.wait(5000);
   expect(a.app.describe()).toBe('WHAT A PARTY!');
   expect(a.app.pet).toMatchObject({ drunk: 60, happy: 90 });

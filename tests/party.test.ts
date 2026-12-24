@@ -36,11 +36,11 @@ function play(changes: Partial<Save> = {}, pet: Partial<Pet> = {}, now = CHRISTM
 }
 
 it('offers treats in adult mode only, and drinks to grown-ups only', () => {
-  expect(play({ adult: null }).menu()).toEqual(['MEAL', 'SNACK']);
-  expect(play({ adult: false }).menu()).toEqual(['MEAL', 'SNACK']);
-  expect(play().menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'MULLED WINE', 'COFFEE']);
+  expect(play({ adult: null }).menu()).toEqual(['MEAL', 'SNACK', 'GINGERBREAD']);
+  expect(play({ adult: false }).menu()).toEqual(['MEAL', 'SNACK', 'GINGERBREAD']);
+  expect(play().menu()).toEqual(['MEAL', 'SNACK', 'GINGERBREAD', 'CHOCOLATE', 'MULLED WINE', 'COFFEE']);
   expect(play({}, {}, SUMMER).menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE', 'WINE', 'COFFEE']);
-  expect(play({}, { stage: 'teen', form: null, teenForm: 'wild', ageMinutes: 4000 }).menu()).toEqual(['MEAL', 'SNACK', 'CHOCOLATE']);
+  expect(play({}, { stage: 'teen', form: null, teenForm: 'wild', ageMinutes: 4000 }).menu()).toEqual(['MEAL', 'SNACK', 'GINGERBREAD', 'CHOCOLATE']);
   expect(play({}, { hangover: 60 }).menu()).toContain('WATER');
   expect(play({}, { stage: 'egg', form: null }).menu()).toEqual(['MEAL', 'SNACK']);
   for (const stage of ['baby', 'child', 'teen'] as const) expect(act(grown({ stage }), 'drink').refused).toBe('TOO YOUNG');
@@ -110,14 +110,14 @@ it('lives exactly as before without treats', () => {
 
 it('drinks, staggers and plays too fast', () => {
   const game = play({}, {}, CHRISTMAS, true);
-  game.press('AB' + 'AAA' + 'B');
+  game.press('AB' + 'AAAA' + 'B');
   expect(game.app.describe()).toBe('Drinking.');
   game.wait(2700);
   expect(game.app.describe()).toBe('FEELING JOLLY');
   game.wait(2000);
   expect(game.app.describe()).toContain('is tipsy');
   expect(game.app.dizziness).toBeGreaterThan(0);
-  game.press('C' + 'AB' + 'AAA' + 'B');
+  game.press('C' + 'AB' + 'AAAA' + 'B');
   game.wait(5000);
   expect(game.app.describe()).toContain('is drunk');
   expect(game.menu()).toContain('WATER');
@@ -137,7 +137,7 @@ it('drinks, staggers and plays too fast', () => {
 
 it('passes out on the floor, and wakes with a headache', () => {
   const game = play({}, { drunk: 55 });
-  game.press('AB' + 'AAA' + 'B');
+  game.press('AB' + 'AAAA' + 'B');
   game.wait(2700);
   expect(game.app.describe()).toBe('OUT LIKE A LIGHT');
   game.wait(1700);

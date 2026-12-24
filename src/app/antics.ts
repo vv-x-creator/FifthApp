@@ -1,11 +1,12 @@
 import { noise } from '../display/moments';
 import { drawPet, moodOf } from '../display/pet-view';
 import { WIDTH, type Screen, type Sprite } from '../display/screen';
-import { BUBBLE, BUTTERFLY, CUP, HEART, MEAL, NOTE, POOP, SKULL, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
+import { BALLOON, BAT, BUBBLE, BUTTERFLY, CANDLE, CUP, EASTER_EGG, GIFT_SPRITES, HEART, LANTERN_PUMPKIN, MEAL, NOTE, POOP, SKULL, SLEDGE, SNACK_BALL, SNOWFLAKE, TREE, ZED } from '../display/sprites';
 import type { Pet } from '../sim/pet';
 import { drawToy } from './adult-life';
 import { drawHobby } from './hobbies';
 import { drawParty } from './party';
+import type { SeasonId } from './seasons';
 
 /** Something the pet does by itself between walks. The needy ones hint at what it wants. */
 export type Antic = 'dance' | 'chase' | 'spin' | 'hungry' | 'bored' | 'yawn' | 'flies' | 'look' | 'coffee' | 'toy' | 'hobby';
@@ -118,6 +119,33 @@ export function drawAntic(s: Screen, pet: Pet, antic: Antic, x: number, floor: n
       return think(s, x, antic === 'hungry' ? MEAL : SNACK_BALL, since);
     case 'look':
       drawPet(s, pet, x, floor, { mood: moodOf(pet), look: [0, -1, -1, 0, 1, 1][Math.floor(since / 500) % 6]!, scale: 2 });
+  }
+}
+
+/** A feast shows at home too. What stands on the floor needs the left-hand corner to itself. */
+export function drawFeast(s: Screen, feast: SeasonId, time: number, floor: number, corner: boolean): void {
+  const float = (sprite: Sprite, n: number, fast: number) => {
+    for (let i = 0; i < n; i++) s.sprite(sprite, 6 + i * (80 / n) + Math.sin(time / 900 + i * 2) * 4, floor - 12 - ((time / fast + i * 23) % (floor - 30)));
+  };
+  const beat = Math.floor(time / 400) % 2;
+  switch (feast) {
+    case 'valentine': return float(HEART, 5, 90);
+    case 'vappu': return float(BALLOON, 3, 110);
+    case 'halloween':
+      for (let i = 0; i < 2; i++) s.sprite(BAT[(beat + i) % 2]!, ((time / (30 + i * 11) + i * 60) % 116) - 12, 20 + i * 11 + Math.sin(time / 300 + i) * 3);
+      if (corner) s.sprite(LANTERN_PUMPKIN, 2, floor - LANTERN_PUMPKIN.length);
+      return;
+    case 'mothers': case 'fathers':
+      if (corner) for (let i = 0; i < 2; i++) s.sprite(GIFT_SPRITES.flower, 2 + i * 10, floor - GIFT_SPRITES.flower.length);
+      return;
+    case 'shrove':
+      if (corner) s.sprite(SLEDGE, 2, floor - SLEDGE.length);
+      return;
+    case 'easter':
+      if (corner) for (let i = 0; i < 2; i++) s.sprite(EASTER_EGG, 3 + i * 9, floor - EASTER_EGG.length);
+      return;
+    case 'independence':
+      if (corner) for (let i = 0; i < 2; i++) { s.sprite(CANDLE, 3 + i * 9, floor - CANDLE.length); if ((beat + i) % 2) s.set(5 + i * 9, floor - CANDLE.length - 1); }
   }
 }
 

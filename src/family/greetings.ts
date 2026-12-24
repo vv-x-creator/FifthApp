@@ -3,7 +3,7 @@ import { isChristmas } from '../app/wardrobe';
 
 /** What a postcard can say. Ready-made, so that nobody has to read anything else. The words are in i18n.ts. */
 const ALWAYS = ['morning', 'night', 'miss', 'hug', 'congrats', 'thanks', 'luck', 'visit'] as const;
-const SEASONAL = ['christmas', 'newyear', 'easter', 'vappu', 'midsummer'] as const;
+const SEASONAL = ['christmas', 'newyear', 'valentine', 'shrove', 'easter', 'vappu', 'mothers', 'midsummer', 'halloween', 'fathers', 'independence'] as const;
 export const GREETINGS = [...ALWAYS, ...SEASONAL];
 export type Greeting = (typeof GREETINGS)[number];
 

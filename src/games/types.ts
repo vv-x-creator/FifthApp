@@ -1,6 +1,7 @@
 import type { Beep } from '../app/sound';
 import type { Screen } from '../display/screen';
 import type { BoardId } from '../family/protocol';
+import type { FishKind } from '../book';
 import type { GameId } from '../i18n';
 import type { Pet, Stage } from '../sim/pet';
 import type { Rng } from '../sim/rng';
@@ -11,6 +12,10 @@ export interface GameContext {
   rng: Rng;
   beep: Beep;
   pet: Pet;
+  /** The date, for what depends on the season. */
+  now?: number;
+  /** Puts a fish in the collection. True if it's the first of its kind. */
+  caught?(fish: FishKind): boolean;
 }
 
 export interface GameResult {

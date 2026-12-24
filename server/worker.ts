@@ -143,8 +143,8 @@ const list = <T>(value: unknown, check: (item: unknown) => item is T): T[] =>
   Array.isArray(value) ? value.slice(0, MAX_ITEMS).filter(check) : [];
 
 /** Rebuilt field by field, so nothing else a request holds is ever stored. */
-const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby }: PetCard) =>
-  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }) });
+const cardText = ({ name, stage, teenForm, form, away, worn, home, traits, hobby, yard }: PetCard) =>
+  JSON.stringify({ name, stage, teenForm, form, ...(away && { away }), ...(worn?.length && { worn }), ...(home?.length && { home }), ...(traits?.length && { traits }), ...(hobby && { hobby }), ...(yard?.length && { yard }) });
 
 async function limitTries(request: Request, db: Database, now: number): Promise<void> {
   const address = request.headers.get('CF-Connecting-IP');

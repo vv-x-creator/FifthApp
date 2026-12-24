@@ -11,7 +11,9 @@ import { drawRoom } from '../display/room';
 import { LOSS_COINS, WIN_COINS } from '../sim/config';
 import { ageInDays, drunkenness, inheritance, isAlive, isHungover, minutesToNextStage, needsAttention, newEgg, rewardPlay, stageAtAge, TEEN_FORMS, type AdultForm, type Pet, type TeenForm } from '../sim/pet';
 import { makeRng } from '../sim/rng';
-import { drawLife, drawWinter } from './antics';
+import { BOOK_ITEMS } from '../book';
+import { openBook } from './book';
+import { drawFeast, drawLife, drawWinter } from './antics';
 import { CleanScene, EatScene, MedicineScene, ScoldScene, SleepScene } from './care';
 import { CareScene } from '../family/stay';
 import { DailyScene } from './daily';
@@ -22,7 +24,7 @@ import { HolidayHelpScene } from './holiday';
 import { barIsOpen, openBar } from './bar';
 import { morning } from './adult-life';
 import { BigMoment } from './interlude';
-import { seasonalFood } from './seasons';
+import { seasonalFood, seasonAt } from './seasons';
 import { treats } from './party';
 import { TreeScene } from './tree';
 import { isChristmas, WardrobeScene } from './wardrobe';
@@ -183,6 +185,8 @@ export class HomeScene implements Scene {
     const { placed } = this.app.save.home;
     drawRoom(s, placed, FLOOR, this.time, this.app.now(), free);
     s.rect(0, FLOOR, WIDTH, 1);
+    const feast = seasonAt(this.app.now());
+    if (feast) drawFeast(s, feast, this.time, FLOOR, !placed.some((item) => ['bookshelf', 'sofa', 'bed', 'piano', 'fireplace'].includes(item)));
     if (winter) drawWinter(s, this.time, FLOOR, free && !placed.some((item) => ['plant', 'lamp', 'aquarium', 'tv'].includes(item)));
     if (pet.stage === 'egg') {
       drawPet(s, pet, 48 + [0, 1, 0, -1][beat % 4]!, FLOOR, { scale: 2 });
@@ -275,7 +279,8 @@ function openAlbum(app: App, back: () => void, index = 0): void {
   app.go(new ListScene(app, t().list.album, back, [
     { label: t().photos.title, note: () => String(app.save.photos.length || ''), run: show((done) => new PhotosScene(app, done), 0) },
     { label: t().album.forms, note: () => `${app.save.forms.length}/${ALBUM.length}`, run: show((done) => new AlbumScene(app, done), 1) },
-    { label: t().tree.title, run: show((done) => new TreeScene(app, done), 2) },
+    { label: t().book.title, note: () => `${BOOK_ITEMS.filter((item) => app.save.book[item]).length}/${BOOK_ITEMS.length}`, run: () => { app.beep('confirm'); openBook(app, again(2)); } },
+    { label: t().tree.title, run: show((done) => new TreeScene(app, done), 3) },
   ], index));
 }
 
@@ -711,6 +716,8 @@ class GameScene implements Scene {
       rng: makeRng(Math.floor(Math.random() * 2 ** 31)),
       beep: app.beep,
       pet: app.pet,
+      now: app.now(),
+      caught: (fish) => app.collect(fish),
     });
   }
 

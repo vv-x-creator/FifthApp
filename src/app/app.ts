@@ -6,6 +6,7 @@ import type { Notifier } from '../notify/client';
 import { BOARDS, type BoardId, type Stay } from '../family/protocol';
 import { DuelScene, VerdictScene } from '../family/duel';
 import { TriumphScene } from '../family/challenge';
+import { TreasureScene } from './book';
 import { AskScene, StayScene, ThanksScene } from '../family/stay';
 import { FriendScene } from '../family/friends';
 import { BallScene } from '../family/ball';
@@ -13,6 +14,7 @@ import { ReadScene } from '../family/cards';
 import { MailScene } from '../family/scenes';
 import { BuiltScene, WeekendScene } from '../family/weekend';
 import type { WeekendKind } from '../family/protocol';
+import { addTo, isFull, pageOf, type BookItem } from '../book';
 import { nextSkill, practise } from '../hobby';
 import { addPhoto, posing, type Photo, type PhotoKind } from '../photo';
 import { sway } from '../display/dizzy';
@@ -54,6 +56,9 @@ export interface AppDeps {
 }
 
 /** Owns the save and the current scene. All input, time and drawing pass through here. */
+/** For filling a page of the collection book. */
+const PAGE_COINS = 50;
+
 export class App {
   private current!: Save;
   scene: Scene;
@@ -242,6 +247,20 @@ export class App {
     this.update({ daily: { day: this.today, tasks: nextTasks(this), done: [] } });
   }
 
+  /** Puts something in the collection. True if it's the first of its kind. */
+  collect(item: BookItem): boolean {
+    const { book } = this.save;
+    const page = pageOf(item);
+    const after = addTo(book, item);
+    const done = isFull(after, page) && !isFull(book, page);
+    this.update({ book: after, ...(done && { coins: this.save.coins + PAGE_COINS }) });
+    if (done) {
+      this.banner = { text: t().book.full(PAGE_COINS), ms: 5000 };
+      this.beep('fanfare');
+    }
+    return !book[item];
+  }
+
   /** Ticks off a task, if this was one of today's. */
   did(deed: TaskId | 'throw'): void {
     const learned = practise(this.pet, deed);
@@ -348,6 +367,8 @@ export class App {
     if (next) return this.go(new MailScene(this, this.family!, next.mail, next.from));
     const card = relaxing ? null : this.family?.nextCard();
     if (card) return this.go(new ReadScene(this, this.family!, card.id, card.from, card.text));
+    const treasure = relaxing ? null : this.family?.nextTreasure();
+    if (treasure) return this.go(new TreasureScene(this, this.family!, treasure.id, treasure.from, treasure.item));
     const asking = relaxing ? undefined : this.family?.asking[0];
     if (asking) return this.go(new AskScene(this, this.family!, asking));
     const leaving = relaxing ? undefined : this.family?.leaving[0];

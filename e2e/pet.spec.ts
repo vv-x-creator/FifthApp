@@ -498,7 +498,7 @@ test('a pet on holiday stays there until called home', async ({ browser }) => {
 
 test('asks the age once, and gives grown-ups more to play with', async ({ browser }) => {
   // An ordinary day: feasts add rows to the menu.
-  const date = '2026-12-20T12:00:00Z';
+  const date = '2026-10-13T12:00:00Z';
   const page = await grownPet(browser, 'LUNA', { adult: null, date });
   await expect(page.locator('#age')).toBeVisible();
   await page.locator('#age-input').fill('ikä');
@@ -632,6 +632,51 @@ test('relatives send a postcard and play ball', async ({ browser }) => {
   await äiti.waitForTimeout(1000);
   await button(äiti, 'C').tap();
   await expect(status(äiti)).toContainText('VILLE. '); // and the ball after the card
+});
+
+test('relatives share a yard, and give things to each other\'s collections', async ({ browser }) => {
+  const [äiti, ville] = [await grownPet(browser, 'LUNA'), await grownPet(browser, 'PULLA')];
+  // Ville has a perch to spare.
+  await ville.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('pet-save')!);
+    localStorage.setItem('pet-save', JSON.stringify({ ...save, book: { perch: 2 }, coins: 50 }));
+  });
+  await ville.reload();
+  let code = '';
+  for (const [page, nick] of [[äiti, 'Äiti'], [ville, 'Ville']] as const) {
+    await more(page, 'PERHE');
+    await page.locator('#family-nick').fill(nick);
+    if (code) await page.locator('#family-code').fill(code);
+    await page.getByRole('button', { name: code ? 'Liity perheeseen' : 'Perusta uusi perhe' }).tap();
+    await expect(page.locator('#family-invite')).toHaveText(/^\w{4}-\w{4}$/);
+    code = (await page.locator('#family-invite').textContent())!;
+    await page.getByRole('button', { name: 'Sulje' }).tap();
+  }
+  await pick(ville, 'PERHE', 'YHTEINEN PIHA');
+  await expect(status(ville)).toContainText('KASVAA TAVOITTEISTA');
+  await button(ville, 'A').tap();
+  await expect(status(ville)).toContainText('VILLE');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('PIHATONTTU 1/13');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('PAIKALLAAN');
+  for (let i = 0; i < 4; i++) { await button(ville, 'C').tap(); await ville.waitForTimeout(100); }
+  await more(ville, 'OMA LEMMIKKI', 'ALBUMI', 'KERÄILYKIRJA', 'KALAT');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('AHVEN. SINULLA ON 2');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toContainText('ÄITI');
+  await button(ville, 'B').tap();
+  await expect(status(ville)).toHaveText('LAHJA LÄHTI!');
+  await ville.waitForTimeout(500);
+
+  await äiti.reload();
+  await expect(status(äiti)).toHaveText('VILLE: ANTOI SINULLE: UUSI: AHVEN');
+  await äiti.waitForTimeout(1000);
+  await button(äiti, 'C').tap();
+  await more(äiti, 'PERHE', 'YHTEINEN PIHA');
+  await button(äiti, 'A').tap();
+  await expect(status(äiti)).toContainText('VILLE (PIHATONTTU)');
 });
 
 test('reminds of the backup code once, and shows it', async ({ browser }) => {

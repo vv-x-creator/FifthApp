@@ -7,13 +7,16 @@ import { fishing } from './fishing';
 import { jump } from './jump';
 import { leftRight } from './left-right';
 import { memory } from './memory';
+import { rhythm } from './rhythm';
 import { rps } from './rps';
+import { sledge } from './sledge';
+import { snake } from './snake';
 import { stopBar } from './stop-bar';
 import { tower } from './tower';
 import type { MiniGame } from './types';
 
 /** To add a game: write one module, list it here, and add its title and help to i18n.ts. */
-export const GAMES: MiniGame[] = [leftRight, rps, stopBar, catchGame, jump, memory, bubbles, tower, fishing];
+export const GAMES: MiniGame[] = [leftRight, rps, stopBar, catchGame, jump, memory, bubbles, tower, fishing, snake, sledge, rhythm];
 
 const ORDER: Stage[] = ['egg', 'baby', 'child', 'teen', 'adult'];
 

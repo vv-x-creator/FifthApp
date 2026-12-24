@@ -39,7 +39,7 @@ After the question about age comes a short introduction (`src/app/intro.ts`), th
 - It can die of neglect, but only after about three days alone. One good visit a day keeps it well; playing matters as much as food.
 - You name the pet when it hatches, or later from MORE > MY PET (up to 10 characters).
 - The MORE menu has three small tasks for the day, the family, the home, the pet's own things (outfits, an album of photos, forms and past pets, its name, a picture to share, a holiday), and settings: sound, shell colors, language and backup.
-- Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch, Tower and Fishing (from child), Jump and Memory (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
+- Minigames: Left/Right, Rock Paper Scissors and Stop It and Bubbles (from baby), Catch, Tower, Fishing, Worm and Sledging (from child), Jump, Memory and Rhythm (from teen). Left/Right and Rock Paper Scissors also have an endless mode: A on their help page.
 
 All balance numbers are in `src/sim/config.ts`.
 
@@ -75,8 +75,9 @@ and not relatives, whose results would tell who is an adult. Its questions are i
 
 ## Feasts
 
-`src/app/seasons.ts` knows New Year, Easter, Vappu, Midsummer and the crayfish season. Each has its own food for every pet, and a
-drink in adult mode. To add one, give it dates, a food and a drink.
+`src/app/seasons.ts` knows New Year, Valentine's Day, Shrovetide, Easter, Vappu, Mother's Day, Midsummer, the crayfish season, Halloween,
+Father's Day and Independence Day, by the Finnish calendar. Each has its own food for every pet, and a drink in adult mode. Most also have a
+postcard, and show at home (`drawFeast` in `src/app/antics.ts`). To add one, give it dates, a food and a drink.
 
 ## Parties
 
@@ -92,6 +93,13 @@ MORE > HOME > FURNISH spends them on wallpaper, furniture and a garden, where th
 relatives see it when they visit. The amount of coins is never sent to anyone.
 Some decorations are sold only in their season, but can be used all year. In the garden, B grows a plant: it needs water on a few
 different days, and missed days do no harm (`src/app/patch.ts`).
+
+## Collection book
+
+MORE > MY PET > ALBUM > COLLECTION has a page of fish and a page of nature: 24 things in all (`src/book.ts`, pictures in `src/display/finds.ts`).
+Fish come from the fishing game, some much more rarely than others, plants from the garden's harvest, and finds from playing in the
+garden, one a day. Whoever has two of something can give one to a relative, once a day to each. It travels as a postcard with the words
+`gift:` and its name, so the server needs to know nothing about it, and a phone that doesn't know the thing keeps it until it's updated.
 
 ## Daily tasks
 
@@ -154,6 +162,12 @@ family gets a celebration, and winning 1, 2, 4 and 8 weeks earns outfits.
 Pets that visit each other often enough become friends (4 visits) and then best friends (12), and play differently together. Each phone counts the
 visits it made and received (`Bond` in `src/family/client.ts`), and the friendship passes on to the next pet.
 
+## Shared yard
+
+FAMILY > SHARED YARD is one long yard with a corner for every member (`src/family/yard.ts`, `src/yard.ts`). Each player decorates their own
+corner with up to three things bought with coins, and can greet the others' pets. What's in a corner travels on the pet's card, so it
+goes away with its owner. In the middle grows the family's tree, bigger with every weekly challenge and weekend work finished.
+
 ## Postcards
 
 FAMILY > POSTCARD sends a picture of your pet with one of a few ready-made greetings, once a day to each relative. A card can always be
@@ -196,7 +210,7 @@ npm run family                                  # server on port 4174, forgets e
 VITE_FAMILY_URL=http://localhost:4174 npm run dev
 ```
 
-It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, each pet's name, looks, hobby and home, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
+It keeps nicknames, scores, numbers of games won and played for shared goals, visits, contests, postcards, balls, each pet's name, looks, hobby, home and yard, and the needs of pets in care, until the player leaves the family. It also keeps the locked backups. For phones with notifications on it
 also keeps the browser's push address and the times of coming reminders, until they're turned off. Visits can't harm
 a pet, and nothing a relative does changes what it becomes. The phone keeps scores and visits until they're delivered, so playing offline is fine.
 

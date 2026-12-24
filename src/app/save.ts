@@ -1,10 +1,12 @@
 import { hasGlyph } from '../display/font';
 import { isCardReport, isDuelReport, isLog, isNeeds, isScore, isStayReport, isTaken, isThrow, isVisit, isWins, WEEKENDS, weekOf, type CardReport, type CareLog, type DuelReport, type ScoreReport, type StayReport, type ThrowReport, type VisitReport, type WinReport } from '../family/protocol';
+import { PLANT_KINDS, tidyBook, type Book } from '../book';
 import { isHomeItem, tidyHome, type HomeItem } from '../home';
 import { MAX_SKILL, tidyHobby, tidyPractice } from '../hobby';
 import { isOutfit, tidyOutfits, type Outfit } from '../outfits';
 import { MESSAGES, type GameId, type Language } from '../i18n';
 import { tidyPhotos, type Photo } from '../photo';
+import { tidyYard, tidyYardOwned, type YardItem } from '../yard';
 import { ageInDays, FORMS, newEgg, stageAtAge, inheritance, TEEN_FORMS, tidyTraits, type AdultForm, type Needs, type Pet, type TeenForm, type Trait } from '../sim/pet';
 
 export const SHELLS = ['red', 'blue', 'mint', 'grape', 'smoke'] as const;
@@ -112,13 +114,17 @@ export interface Save {
   weekends: { told: number; won: number[] };
   /** The last week the player took part in the quiz. */
   quiz: number;
+  /** Everything collected: fish, plants and finds, and how many of each. */
+  book: Book;
+  /** What the player has for the family's yard, what of it is there, and the day the pet last had company there. */
+  yard: { owned: YardItem[]; placed: YardItem[]; day: number };
   /** Whether the player has been told what the game is about. */
   introduced: boolean;
 }
-export const SEEDS = ['strawberry', 'sunflower', 'pumpkin'] as const;
+export const SEEDS = PLANT_KINDS;
 export type Seed = (typeof SEEDS)[number];
 /** Things to do in a day. Some are about one game. */
-const DEEDS = ['meal', 'clean', 'garden', 'sauna', 'water', 'visit', 'gift'] as const;
+const DEEDS = ['meal', 'clean', 'garden', 'sauna', 'water', 'visit', 'gift', 'yard'] as const;
 export type TaskId = (typeof DEEDS)[number] | `${'win' | 'play'}:${GameId}`;
 const isTask = (value: unknown): value is TaskId => {
   if (DEEDS.includes(value as (typeof DEEDS)[number])) return true;
@@ -133,7 +139,9 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function newSave(now: number, language: Language = 'fi'): Save {
-  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0, introduced: false };
+  return { version: 1, pet: newEgg(now, randomSeed()), generation: 1, highScores: {}, muted: false, language, shell: 'red', forms: [], past: [], family: null, holiday: null, outfits: [], gotGift: false, wonWeeks: [], stay: null, cared: false, adult: null, coins: FIRST_COINS, life: { day: 0, month: 0 }, home: { owned: [], placed: [], day: 0 }, surprise: { day: 0, feted: 0 }, photos: [], daily: { day: 0, tasks: [], done: [] }, patch: null, weekends: { told: 0, won: [] }, quiz: 0,
+    book: {},
+    yard: { owned: [], placed: [], day: 0 }, introduced: false };
 }
 
 /** Starts the next pet, keeping scores and settings. */
@@ -207,6 +215,12 @@ function parseHome(value: unknown): Save['home'] {
   const { owned, placed, day } = (value ?? {}) as Partial<Save['home']>;
   const own = Array.isArray(owned) ? [...new Set(owned.filter(isHomeItem))] : [];
   return { owned: own, placed: tidyHome(placed).filter((item) => own.includes(item)), day: Number.isInteger(day) ? day! : 0 };
+}
+
+function parseYard(value: unknown): Save['yard'] {
+  const { owned, placed, day } = (value ?? {}) as Partial<Save['yard']>;
+  const own = tidyYardOwned(owned);
+  return { owned: own, placed: tidyYard(placed).filter((item) => own.includes(item)), day: Number.isInteger(day) ? day! : 0 };
 }
 
 const isPose = (value: unknown): boolean => {
@@ -303,6 +317,8 @@ export function parseSave(text: string | null): Save | null {
       patch: parsePatch(data.patch),
       weekends: { told: Number.isInteger(data.weekends?.told) ? data.weekends!.told : 0, won: integers(data.weekends?.won) },
       quiz: Number.isInteger(data.quiz) ? data.quiz! : 0,
+      book: tidyBook(data.book),
+      yard: parseYard(data.yard),
       // Whoever has told their age before this existed knows the game already.
       introduced: typeof data.introduced === 'boolean' ? data.introduced : typeof data.adult === 'boolean',
     };

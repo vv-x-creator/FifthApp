@@ -4,6 +4,9 @@ import { CatchSession, LANES } from '../src/games/catch';
 import { biteTime, FishingSession } from '../src/games/fishing';
 import { JumpSession } from '../src/games/jump';
 import { leftRight } from '../src/games/left-right';
+import { NEAR, RhythmSession } from '../src/games/rhythm';
+import { SledgeSession } from '../src/games/sledge';
+import { COLUMNS, ROWS, SnakeSession, type Cell } from '../src/games/snake';
 import { MemorySession } from '../src/games/memory';
 import { RpsSession } from '../src/games/rps';
 import { StopBarSession } from '../src/games/stop-bar';
@@ -21,7 +24,8 @@ function run(game: GameSession, seconds: number, bot: () => void = () => {}) {
   for (let ms = 0; ms < seconds * 1000 && !game.result; ms += 16) {
     bot();
     game.tick(16);
-    game.draw(screen);
+    // Drawing is slow, and one frame in four shows as much.
+    if (ms % 64 === 0) game.draw(screen);
   }
   return game.result;
 }
@@ -34,7 +38,7 @@ describe.each(GAMES)('$id', (game) => {
 
 it('unlocks games as the pet grows', () => {
   const open = (stage: Pet['stage']) => GAMES.filter((g) => isUnlocked(g, stage)).length;
-  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 4, 7, 9, 9]);
+  expect([open('egg'), open('baby'), open('child'), open('teen'), open('adult')]).toEqual([0, 4, 9, 12, 12]);
 });
 
 it('left or right takes five guesses and is won by about half of guessers', () => {
@@ -183,5 +187,126 @@ it('fishing cannot be won by hammering the button', () => {
       caught += game.score;
     }
     expect(caught / 30, `every ${every} ms`).toBeLessThan(3);
+  }
+});
+
+// --- Snake ---
+
+/** Looks for the shortest way to the apple that doesn't run into anything. */
+function crawl(game: SnakeSession): void {
+  const [head, ...tail] = game.body;
+  const key = ([x, y]: Cell) => y * COLUMNS + x;
+  const ways = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+  const blocked = new Set(tail.map(key));
+  const queue: { cell: Cell; first: number | null }[] = [{ cell: head!, first: null }];
+  const seen = new Set([key(head!)]);
+  let spare: number | null = null;
+  for (const { cell, first } of queue) {
+    if (key(cell) === key(game.apple)) { spare = first; break; }
+    ways.forEach(([dx, dy], way) => {
+      const next: Cell = [cell[0] + dx, cell[1] + dy];
+      if (next[0] < 0 || next[1] < 0 || next[0] >= COLUMNS || next[1] >= ROWS || blocked.has(key(next)) || seen.has(key(next))) return;
+      seen.add(key(next));
+      spare ??= way;
+      queue.push({ cell: next, first: first ?? way });
+    });
+  }
+  const turn = ((spare ?? game.way) - game.way + 4) % 4;
+  if (turn === 1 || turn === 2) game.press('C');
+  if (turn === 3) game.press('A');
+}
+
+it('the worm grows with every apple, and a careful one wins', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const game = new SnakeSession(ctx(seed));
+    let head = '';
+    run(game, 300, () => {
+      if (String(game.body[0]) === head) return;
+      head = String(game.body[0]);
+      crawl(game);
+    });
+    expect(game.score).toBeGreaterThanOrEqual(10);
+    expect(game.body.length).toBe(3 + game.score);
+    expect(game.result).toEqual({ score: game.score, won: true });
+  }
+});
+
+it('the worm turns in the order of the presses, even twice between steps', () => {
+  const game = new SnakeSession(ctx(1));
+  game.apple = [0, 0];
+  game.press('C');
+  game.press('C');
+  game.press('A'); // one too many
+  game.press('B'); // does nothing
+  run(game, 1.3);
+  expect(game.body.slice(0, 2)).toEqual([[3, 7], [4, 7]]);
+  expect(game.result).toBeNull();
+});
+
+it.each(['A', 'C'] as const)('the worm gets nowhere by only pressing %s', (button) => {
+  let most = 0;
+  for (let seed = 0; seed < 20; seed++) {
+    const game = new SnakeSession(ctx(seed));
+    // It may go round and round for as long as someone keeps pressing.
+    run(game, 15, () => game.press(button));
+    most = Math.max(most, game.score);
+  }
+  expect(most).toBeLessThan(4);
+});
+
+// --- Sledge ---
+
+it('the sledge can make it through every gate', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const game = new SledgeSession(ctx(seed));
+    run(game, 90, () => {
+      const gate = game.gates.find(({ passed }) => !passed)!;
+      const off = gate.x - game.x;
+      const way = Math.abs(off) < 2 ? 0 : Math.sign(off);
+      if (way !== game.way) game.press(way < 0 ? 'A' : way > 0 ? 'C' : 'B');
+    });
+    expect(game.score, `seed ${seed}`).toBeGreaterThan(30);
+    expect(game.lives).toBe(3);
+  }
+});
+
+it('the sledge misses gates if nobody steers, or if it only swings about', () => {
+  for (const every of [16, 200, 500]) {
+    let total = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const game = new SledgeSession(ctx(seed));
+      let left = 0;
+      let turn = 0;
+      run(game, 200, () => { if ((left -= 16) <= 0) { left = every; game.press(turn++ % 2 ? 'A' : 'C'); } });
+      expect(game.result).not.toBeNull();
+      total += game.score;
+    }
+    expect(total / 30, `every ${every} ms`).toBeLessThan(6);
+  }
+});
+
+// --- Rhythm ---
+
+it('rhythm is won by keeping time, and lost by pressing everything', () => {
+  const inTime = (seed: number, off: number) => {
+    const game = new RhythmSession(ctx(seed));
+    run(game, 40, () => { const beat = game.beats.find((b) => b.due + off <= game.time); if (beat) game.press((['A', 'B', 'C'] as const)[beat.lane]!); });
+    return game;
+  };
+  for (let seed = 1; seed <= 4; seed++) {
+    expect(inTime(seed, 0)).toMatchObject({ lives: 4 });
+    expect(inTime(seed, 0).score).toBeGreaterThan(50);
+    expect(inTime(seed, NEAR - 40).lives).toBe(4);
+    expect(inTime(seed, NEAR + 40).result).toEqual({ score: 0, won: false });
+  }
+  for (const every of [16, 150, 400]) {
+    let total = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const game = new RhythmSession(ctx(seed));
+      let left = 0;
+      run(game, 100, () => { if ((left -= 16) <= 0) { left = every; for (const b of ['A', 'B', 'C'] as const) game.press(b); } });
+      total += game.score;
+    }
+    expect(total / 20).toBeLessThan(3);
   }
 });

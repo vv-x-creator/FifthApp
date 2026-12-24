@@ -23,6 +23,7 @@ import { openDuels } from './duel';
 import { guestPet, homeOf } from './guest';
 import { PartyScene, raiseGlasses } from './party';
 import { WeekendScene } from './weekend';
+import { YardScene } from './yard';
 import { openSitters } from './stay';
 import { BOARDS, GIFTS, type Gift, type Mail, type Member } from './protocol';
 
@@ -48,11 +49,19 @@ export function openFamily(app: App, family: FamilyClient, back: () => void, ind
   const again = (at: number) => () => openFamily(app, family, back, at);
   app.go(new ListScene(app, words.title, back, [
     { label: words.visit, run: () => openRelatives(app, family, again(0)) },
-    { label: t().cards.menu, run: () => openCards(app, family, again(1)) },
-    { label: t().ball.menu, note: () => (family.throwers.length ? String(family.throwers.length) : ''), run: () => openBalls(app, family, again(2)) },
-    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(3)) },
-    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(4)); } },
-    { label: t().stay.menu, run: () => openSitters(app, family, again(5)) },
+    {
+      label: t().yard.menu,
+      run: () => {
+        app.beep('confirm');
+        app.did('yard');
+        app.go(new YardScene(app, family, again(1)));
+      },
+    },
+    { label: t().cards.menu, run: () => openCards(app, family, again(2)) },
+    { label: t().ball.menu, note: () => (family.throwers.length ? String(family.throwers.length) : ''), run: () => openBalls(app, family, again(3)) },
+    { label: t().duel.menu, note: () => (family.duels.length ? String(family.duels.length) : ''), run: () => openDuels(app, family, again(4)) },
+    { label: words.together, run: () => { app.beep('confirm'); openTogether(app, family, again(5)); } },
+    { label: t().stay.menu, run: () => openSitters(app, family, again(6)) },
     { label: words.invite, run: () => app.openFamily() },
   ], index));
 }
