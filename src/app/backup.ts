@@ -16,6 +16,8 @@ export function setUpBackup(app: App, vault: Vault | null) {
   const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
   const dialog = find<HTMLDialogElement>('backup');
   const own = find('own-code');
+  const send = find<HTMLButtonElement>('own-send');
+  const renew = find<HTMLButtonElement>('own-renew');
   const status = find('backup-status');
   const toggle = find<HTMLButtonElement>('backup-toggle');
   const code = find<HTMLTextAreaElement>('backup-code');
@@ -39,6 +41,9 @@ export function setUpBackup(app: App, vault: Vault | null) {
     const words = t().ui;
     find('backup-on').hidden = !vault.on;
     own.textContent = vault.code;
+    if (vault.on) vault.seen();
+    send.hidden = !navigator.share;
+    renew.hidden = !vault.oldCode;
     const when = new Date(vault.savedAt);
     const time = `${when.getDate()}.${when.getMonth() + 1}. ${String(when.getHours()).padStart(2, '0')}.${String(when.getMinutes()).padStart(2, '0')}`;
     status.textContent = !vault.on ? words.backupIsOff : vault.offline ? words.backupFailed : vault.savedAt ? t().savedAt(time) : words.backupNone;
@@ -59,6 +64,23 @@ export function setUpBackup(app: App, vault: Vault | null) {
       message.textContent = t().ui.copyYourself;
     }
   };
+  send.addEventListener('click', async () => {
+    const text = t().backupMessage(own.textContent!, location.origin + location.pathname);
+    try {
+      await navigator.share({ text });
+    } catch (error) {
+      // Closing the share sheet is not a problem.
+      if ((error as Error).name !== 'AbortError') message.textContent = t().ui.copyYourself;
+    }
+  });
+  renew.addEventListener('click', async () => {
+    renew.disabled = true;
+    message.textContent = t().ui.backupWait;
+    const done = await vault!.renew(app.save);
+    renew.disabled = false;
+    message.textContent = done ? t().ui.backupRenewed : '';
+    show();
+  });
   find('own-copy').addEventListener('click', () => copy(own.textContent!, () => getSelection()?.selectAllChildren(own)));
   find('backup-copy').addEventListener('click', () => copy(code.value, () => code.select()));
 

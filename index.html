@@ -145,12 +145,15 @@
       <button type="button" id="notify-close" class="plain" data-t="close"></button>
     </dialog>
     <dialog id="backup" aria-labelledby="backup-title">
-      <h1 id="backup-title" data-t="backupTitle"></h1>
+      <h1 id="backup-title" tabindex="-1" autofocus data-t="backupTitle"></h1>
       <div id="backup-auto">
         <div id="backup-on">
           <p data-t="backupWhy"></p>
           <p id="own-code"></p>
-          <button type="button" id="own-copy" data-t="backupCopy"></button>
+          <button type="button" id="own-send" data-t="backupSend"></button>
+          <button type="button" id="own-copy" class="plain" data-t="backupCopy"></button>
+          <p class="small" data-t="backupTrust"></p>
+          <button type="button" id="own-renew" class="link" data-t="backupRenew" hidden></button>
         </div>
         <p id="backup-status" class="small" role="status"></p>
       </div>

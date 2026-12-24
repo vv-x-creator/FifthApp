@@ -279,6 +279,10 @@ const EN = {
     blocked: "Notifications are blocked. Allow them for Tamagotcha in your phone's settings, then try again here.",
     offline: "Couldn't turn on notifications. Check your connection and try again.",
   },
+  backupMessage: (code: string, link: string) => `My Tamagotcha backup code:\n${code}\n\nIt brings the pet back on a new phone: ${link}`,
+  codeReminder: {
+    title: 'KEEP YOUR CODE SAFE!', lines: ['IT BRINGS YOUR PET BACK', 'IF THE PHONE IS LOST', 'OR BREAKS.'], keys: 'B SHOW CODE  C CLOSE',
+  },
   savedAt: (when: string) => `Last saved ${when}.`,
   familyInvite: (code: string, link: string) =>
     `Join our Tamagotcha family! Put the game on your home screen: ${link} Then choose MORE > FAMILY and enter the code ${code}`,
@@ -361,6 +365,10 @@ const EN = {
     close: 'Close',
     backupTitle: 'Backup',
     backupWhy: 'Your phone keeps a copy of the pet on our server by itself. If the phone breaks or changes, you get the pet back with this code. Write it down!',
+    backupSend: 'Send the code to myself',
+    backupTrust: 'Send it only to yourself or someone you trust: whoever has the code can take the pet.',
+    backupRenew: 'Change to an easier code made of words (the old one stops working)',
+    backupRenewed: 'This is your new code. The old one no longer works.',
     backupPrivacy: 'The copy is locked: only this code opens it, and we can’t read it. Your age is not in it.',
     backupNone: 'Nothing saved yet. The first copy is made once the egg has hatched.',
     backupFailed: 'The server can’t be reached. The copy will be saved later.',
@@ -713,6 +721,10 @@ const FI: Messages = {
     blocked: 'Ilmoitukset on estetty. Salli ne Tamagotchalle puhelimen asetuksissa ja yritä sitten täällä uudelleen.',
     offline: 'Ilmoituksia ei saatu päälle. Tarkista verkkoyhteys ja yritä uudelleen.',
   },
+  backupMessage: (code, link) => `Tamagotchani varmuuskoodi:\n${code}\n\nSillä lemmikin saa takaisin uuteen puhelimeen: ${link}`,
+  codeReminder: {
+    title: 'OTA KOODI TALTEEN!', lines: ['SAAT LEMMIKIN TAKAISIN,', 'JOS PUHELIN KATOAA', 'TAI HAJOAA.'], keys: 'B NÄYTÄ KOODI  C SULJE',
+  },
   savedAt: (when) => `Tallennettu viimeksi ${when}.`,
   familyInvite: (code, link) =>
     `Liity Tamagotcha-perheeseemme! Lisää peli kotinäytölle: ${link} Valitse sitten LISÄÄ > PERHE ja kirjoita koodi ${code}`,
@@ -793,6 +805,10 @@ const FI: Messages = {
     close: 'Sulje',
     backupTitle: 'Varmuuskopio',
     backupWhy: 'Puhelin tallentaa lemmikistäsi itse kopion palvelimellemme. Jos puhelin hajoaa tai vaihtuu, saat lemmikin takaisin tällä koodilla. Kirjoita se talteen!',
+    backupSend: 'Lähetä koodi itselleni',
+    backupTrust: 'Lähetä se vain itsellesi tai jollekulle, johon luotat: koodilla saa lemmikin.',
+    backupRenew: 'Vaihda helpompaan sanakoodiin (vanha lakkaa toimimasta)',
+    backupRenewed: 'Tässä on uusi koodisi. Vanha ei enää toimi.',
     backupPrivacy: 'Kopio on lukittu: vain tämä koodi avaa sen, emmekä voi lukea sitä. Ikääsi siinä ei ole.',
     backupNone: 'Kopiota ei vielä ole. Ensimmäinen tehdään, kun muna on kuoriutunut.',
     backupFailed: 'Palvelimeen ei saada yhteyttä. Kopio tallennetaan myöhemmin.',

@@ -114,7 +114,7 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
         await env.DB.batch(forgetPhone(env.DB, await sha256(String(body.endpoint))));
         return json({ ok: true });
       case '/backup': return json(await answer(saveBackup(env.DB, body, () => limitTries(request, env.DB, now), now)));
-      case '/restore': return json(await answer(readBackup(env.DB, body)));
+      case '/restore': return json(await answer(readBackup(env.DB, body, () => limitTries(request, env.DB, now))));
       case '/backup/off': return json(await answer(dropBackup(env.DB, body)));
       case '/leave': return json(await leave(request, env.DB));
       default: return json({ error: 'bad-request' }, 404);

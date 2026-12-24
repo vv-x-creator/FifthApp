@@ -284,7 +284,7 @@ it('speaks Finnish unless told otherwise, and switches from the settings', () =>
 });
 
 it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (language) => {
-  const { ui: _u, savedAt: _v, say: _s, shareText: _t, menu: _m, stages, games, stats, forms, refusals, notices, away, list, shells, ...m } = MESSAGES[language];
+  const { ui: _u, savedAt: _v, backupMessage: _w, say: _s, shareText: _t, menu: _m, stages, games, stats, forms, refusals, notices, away, list, shells, ...m } = MESSAGES[language];
   const fits = (text: string, max: number) => {
     expect(text.length, text).toBeLessThanOrEqual(max);
     for (const c of text.toUpperCase().replaceAll(' ', '')) expect(hasGlyph(c), `${c} in ${text}`).toBe(true);
@@ -328,6 +328,7 @@ it.each(['fi', 'en'] as const)('fits every text on the pixel screen (%s)', (lang
   for (const text of [...Object.values(daily), pays(3, 5), oneDone(3), allDone(8)]) fits(text, 23);
   const { grew, kinds, empty, ...photos } = m.photos;
   for (const text of [...Object.values(grew), ...Object.values(kinds), ...empty, ...Object.values(photos)]) fits(text, 23);
+  for (const text of [m.codeReminder.title, ...m.codeReminder.lines, m.codeReminder.keys]) fits(text, 23);
   const { texts, to, keys: cardKeys, ...cards } = m.cards;
   for (const text of [...Object.values(texts), to('ÄÄÄÄÄÄÄÄÄÄ'), ...Object.values(cardKeys), ...Object.values(cards)]) fits(text, 23);
   fits(cards.sent, 21);

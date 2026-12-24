@@ -71,6 +71,7 @@ const app = new App({
   openAge: () => age.open(),
   openShare: (photo) => share.open(photo),
 });
+app.vault = vault;
 const backup = setUpBackup(app, vault);
 const age = setUpAge(app);
 if (familyUrl && speed === 1) app.family = new FamilyClient(app, familyUrl, store, 'pet-family');
@@ -171,6 +172,8 @@ for (const element of document.querySelectorAll<HTMLButtonElement>('button[data-
 const onToy = (event: Event) => (event.target as Element).closest?.('button[data-button]') != null;
 let beganOnToy = false;
 addEventListener('pointerdown', (event) => { beganOnToy = onToy(event); }, true);
+// Nor move to a text field there, which would bring up the keyboard.
+addEventListener('mousedown', (event) => { if (beganOnToy && !onToy(event)) event.preventDefault(); }, true);
 addEventListener('click', (event) => {
   if (!beganOnToy || event.detail === 0 || onToy(event)) return;
   event.preventDefault();
