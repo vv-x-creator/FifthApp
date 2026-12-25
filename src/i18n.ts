@@ -422,6 +422,8 @@ const EN = {
     challenge: 'Our family reached the goal of the week! Come and celebrate.',
     weekend: 'Our family finished building! Come and see.',
     back: 'My trip is over! Come and see what I brought you.',
+    /** Several things from relatives and friends in one. */
+    news: (names: string[]) => (names.length ? `News from ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}. Come and see!` : 'Our family has news! Come and see.'),
     /** About someone, by name: visitors, relatives who ask or answer, and pets in care. */
     named: {
       play: (nick: string) => `${nick} came to play.`,
@@ -579,7 +581,7 @@ const EN = {
     bookFile: 'our-story.png',
     shareFailed: "Sharing didn't work. Save the picture instead.",
     notifyTitle: 'Notifications',
-    notifyWhy: 'Your pet can call you when it needs care, has grown, or has had a visitor. Never at night, and each need only once.',
+    notifyWhy: 'Your pet can call you when it needs care, has grown, and tells the family\'s news once in the evening. At most three times a day and never at night, unless your pet is in danger.',
     notifyOn: 'Turn on notifications',
     notifyOff: 'Turn off notifications',
     notifyDone: 'Notifications are on. The first one is on its way.',
@@ -1069,6 +1071,7 @@ const FI: Messages = {
     challenge: 'Perheemme voitti viikon haasteen! Tule juhlimaan.',
     weekend: 'Perheemme talkoot tulivat valmiiksi! Tule katsomaan.',
     back: 'Matkani on ohi! Tule katsomaan, mitä toin.',
+    news: (names) => (names.length ? `Uutta: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` ja ${names.length - 3} muuta` : ''}. Tule katsomaan!` : 'Perheellämme on uutisia! Tule katsomaan.'),
     named: {
       play: (nick) => `${nick} kävi leikkimässä.`,
       party: (nick) => `${nick} tuli juhlimaan!`,
@@ -1223,7 +1226,7 @@ const FI: Messages = {
     bookFile: 'tarina.png',
     shareFailed: 'Jakaminen ei onnistunut. Tallenna kuva sen sijaan.',
     notifyTitle: 'Ilmoitukset',
-    notifyWhy: 'Lemmikkisi voi kutsua sinua, kun se tarvitsee hoitoa, on kasvanut tai on saanut vieraan. Ei koskaan yöllä, ja jokaisesta tarpeesta vain kerran.',
+    notifyWhy: 'Lemmikkisi voi kutsua sinua, kun se tarvitsee hoitoa, on kasvanut ja kertoo perheen uutiset kerran illalla. Enintään kolme kertaa päivässä, paitsi jos lemmikki on vaarassa. Ei koskaan yöllä.',
     notifyOn: 'Ota ilmoitukset käyttöön',
     notifyOff: 'Poista ilmoitukset käytöstä',
     notifyDone: 'Ilmoitukset ovat päällä. Ensimmäinen on jo matkalla.',

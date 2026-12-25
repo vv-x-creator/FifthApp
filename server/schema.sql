@@ -274,3 +274,10 @@ CREATE TABLE IF NOT EXISTS eggs (
   today INTEGER NOT NULL,
   PRIMARY KEY (family, year, member)
 );
+-- How many notifications each phone has had on its latest day of them, and when the last one came.
+CREATE TABLE IF NOT EXISTS pushes (
+  phone TEXT PRIMARY KEY,
+  day INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  last INTEGER NOT NULL
+);

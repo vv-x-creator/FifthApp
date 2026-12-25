@@ -329,7 +329,9 @@ keep understanding older versions of the game (phones tell theirs as `version`, 
 
 Notifications: the phone works out when the pet will need something (`src/notify/forecast.ts`) and sends those times to the
 server, which sends them as they come due (`server/notify.ts`, once a minute). The server makes its own signing keys on first
-use and keeps them in the database. Run locally, it only prints what it would send.
+use and keeps them in the database. A phone gets at most three notifications a day, at least two hours apart, and the rest wait. Only a pet in
+danger may exceed that, and questions about looking after a pet skip the two hours. News from relatives and friends (the wall, the story, visits,
+gifts, contests and so on) comes in one message at six in the evening, unless the player has opened the game since. Run locally, it only prints what it would send.
 
 ## Test
 

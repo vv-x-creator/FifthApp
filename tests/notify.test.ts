@@ -134,7 +134,7 @@ describe('from phone to phone', () => {
   let env: Env;
   let clock: number;
   let answer: number;
-  let shown: { phone: string; title: string; body: string; tag: string }[];
+  let shown: { phone: string; title: string; body: string; tag: string; at: number }[];
   const readers = new Map<string, (sealed: Uint8Array) => Promise<string>>();
   beforeEach(() => {
     clock = NOON;
@@ -145,7 +145,7 @@ describe('from phone to phone', () => {
       DB: memoryDatabase(),
       send: (async (to: string, options: RequestInit) => {
         if (answer === 0) throw new TypeError('unreachable');
-        if (answer < 300) shown.push({ phone: to.split('/').pop()!, ...JSON.parse(await readers.get(to)!(options.body as Uint8Array)) });
+        if (answer < 300) shown.push({ phone: to.split('/').pop()!, at: clock, ...JSON.parse(await readers.get(to)!(options.body as Uint8Array)) });
         return new Response(null, { status: answer });
       }) as typeof fetch,
     };
@@ -205,10 +205,15 @@ describe('from phone to phone', () => {
     for (const end = clock + ms; clock < end;) await deliver(env, clock += 60_000);
   }
 
+  /** Until after the evening's news, even if they had to wait for a while. */
+  const evening = () => pass(new Date(2026, 5, 3, 20, 5).getTime() - clock);
+  const news = () => shown.filter((n) => n.tag === 'news');
+  const today = (who: string, day: number) => shown.filter((n) => n.phone === who && new Date(n.at).getDate() === day);
+
   it('greets at once, then calls when the pet is hungry', async () => {
-    const luna = await phone('luna');
+    const luna = await phone('luna', { hygiene: 100, poopIn: 900 });
     expect(await luna.notifier.turnOn()).toBeNull();
-    expect(shown).toEqual([{ phone: 'luna', title: 'LUNA', body: MESSAGES.fi.push.hello, tag: 'pet' }]);
+    expect(shown).toMatchObject([{ phone: 'luna', title: 'LUNA', body: MESSAGES.fi.push.hello, tag: 'pet' }]);
     const hungry = forecast(luna.app.pet, offset).find((r) => r.kind === 'hungry')!.at;
     await pass(hungry - clock - 60_000);
     expect(shown.map((n) => n.body)).not.toContain(MESSAGES.fi.push.hungry);
@@ -236,7 +241,7 @@ describe('from phone to phone', () => {
     await pass(morning - clock - 60_000);
     expect(wishes()).toEqual([]);
     await pass(2 * 60_000);
-    expect(wishes()).toEqual([{ phone: 'luna', title: 'LUNA', body: wish, tag: 'birthday-VILLE' }]);
+    expect(wishes()).toMatchObject([{ phone: 'luna', title: 'LUNA', body: wish, tag: 'birthday-VILLE' }]);
     await luna.family.sync();
     await pass(HOUR);
     expect(wishes()).toHaveLength(1);
@@ -315,58 +320,58 @@ describe('from phone to phone', () => {
     await visit('play');
     await visit('cake');
     await luna.family.sync();
-    await pass(5 * 60_000);
-    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI brought me a cake!', tag: 'visit-ÄITI' }]);
+    await evening();
+    expect(news()).toMatchObject([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI brought me a cake!', tag: 'news' }]);
   });
 
   it('tells the family of the wall once, but not what is on it, nor whoever has already looked', async () => {
     const { luna, pulla } = await relatives();
     await luna.family.toWall('text', 'SECRET PARTY');
     await luna.family.toWall('sign', 'cake');
-    await pass(5 * 60_000);
-    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: "ÄITI put something on the family's wall!", tag: 'wall-ÄITI' }]);
+    await evening();
+    expect(news()).toMatchObject([{ phone: 'pulla', title: 'PULLA', body: "ÄITI put something on the family's wall!", tag: 'news' }]);
     await luna.family.toWall('text', 'AGAIN');
     await pulla.family.readWall();
-    await pass(5 * 60_000);
-    expect(shown).toHaveLength(1);
+    await pass(24 * HOUR);
+    expect(news()).toHaveLength(1);
   });
 
   it('tells the family that the story goes on, and when it ends', async () => {
     const { luna, pulla } = await relatives();
     await luna.family.toStory(1, 'A SECRET', null);
-    await pass(5 * 60_000);
-    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: "ÄITI went on with the family's story. What happens next?", tag: 'story-ÄITI' }]);
+    await evening();
+    expect(news()).toMatchObject([{ phone: 'pulla', title: 'PULLA', body: "ÄITI went on with the family's story. What happens next?", tag: 'news' }]);
     for (let i = 0; i < 6; i++) expect(await (i % 2 ? luna : pulla).family.toStory(1, 'MORE', null)).toBeNull();
     expect(await luna.family.toStory(1, 'TWICE IN A ROW', null)).toBe('late');
     expect(await pulla.family.toStory(1, 'THE END', null)).toBeNull();
     await luna.family.toStory(2, 'A NEW ONE', null);
     await pulla.family.readStory();
-    await pass(5 * 60_000);
-    expect(shown).toHaveLength(1); // read already
+    await pass(24 * HOUR);
+    expect(news()).toHaveLength(1); // read already
   });
 
   it('says nothing about visitors already met, or after leaving the family', async () => {
     const { visit, pulla } = await relatives();
     await visit('play');
     await pulla.family.sync(); // the game is open
-    await pass(5 * 60_000);
-    expect(shown).toEqual([]);
+    await pass(24 * HOUR);
+    expect(news()).toEqual([]);
     await visit('cake');
     await pulla.family.leave();
-    await pass(5 * 60_000);
-    expect(shown).toEqual([]);
+    await pass(24 * HOUR);
+    expect(news()).toEqual([]);
   });
 
   it('tells the others when the family reaches its goal', async () => {
     const { luna, pulla } = await relatives();
     for (let i = 0; i < 20; i++) luna.app.recordScore('left-right', 3, true);
     await new Promise((r) => setTimeout(r, 40));
-    await pass(5 * 60_000);
-    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'Our family reached the goal of the week! Come and celebrate.', tag: 'challenge' }]);
+    await evening();
+    expect(news()).toMatchObject([{ phone: 'pulla', title: 'PULLA', body: 'Our family reached the goal of the week! Come and celebrate.', tag: 'news' }]);
     await pulla.family.sync();
     await luna.family.sync();
-    await pass(5 * 60_000);
-    expect(shown).toHaveLength(1);
+    await pass(24 * HOUR);
+    expect(news()).toHaveLength(1);
   });
 
   it('sends what a tipsy pet has to say to its own player only', async () => {
@@ -378,7 +383,7 @@ describe('from phone to phone', () => {
     await luna.notifier.update();
     await pass(HOUR);
     const texts = shown.filter((n) => (MESSAGES.fi.push.drunk as string[]).includes(n.body));
-    expect(texts).toHaveLength(2);
+    expect(texts).toHaveLength(1); // one a day is enough
     expect(texts.every((n) => n.phone === 'luna' && n.title === 'LUNA' && n.tag === 'text')).toBe(true);
     expect(shown.filter((n) => n.phone === 'pulla')).toEqual([]);
     expect(JSON.stringify(pulla.family.view)).not.toContain('drunk');
@@ -390,7 +395,7 @@ describe('from phone to phone', () => {
     luna.family.askToSit(luna.family.relatives[0]!);
     await settle();
     await pass(60_000);
-    expect(shown).toEqual([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI asks: could you look after my pet?', tag: 'visit-ÄITI' }]);
+    expect(shown).toMatchObject([{ phone: 'pulla', title: 'PULLA', body: 'ÄITI asks: could you look after my pet?', tag: 'visit-ÄITI' }]);
     shown = [];
     await luna.notifier.turnOn();
     shown = [];
@@ -405,14 +410,57 @@ describe('from phone to phone', () => {
     expect(shown.filter((n) => n.phone === 'luna')).toHaveLength(1); // the owner can relax
   });
 
-  it('lets a visit at night wait until morning', async () => {
+  it('lets a visit at night wait until the next evening', async () => {
     const { visit } = await relatives();
     clock = new Date(2026, 5, 3, 23, 30).getTime();
     await visit('cake');
-    await pass(8.4 * HOUR);
-    expect(shown.filter((n) => n.tag !== 'pet')).toEqual([]);
-    await pass(0.2 * HOUR);
-    expect(shown.filter((n) => n.tag !== 'pet')).toHaveLength(1);
+    await env.DB.prepare("DELETE FROM notes WHERE key LIKE 'plan:%'").all(); // its own pet needs nothing
+    await pass(18.4 * HOUR);
+    expect(news()).toEqual([]);
+    await pass(2.2 * HOUR);
+    expect(news()).toHaveLength(1);
+  });
+
+  /** Notes that are due at the same time, straight into the server. */
+  const plan = async (phone: string, ...notes: [kind: string, who: string, due: number][]) => {
+    const { id } = (await env.DB.prepare('SELECT id FROM phones WHERE endpoint LIKE ?').bind(`%/${phone}`).first<{ id: string }>())!;
+    await env.DB.prepare('DELETE FROM notes WHERE phone = ?').bind(id).all();
+    await env.DB.batch(notes.map(([kind, who, due], i) => env.DB.prepare('INSERT INTO notes (phone, key, kind, who, due) VALUES (?, ?, ?, ?, ?)').bind(id, `x:${i}`, kind, who, due)));
+  };
+
+  it('tells a whole day of news in one message', async () => {
+    const luna = await phone('luna');
+    await luna.notifier.turnOn();
+    shown = [];
+    const at = new Date(2026, 5, 3, 18).getTime();
+    await plan('luna', ...Array.from({ length: 24 }, (_, i): [string, string, number] => [['wall', 'story', 'cake', 'throw', 'duel'][i % 5]!, ['ÄITI', 'VILLE', 'MUMMO', 'KAISA'][i % 4]!, at]), ['challenge', '', at]);
+    await evening();
+    expect(shown).toMatchObject([{ body: expect.stringMatching(/^Uutta: (\S+, ){2}\S+ ja 1 muuta\. Tule katsomaan!$/), tag: 'news', at }]);
+    expect((await env.DB.prepare('SELECT * FROM notes').all()).results).toEqual([]);
+  });
+
+  it('disturbs three times a day at most, never twice in two hours, and loses nothing', async () => {
+    const luna = await phone('luna');
+    await luna.notifier.turnOn();
+    shown = [];
+    await plan('luna', ['hungry', '', NOON], ['sad', '', NOON], ['dirty', '', NOON], ['sick', '', NOON], ['grown', '', NOON], ['wall', 'ÄITI', new Date(2026, 5, 3, 18).getTime()]);
+    await pass(60 * HOUR);
+    expect(today('luna', 3)).toHaveLength(3);
+    expect(shown).toHaveLength(6);
+    for (let i = 1; i < shown.length; i++) expect(shown[i]!.at - shown[i - 1]!.at).toBeGreaterThanOrEqual(2 * HOUR);
+    for (const { at } of shown) expect(new Date(at).getHours()).toSatisfy((h: number) => h >= 8 && h < 22);
+  });
+
+  it('always calls for a pet in danger, and asks a relative for help at once', async () => {
+    const luna = await phone('luna');
+    await luna.notifier.turnOn();
+    shown = [];
+    const { ask } = MESSAGES.fi.push.named;
+    await plan('luna', ['hungry', '', NOON], ['ask', 'VILLE', NOON + 10 * 60_000], ['sad', '', NOON + HOUR], ['dirty', '', NOON + HOUR], ['danger', '', NOON + 4 * HOUR]);
+    await pass(9 * HOUR);
+    expect(shown.map((n) => n.body)).toEqual([MESSAGES.fi.push.hungry, ask('VILLE'), expect.any(String), MESSAGES.fi.push.danger]);
+    expect(shown[1]!.at).toBe(NOON + 10 * 60_000);
+    expect(shown[3]!.at).toBe(NOON + 4 * HOUR);
   });
 
   it('stops completely when turned off', async () => {
@@ -424,7 +472,7 @@ describe('from phone to phone', () => {
     await pass(24 * HOUR);
     expect(shown).toEqual([]);
     expect(luna.web.state.address).toBe(false);
-    for (const table of ['phones', 'notes']) expect((await env.DB.prepare(`SELECT * FROM ${table}`).all()).results).toEqual([]);
+    for (const table of ['phones', 'notes', 'pushes']) expect((await env.DB.prepare(`SELECT * FROM ${table}`).all()).results).toEqual([]);
   });
 
   it('tries again when the push service is down, and gives up on removed games', async () => {
