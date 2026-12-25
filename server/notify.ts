@@ -27,6 +27,24 @@ const isText = (kind: string): kind is TextKind => kind === 'drunk' || kind === 
 interface Me { id: string; family: string }
 interface Note { phone: string; key: string; kind: ReminderKind | NamedKind | TextKind | 'hello' | 'challenge' | 'weekend'; who: string; due: number; tries: number }
 
+/** A phone is left in peace after this many a day, by its own clock. Only a pet in danger may still call. */
+const A_DAY = 3;
+/** And for this long after each. */
+const PEACE = 2 * HOUR;
+/** These can't wait for a quiet moment, though they count as well. */
+const SOON = new Set<Note['kind']>(['ask', 'accept', 'decline', 'return']);
+/** What relatives and friends have been up to. It's told in one message in the evening, to those who haven't been in the game since. */
+const NEWS = ['play', 'cake', 'flower', 'ball', 'party', 'duel', 'duelled', 'card', 'treasure', 'present', 'drawing', 'wall', 'story', 'tale', 'water', 'egg', 'throw', 'challenge', 'weekend'] as const satisfies Note['kind'][];
+const isNews = (kind: string) => (NEWS as readonly string[]).includes(kind);
+const NEWS_HOUR = 18;
+const localDay = (at: number, offset: number) => Math.floor((at - offset * 60_000) / (24 * HOUR));
+const localTime = (day: number, hour: number, offset: number) => (day * 24 + hour) * HOUR + offset * 60_000;
+/** The next evening, in the phone's own time. */
+export function newsTime(now: number, offset: number): number {
+  const today = localTime(localDay(now, offset), NEWS_HOUR, offset);
+  return today > now ? today : today + 24 * HOUR;
+}
+
 /** Made on first use and kept in the database, so there's no key for anyone to set up. */
 async function serverKeys(db: Database): Promise<ServerKeys> {
   const read = () => db.prepare("SELECT value FROM settings WHERE key = 'push-keys'").first<{ value: string }>();
@@ -66,12 +84,12 @@ export async function savePhone(
     ...coming.map((r) => addNote(db, { phone: id, key: `plan:${r.kind}:${r.at}`, kind: r.kind, who: 'who' in r ? r.who : 'which' in r ? String(r.which) : '', due: r.at, tries: 0 })),
   ]);
   if (hello !== true) return { ok: true };
-  const status = await push1(env, await serverKeys(db), { id, ...push, language, name }, 'hello', '', now);
+  const status = await push1(env, await serverKeys(db), { ...push, name }, { body: MESSAGES[language].push.hello, tag: 'pet' }, now);
   return { ok: true, delivered: status >= 200 && status < 300 };
 }
 
 export function forgetPhone(db: Database, id: string): Statement[] {
-  return [db.prepare('DELETE FROM notes WHERE phone = ?').bind(id), db.prepare('DELETE FROM phones WHERE id = ?').bind(id)];
+  return [db.prepare('DELETE FROM notes WHERE phone = ?').bind(id), db.prepare('DELETE FROM pushes WHERE phone = ?').bind(id), db.prepare('DELETE FROM phones WHERE id = ?').bind(id)];
 }
 
 /** Leaves alone what's already planned. */
@@ -92,8 +110,7 @@ export async function tellAboutVisits(db: Database, sender: string, now: number)
   ).bind(sender, now).all<{ phone: string; offset: number; kind: VisitKind; who: string }>();
   if (!results.length) return;
   await db.batch(results.map(({ phone, offset, kind, who }) => {
-    // The visitor may still be choosing a gift.
-    const note = { phone, key: `visit:${sender}`, kind, who, due: afterNight(now + 60_000, offset), tries: 0 };
+    const note = { phone, key: `visit:${sender}`, kind, who, due: newsTime(now, offset), tries: 0 };
     if (kind !== 'play') return addNote(db, note);
     return db.prepare('INSERT OR IGNORE INTO notes (phone, key, kind, who, due, tries) VALUES (?, ?, ?, ?, ?, 0)').bind(phone, note.key, kind, who, note.due);
   }));
@@ -126,7 +143,7 @@ export async function tellAboutDuels(db: Database, me: string, reports: DuelRepo
        FROM duels JOIN phones ON phones.member = ${asked ? 'duels.receiver' : 'duels.sender'} JOIN members ON members.id = ?1
        WHERE duels.id = ?2 AND ${asked ? 'duels.at = ?3 AND duels.sender' : 'duels.answered = ?3 AND duels.receiver'} = ?1`,
     ).bind(me, id, now).all<{ phone: string; offset: number; who: string }>();
-    if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `duel:${id}`, kind: asked ? 'duel' : 'duelled', who, due: afterNight(now, offset), tries: 0 })));
+    if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `duel:${id}`, kind: asked ? 'duel' : 'duelled', who, due: newsTime(now, offset), tries: 0 })));
   }
 }
 
@@ -137,7 +154,7 @@ export async function tellAboutCards(db: Database, sender: string, now: number):
      FROM cards JOIN phones ON phones.member = cards.receiver JOIN members ON members.id = cards.sender WHERE cards.sender = ? AND cards.at = ?
      GROUP BY phones.id`,
   ).bind(sender, now).all<{ phone: string; offset: number; who: string; text: string; many: number }>();
-  if (results.length) await db.batch(results.map(({ phone, offset, who, text, many }) => addNote(db, { phone, key: `card:${sender}`, kind: (many === 1 && ({ gift: 'treasure', p: 'present', d: 'drawing', water: 'water', egg: 'egg' } as const)[text.split(':')[0]!]) || 'card', who, due: afterNight(now, offset), tries: 0 })));
+  if (results.length) await db.batch(results.map(({ phone, offset, who, text, many }) => addNote(db, { phone, key: `card:${sender}`, kind: (many === 1 && ({ gift: 'treasure', p: 'present', d: 'drawing', water: 'water', egg: 'egg' } as const)[text.split(':')[0]!]) || 'card', who, due: newsTime(now, offset), tries: 0 })));
 }
 
 export const dropStoryNotes = (db: Database, member: string) =>
@@ -158,16 +175,16 @@ async function tellFamily(db: Database, me: Me, kind: NamedKind, key: string, no
      FROM phones JOIN members ON members.id = phones.member WHERE members.family = ?2 AND members.id <> ?1`,
   ).bind(me.id, me.family).all<{ phone: string; offset: number; who: string }>();
   if (results.length) await db.batch(results.map(({ phone, offset, who }) =>
-    addNoteOnce(db, { phone, key, kind, who, due: afterNight(now + 2 * 60_000, offset) })));
+    addNoteOnce(db, { phone, key, kind, who, due: newsTime(now, offset) })));
 }
 
-/** Tells whoever the ball is on its way to. Not at once: they may both be playing just now. */
+/** Tells whoever the ball is on its way to. */
 export async function tellAboutBalls(db: Database, me: string, now: number): Promise<void> {
   const { results } = await db.prepare(
     `SELECT phones.id AS phone, phones."offset" AS "offset", members.nick AS who
      FROM balls JOIN phones ON phones.member = balls.turn JOIN members ON members.id = ?1 WHERE ?1 IN (one, two) AND turn <> ?1 AND at = ?2`,
   ).bind(me, now).all<{ phone: string; offset: number; who: string }>();
-  if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `ball:${me}`, kind: 'throw', who, due: afterNight(now + 60_000, offset), tries: 0 })));
+  if (results.length) await db.batch(results.map(({ phone, offset, who }) => addNote(db, { phone, key: `ball:${me}`, kind: 'throw', who, due: newsTime(now, offset), tries: 0 })));
 }
 
 /** Plans a note for everyone else if this member just completed the family's challenge, or its weekend work. */
@@ -179,13 +196,22 @@ export async function tellAboutChallenge(db: Database, me: { id: string; family:
   ).bind(me.family, now, me.id).all<{ phone: string; offset: number; week: number }>();
   if (!results.length) return;
   await db.batch(results.map(({ phone, offset, week }) =>
-    addNote(db, { phone, key: `${kind}:${week}`, kind, who: '', due: afterNight(now, offset), tries: 0 })));
+    addNote(db, { phone, key: `${kind}:${week}`, kind, who: '', due: newsTime(now, offset), tries: 0 })));
+}
+
+interface Message { body: string; tag: string }
+/** What the phone shows. Several pieces of news make one message, which names whoever they're about. */
+function messageOf(language: Phone['language'], notes: Note[]): Message {
+  const words = MESSAGES[language].push;
+  const { kind, who } = notes[0]!;
+  if (notes.length > 1) return { body: words.news([...new Set(notes.map((note) => note.who).filter(Boolean))]), tag: 'news' };
+  if (isText(kind)) return { body: words[kind][Number(who) % words[kind].length]!, tag: 'text' };
+  const body = who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'challenge' | 'weekend'];
+  return { body, tag: isNews(kind) ? 'news' : who ? `${kind === 'guest' || kind === 'birthday' ? kind : 'visit'}-${who}` : 'pet' };
 }
 
 /** Sends one notification and returns the push service's answer, or 0 if it couldn't be reached. */
-async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone, 'id'> & { id?: string }, kind: Note['kind'], who: string, now: number): Promise<number> {
-  const words = MESSAGES[phone.language].push;
-  const body = isText(kind) ? words[kind][Number(who) % words[kind].length] : who ? words.named[kind as NamedKind](who) : words[kind as ReminderKind | 'hello' | 'challenge' | 'weekend'];
+async function push1(env: Env, keys: ServerKeys, phone: PushAddress & { name: string }, message: Message, now: number): Promise<number> {
   try {
     const reply = await (env.send ?? fetch)(phone.endpoint, {
       method: 'POST',
@@ -196,7 +222,7 @@ async function push1(env: Env, keys: ServerKeys, phone: PushAddress & Omit<Phone
         TTL: String(12 * 3600),
         Urgency: 'high',
       },
-      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', body, tag: isText(kind) ? 'text' : who ? `${kind === 'guest' || kind === 'wall' || kind === 'birthday' ? kind : kind === 'story' || kind === 'tale' ? 'story' : 'visit'}-${who}` : kind === 'challenge' || kind === 'weekend' ? kind : 'pet' }), phone),
+      body: await encrypt(JSON.stringify({ title: phone.name || 'Tamagotcha', ...message }), phone),
     });
     if (!reply.ok) console.warn('push refused', reply.status, (await reply.text()).slice(0, 200));
     return reply.status;
@@ -220,6 +246,7 @@ export async function deliver(env: Env, now = Date.now()): Promise<void> {
       await db.batch([
         db.prepare('DELETE FROM notes WHERE phone IN (SELECT id FROM phones WHERE seen < ?)').bind(now - FORGET_AFTER),
         db.prepare('DELETE FROM phones WHERE seen < ?').bind(now - FORGET_AFTER),
+        db.prepare('DELETE FROM pushes WHERE last < ?').bind(now - 2 * 24 * HOUR),
         forgetBackups(db, now),
         ...forgetWall(db, now),
         ...forgetContests(db, now),
@@ -229,14 +256,50 @@ export async function deliver(env: Env, now = Date.now()): Promise<void> {
     return;
   }
   const keys = await serverKeys(db);
-  const after = await Promise.all(due.map(async (note): Promise<Statement[]> => {
-    const phone = await db.prepare('SELECT * FROM phones WHERE id = ?').bind(note.phone).first<Phone>();
-    if (!phone) return [];
-    const status = await push1(env, keys, phone, note.kind, note.who, now);
-    // The player removed the game or turned notifications off in the phone's settings.
-    if (status === 404 || status === 410) return forgetPhone(db, phone.id);
-    const tryAgain = (status === 0 || status === 429 || status >= 500) && note.tries + 1 < MAX_TRIES;
-    return tryAgain ? [addNote(db, { ...note, due: now + 5 * 60_000 * 2 ** note.tries, tries: note.tries + 1 })] : [];
-  }));
+  const phones = new Map<string, Note[]>();
+  for (const note of due) phones.set(note.phone, [...phones.get(note.phone) ?? [], note]);
+  const after = await Promise.all([...phones].map(([id, notes]) => deliverTo(env, keys, id, notes, now)));
   if (after.flat().length) await db.batch(after.flat());
+}
+
+/** The more a note matters, the sooner it gets one of the day's few places. */
+const rank = ({ kind }: Note) => (kind === 'danger' ? 0 : SOON.has(kind) ? 1 : isNews(kind) ? 3 : isText(kind) ? 4 : 2);
+
+/** Sends what one phone may be bothered with now, and puts off the rest. Returns what to write down of it. */
+async function deliverTo(env: Env, keys: ServerKeys, id: string, notes: Note[], now: number): Promise<Statement[]> {
+  const { DB: db } = env;
+  const phone = await db.prepare('SELECT phones.*, pushes.day AS day, pushes.count AS count, pushes.last AS last FROM phones LEFT JOIN pushes ON pushes.phone = phones.id WHERE phones.id = ?')
+    .bind(id).first<Phone & { offset: number; day: number | null; count: number | null; last: number | null }>();
+  if (!phone) return [];
+  const today = localDay(now, phone.offset);
+  let sent = phone.day === today ? phone.count ?? 0 : 0;
+  let last = phone.last ?? 0;
+  const news = notes.filter(({ kind }) => isNews(kind));
+  if (news.length) {
+    // The rest of the news, if it didn't fit in this minute's share.
+    const { results } = await db.prepare(`DELETE FROM notes WHERE phone = ? AND due <= ? AND kind IN (${NEWS.map((kind) => `'${kind}'`).join(', ')}) RETURNING phone, key, kind, who, due, tries`)
+      .bind(id, now).all<Note>();
+    news.push(...results);
+  }
+  const messages = [...notes.filter(({ kind }) => !isNews(kind)).map((note) => [note]), ...(news.length ? [news] : [])].sort(([a], [b]) => rank(a!) - rank(b!));
+  const changes: Statement[] = [];
+  const later = (group: Note[], due: number, tries = 0) => changes.push(...group.map((note) => addNote(db, { ...note, due, tries: note.tries + tries })));
+  let counted = false;
+  for (const group of messages) {
+    const { kind, tries } = group[0]!;
+    if (kind !== 'danger') {
+      const resting = now - last < PEACE && !SOON.has(kind);
+      // Talk is only for a day when nothing else has been said, and isn't worth saving.
+      if (isText(kind) && (sent > 0 || resting)) continue;
+      if (sent >= A_DAY) { later(group, isNews(kind) ? localTime(today + 1, NEWS_HOUR, phone.offset) : afterNight(localTime(today + 1, 0, phone.offset), phone.offset)); continue; }
+      if (resting) { later(group, afterNight(last + PEACE, phone.offset)); continue; }
+    }
+    const status = await push1(env, keys, phone, messageOf(phone.language, group), now);
+    // The player removed the game or turned notifications off in the phone's settings.
+    if (status === 404 || status === 410) return forgetPhone(db, id);
+    if (status >= 200 && status < 300) { sent++; last = now; counted = true; }
+    else if ((status === 0 || status === 429 || status >= 500) && tries + 1 < MAX_TRIES) later(group, now + 5 * 60_000 * 2 ** tries, 1);
+  }
+  if (counted) changes.push(db.prepare('INSERT OR REPLACE INTO pushes (phone, day, count, last) VALUES (?, ?, ?, ?)').bind(id, today, sent, last));
+  return changes;
 }
